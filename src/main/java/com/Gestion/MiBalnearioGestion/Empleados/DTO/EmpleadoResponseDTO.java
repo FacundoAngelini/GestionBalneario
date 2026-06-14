@@ -16,9 +16,9 @@ public class EmpleadoResponseDTO {
     private UUID publicId;
     private String nombre;
     private String apellido;
-    private int dni;
+    private Integer dni;
     private String email;
-    private double sueldo;
+    private Double sueldo;
     private String cuit;
     private EEstadoEmpleado estadoEmpleado;
     private String telefono;
