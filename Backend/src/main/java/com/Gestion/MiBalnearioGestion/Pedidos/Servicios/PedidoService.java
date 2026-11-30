@@ -31,6 +31,8 @@ import com.Gestion.MiBalnearioGestion.Recursos.Repositorios.CarpaRepositorio;
 import com.Gestion.MiBalnearioGestion.Recursos.Repositorios.MesaRepositorio;
 import com.Gestion.MiBalnearioGestion.Recursos.Repositorios.SombrillaRepositorio;
 
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
 import lombok.RequiredArgsConstructor;
@@ -59,6 +61,7 @@ public class PedidoService implements IPedidoService {
     private final MercadoPagoService mercadoPagoService;
     private final IPagoRepository pagoRepository;
     private final EmailService emailService;
+    private final Notificador notificador;
     private final EmpleadosRepositorio empleadosRepositorio;
     private final ITicketRepository ticketRepository;
     private final DetallePedidoMapper detallePedidoMapper;
@@ -254,12 +257,10 @@ public class PedidoService implements IPedidoService {
         pagoRepository.save(pago);
 
 
-        emailService.enviarLinkPagoPedido(pedido, pago, preferencia.initPoint())
-                .thenRun(() -> log.info("Email de confirmación de pago enviado exitosamente a: {}", cliente.getEmail()))
-                .exceptionally(throwable -> {
-                    log.error("Fallo el envío del email de confirmación de pago a: {}", cliente.getEmail(), throwable);
-                    return null;
-                });
+        DatosPedidoEmail datosEmail = DatosPedidoEmail.de(pedido);
+        String linkPago = preferencia.initPoint();
+        notificador.despuesDelCommit("pedido pendiente de pago",
+                () -> emailService.enviarLinkPagoPedido(datosEmail, linkPago));
 
         PedidoResponse response = pedidoMapper.convertToResponseDTO(pedido);
         response.setLinkPago(preferencia.initPoint());

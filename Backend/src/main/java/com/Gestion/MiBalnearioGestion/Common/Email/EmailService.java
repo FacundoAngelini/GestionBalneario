@@ -12,6 +12,8 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.RecursoEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
 
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 
 @Service
 @RequiredArgsConstructor
@@ -138,51 +141,14 @@ public class EmailService {
         );
     }
 
-    private String recursosDeReserva(ReservaEntity reserva) {
-        return reserva.getRecursos()
-                .stream()
-                .map(RecursoEntity::getNombre)
-                .collect(Collectors.joining(", "));
-    }
 
-    private String detallePedido(PedidoLugarEntity pedido) {
-        return pedido.getDetallePedidos()
-                .stream()
-                .map(d -> d.getProducto().getNombre()
-                        + " x" + d.getCantidad()
-                        + " — $" + d.getPrecio())
-                .collect(Collectors.joining("\n"));
-    }
-
-    private double totalPedido(PedidoLugarEntity pedido) {
-        return pedido.getDetallePedidos()
-                .stream()
-                .mapToDouble(DetallePedidoEntity::getPrecio)
-                .sum();
-    }
-
-    private List<EmailHtml.Dato> datosPedido(PedidoLugarEntity pedido) {
+    private List<EmailHtml.Dato> datosPedido(DatosPedidoEmail p) {
         List<EmailHtml.Dato> datos = new ArrayList<>();
 
-        datos.add(new EmailHtml.Dato(
-                "Código de pedido",
-                String.valueOf(pedido.getPublicId())
-        ));
-
-        datos.add(new EmailHtml.Dato(
-                "Fecha",
-                String.valueOf(pedido.getFechaPedido())
-        ));
-
-        datos.add(new EmailHtml.Dato(
-                "Tipo de pedido",
-                String.valueOf(pedido.getTipoPedido())
-        ));
-
-        datos.add(new EmailHtml.Dato(
-                "Productos",
-                detallePedido(pedido)
-        ));
+        datos.add(new EmailHtml.Dato("Código de pedido", String.valueOf(p.codigo())));
+        datos.add(new EmailHtml.Dato("Fecha", String.valueOf(p.fecha())));
+        datos.add(new EmailHtml.Dato("Tipo de pedido", p.tipo()));
+        datos.add(new EmailHtml.Dato("Productos", p.productos()));
 
         return datos;
     }
@@ -299,112 +265,73 @@ public class EmailService {
     // =========================================================
 
     @Async("emailExecutor")
-    public CompletableFuture<Void> cancelacionReserva(ReservaEntity reserva) {
-
-        var cliente = reserva.getCliente();
+    public CompletableFuture<Void> cancelacionReserva(DatosReservaEmail r) {
 
         return ejecutarEmail(
-                cliente.getEmail(),
+                r.clienteEmail(),
                 "de cancelación de reserva",
                 () -> enviarPlantilla(
-                        cliente.getEmail(),
+                        r.clienteEmail(),
                         "Actualización de tu reserva",
                         "Te informamos sobre el estado de tu reserva.",
                         "Tu reserva fue cancelada",
                         "La operación se registró correctamente.",
-                        "Hola, " + cliente.getNombre() + ".",
+                        "Hola, " + r.clienteNombre() + ".",
                         "Te confirmamos que la reserva indicada a continuación fue cancelada.",
                         List.of(
-                                new EmailHtml.Dato(
-                                        "Código de reserva",
-                                        String.valueOf(reserva.getPublicId())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Estado",
-                                        String.valueOf(reserva.getEstadoReserva())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Monto",
-                                        "$" + reserva.getMontoTotal()
-                                ),
-                                new EmailHtml.Dato(
-                                        "Desde",
-                                        String.valueOf(reserva.getFechaInicio())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Hasta",
-                                        String.valueOf(reserva.getFechaFin())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Recursos",
-                                        recursosDeReserva(reserva)
-                                )
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Estado", r.estado()),
+                                new EmailHtml.Dato("Monto", "$" + r.montoTotal()),
+                                new EmailHtml.Dato("Desde", String.valueOf(r.desde())),
+                                new EmailHtml.Dato("Hasta", String.valueOf(r.hasta())),
+                                new EmailHtml.Dato("Recursos", r.recursos())
                         ),
                         null,
                         null,
                         null,
-                        "Hola, " + cliente.getNombre() + ".\n\n"
+                        "Hola, " + r.clienteNombre() + ".\n\n"
                                 + "Tu reserva fue cancelada.\n\n"
-                                + "Código: " + reserva.getPublicId() + "\n"
-                                + "Estado: " + reserva.getEstadoReserva() + "\n"
-                                + "Monto: $" + reserva.getMontoTotal() + "\n"
-                                + "Desde: " + reserva.getFechaInicio() + "\n"
-                                + "Hasta: " + reserva.getFechaFin() + "\n"
-                                + "Recursos: " + recursosDeReserva(reserva)
+                                + "Código: " + r.codigo() + "\n"
+                                + "Estado: " + r.estado() + "\n"
+                                + "Monto: $" + r.montoTotal() + "\n"
+                                + "Desde: " + r.desde() + "\n"
+                                + "Hasta: " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos()
                 )
         );
     }
 
     @Async("emailExecutor")
-    public CompletableFuture<Void> confirmacionReserva(
-            ReservaEntity reserva,
-            String urlMercadoPago
-    ) {
-        var cliente = reserva.getCliente();
+    public CompletableFuture<Void> confirmacionReserva(DatosReservaEmail r, String urlMercadoPago) {
 
         return ejecutarEmail(
-                cliente.getEmail(),
+                r.clienteEmail(),
                 "de reserva pendiente",
                 () -> enviarPlantilla(
-                        cliente.getEmail(),
+                        r.clienteEmail(),
                         "Completá el pago de tu reserva",
                         "Tu reserva fue generada correctamente.",
                         "Tu reserva está pendiente",
                         "Solo falta completar el pago para confirmar tu lugar.",
-                        "¡Hola, " + cliente.getNombre() + "!",
+                        "¡Hola, " + r.clienteNombre() + "!",
                         "Generamos tu reserva correctamente. Revisá los datos y completá el pago mediante Mercado Pago.",
                         List.of(
-                                new EmailHtml.Dato(
-                                        "Código de reserva",
-                                        String.valueOf(reserva.getPublicId())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Fecha de inicio",
-                                        String.valueOf(reserva.getFechaInicio())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Fecha de finalización",
-                                        String.valueOf(reserva.getFechaFin())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Recursos",
-                                        recursosDeReserva(reserva)
-                                ),
-                                new EmailHtml.Dato(
-                                        "Total a pagar",
-                                        "$" + reserva.getMontoTotal()
-                                )
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Fecha de inicio", String.valueOf(r.desde())),
+                                new EmailHtml.Dato("Fecha de finalización", String.valueOf(r.hasta())),
+                                new EmailHtml.Dato("Recursos", r.recursos()),
+                                new EmailHtml.Dato("Total a pagar", "$" + r.montoTotal())
                         ),
                         "PAGAR CON MERCADO PAGO",
                         urlMercadoPago,
                         "Importante: tenés 15 minutos para completar el pago. Si no se acredita dentro de ese plazo, la reserva será cancelada automáticamente.",
-                        "¡Hola, " + cliente.getNombre() + "!\n\n"
+                        "¡Hola, " + r.clienteNombre() + "!\n\n"
                                 + "Tu reserva fue generada correctamente y está pendiente de pago.\n\n"
-                                + "Código: " + reserva.getPublicId() + "\n"
-                                + "Desde: " + reserva.getFechaInicio() + "\n"
-                                + "Hasta: " + reserva.getFechaFin() + "\n"
-                                + "Recursos: " + recursosDeReserva(reserva) + "\n"
-                                + "Total: $" + reserva.getMontoTotal() + "\n\n"
+                                + "Código: " + r.codigo() + "\n"
+                                + "Desde: " + r.desde() + "\n"
+                                + "Hasta: " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos() + "\n"
+                                + "Total: $" + r.montoTotal() + "\n\n"
                                 + "Completá el pago en este enlace:\n"
                                 + urlMercadoPago + "\n\n"
                                 + "Tenés 15 minutos para pagar."
@@ -413,112 +340,76 @@ public class EmailService {
     }
 
     @Async("emailExecutor")
-    public CompletableFuture<Void> confirmacionPagoReserva(
-            PagoReservaEntity pagoReserva,
-            TicketEntity ticket
-    ) {
-        ReservaEntity reserva = pagoReserva.getReserva();
-        var cliente = reserva.getCliente();
+    public CompletableFuture<Void> confirmacionPagoReserva(DatosReservaEmail r, DatosTicketEmail t) {
 
         return ejecutarEmail(
-                cliente.getEmail(),
+                r.clienteEmail(),
                 "de pago de reserva",
                 () -> enviarPlantilla(
-                        cliente.getEmail(),
+                        r.clienteEmail(),
                         "Pago confirmado: tu reserva está lista",
                         "Recibimos tu pago correctamente.",
                         "¡Tu reserva está confirmada!",
                         "El pago fue registrado correctamente.",
-                        "¡Hola, " + cliente.getNombre() + "!",
+                        "¡Hola, " + r.clienteNombre() + "!",
                         "Ya está todo listo. Te compartimos los datos de tu comprobante y de tu reserva.",
                         List.of(
-                                new EmailHtml.Dato(
-                                        "Número de ticket",
-                                        String.valueOf(ticket.getId())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Fecha de pago",
-                                        String.valueOf(ticket.getFechaTicket())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Monto abonado",
-                                        "$" + ticket.getTotal()
-                                ),
-                                new EmailHtml.Dato(
-                                        "Código de reserva",
-                                        String.valueOf(reserva.getPublicId())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Estado",
-                                        String.valueOf(reserva.getEstadoReserva())
-                                ),
-                                new EmailHtml.Dato(
-                                        "Período",
-                                        reserva.getFechaInicio() + " al " + reserva.getFechaFin()
-                                ),
-                                new EmailHtml.Dato(
-                                        "Recursos",
-                                        recursosDeReserva(reserva)
-                                )
+                                new EmailHtml.Dato("Número de ticket", String.valueOf(t.id())),
+                                new EmailHtml.Dato("Fecha de pago", String.valueOf(t.fecha())),
+                                new EmailHtml.Dato("Monto abonado", "$" + t.total()),
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Estado", r.estado()),
+                                new EmailHtml.Dato("Período", r.desde() + " al " + r.hasta()),
+                                new EmailHtml.Dato("Recursos", r.recursos())
                         ),
                         null,
                         null,
                         "¡Listo! Tu pago fue confirmado. Te esperamos para disfrutar del verano.",
-                        "¡Hola, " + cliente.getNombre() + "!\n\n"
+                        "¡Hola, " + r.clienteNombre() + "!\n\n"
                                 + "Confirmamos que recibimos tu pago.\n\n"
-                                + "Ticket: " + ticket.getId() + "\n"
-                                + "Fecha de pago: " + ticket.getFechaTicket() + "\n"
-                                + "Monto: $" + ticket.getTotal() + "\n"
-                                + "Reserva: " + reserva.getPublicId() + "\n"
-                                + "Estado: " + reserva.getEstadoReserva() + "\n"
-                                + "Período: " + reserva.getFechaInicio()
-                                + " al " + reserva.getFechaFin() + "\n"
-                                + "Recursos: " + recursosDeReserva(reserva)
+                                + "Ticket: " + t.id() + "\n"
+                                + "Fecha de pago: " + t.fecha() + "\n"
+                                + "Monto: $" + t.total() + "\n"
+                                + "Reserva: " + r.codigo() + "\n"
+                                + "Estado: " + r.estado() + "\n"
+                                + "Período: " + r.desde() + " al " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos()
                 )
         );
     }
-
     // =========================================================
     // PEDIDOS
     // =========================================================
 
     @Async("emailExecutor")
-    public CompletableFuture<Void> enviarLinkPagoPedido(
-            PedidoLugarEntity pedido,
-            PagoEntity pago,
-            String linkPago
-    ) {
-        ClienteEntity cliente = pedido.getCliente();
+    public CompletableFuture<Void> enviarLinkPagoPedido(DatosPedidoEmail p, String linkPago) {
 
-        List<EmailHtml.Dato> datos = datosPedido(pedido);
+        List<EmailHtml.Dato> datos = datosPedido(p);
 
-        datos.add(new EmailHtml.Dato(
-                "Total a pagar",
-                "$" + totalPedido(pedido)
-        ));
+        datos.add(new EmailHtml.Dato("Total a pagar", "$" + p.total()));
 
         return ejecutarEmail(
-                cliente.getEmail(),
+                p.clienteEmail(),
                 "de enlace de pago de pedido",
                 () -> enviarPlantilla(
-                        cliente.getEmail(),
+                        p.clienteEmail(),
                         "Tu pedido está listo para pagar",
                         "Recibimos tu pedido correctamente.",
                         "Tu pedido está pendiente de pago",
                         "Completá el pago para que podamos prepararlo.",
-                        "¡Hola, " + cliente.getNombre() + "!",
+                        "¡Hola, " + p.clienteNombre() + "!",
                         "Recibimos tu pedido. Te dejamos el detalle y el enlace para realizar el pago.",
                         datos,
                         "PAGAR CON MERCADO PAGO",
                         linkPago,
                         "Tenés 15 minutos para completar el pago. Si no se acredita dentro de ese plazo, el pedido será cancelado automáticamente.",
-                        "¡Hola, " + cliente.getNombre() + "!\n\n"
+                        "¡Hola, " + p.clienteNombre() + "!\n\n"
                                 + "Recibimos tu pedido.\n\n"
-                                + "Código: " + pedido.getPublicId() + "\n"
-                                + "Fecha: " + pedido.getFechaPedido() + "\n"
-                                + "Tipo: " + pedido.getTipoPedido() + "\n\n"
-                                + "Productos:\n" + detallePedido(pedido) + "\n\n"
-                                + "Total: $" + totalPedido(pedido) + "\n\n"
+                                + "Código: " + p.codigo() + "\n"
+                                + "Fecha: " + p.fecha() + "\n"
+                                + "Tipo: " + p.tipo() + "\n\n"
+                                + "Productos:\n" + p.productos() + "\n\n"
+                                + "Total: $" + p.total() + "\n\n"
                                 + "Enlace de pago: " + linkPago + "\n\n"
                                 + "Tenés 15 minutos para completar el pago."
                 )
@@ -526,53 +417,38 @@ public class EmailService {
     }
 
     @Async("emailExecutor")
-    public CompletableFuture<Void> confirmacionPagoPedido(
-            PedidoLugarEntity pedido,
-            TicketEntity ticket
-    ) {
-        ClienteEntity cliente = pedido.getCliente();
+    public CompletableFuture<Void> confirmacionPagoPedido(DatosPedidoEmail p, DatosTicketEmail t) {
 
-        List<EmailHtml.Dato> datos = datosPedido(pedido);
+        List<EmailHtml.Dato> datos = datosPedido(p);
 
-        datos.add(new EmailHtml.Dato(
-                "Total abonado",
-                "$" + ticket.getTotal()
-        ));
-
-        datos.add(new EmailHtml.Dato(
-                "Número de ticket",
-                String.valueOf(ticket.getPublicId())
-        ));
-
-        datos.add(new EmailHtml.Dato(
-                "Fecha de pago",
-                String.valueOf(ticket.getFechaTicket())
-        ));
+        datos.add(new EmailHtml.Dato("Total abonado", "$" + t.total()));
+        datos.add(new EmailHtml.Dato("Número de ticket", String.valueOf(t.publicId())));
+        datos.add(new EmailHtml.Dato("Fecha de pago", String.valueOf(t.fecha())));
 
         return ejecutarEmail(
-                cliente.getEmail(),
+                p.clienteEmail(),
                 "de confirmación de pago de pedido",
                 () -> enviarPlantilla(
-                        cliente.getEmail(),
+                        p.clienteEmail(),
                         "Pago confirmado: tu pedido está en preparación",
                         "Recibimos tu pago correctamente.",
                         "¡Tu pedido está confirmado!",
                         "El pago fue registrado y tu pedido ya puede prepararse.",
-                        "¡Hola, " + cliente.getNombre() + "!",
+                        "¡Hola, " + p.clienteNombre() + "!",
                         "Confirmamos que recibimos tu pago. Te compartimos el detalle del pedido y los datos del comprobante.",
                         datos,
                         null,
                         null,
                         "En breve un repartidor te llevará tu pedido. ¡Gracias por elegir ARENA!",
-                        "¡Hola, " + cliente.getNombre() + "!\n\n"
+                        "¡Hola, " + p.clienteNombre() + "!\n\n"
                                 + "Confirmamos que recibimos tu pago.\n\n"
-                                + "Código: " + pedido.getPublicId() + "\n"
-                                + "Fecha: " + pedido.getFechaPedido() + "\n"
-                                + "Tipo: " + pedido.getTipoPedido() + "\n"
-                                + "Productos:\n" + detallePedido(pedido) + "\n\n"
-                                + "Total abonado: $" + ticket.getTotal() + "\n"
-                                + "Ticket: " + ticket.getPublicId() + "\n"
-                                + "Fecha de pago: " + ticket.getFechaTicket() + "\n\n"
+                                + "Código: " + p.codigo() + "\n"
+                                + "Fecha: " + p.fecha() + "\n"
+                                + "Tipo: " + p.tipo() + "\n"
+                                + "Productos:\n" + p.productos() + "\n\n"
+                                + "Total abonado: $" + t.total() + "\n"
+                                + "Ticket: " + t.publicId() + "\n"
+                                + "Fecha de pago: " + t.fecha() + "\n\n"
                                 + "En breve un repartidor te llevará tu pedido."
                 )
         );

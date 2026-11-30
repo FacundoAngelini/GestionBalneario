@@ -29,6 +29,8 @@ import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.Gestion.MiBalnearioGestion.Recursos.Enum.ETipoRecurso;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -55,6 +57,7 @@ public class ReservaServicio implements IReservaServicio{
     private static final long HORAS_ANTICIPACION_CANCELACION = 48;
     private static final List<EReservaEstado> ESTADOS_ACTIVOS =
             List.of(EReservaEstado.PENDIENTE, EReservaEstado.CONFIRMADA);
+    private final Notificador notificador;
 
     @Transactional
     @Override
@@ -152,12 +155,9 @@ public class ReservaServicio implements IReservaServicio{
 
         String urlMp = preferencia.initPoint();
 
-        emailService.confirmacionReserva(reserva, urlMp)
-                .thenRun(() -> log.info("Email de confirmación de pago enviado exitosamente a: {}", reserva.getCliente().getEmail()))
-                .exceptionally(throwable -> {
-                    log.error("Fallo el envío del email de confirmación de pago a: {}", reserva.getCliente().getEmail(), throwable);
-                    return null;
-                });
+        DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
+        notificador.despuesDelCommit("reserva pendiente de pago",
+                () -> emailService.confirmacionReserva(datosEmail, urlMp));
 
         return CheckoutResponseDTO.builder()
                 .reservaPublicId(reserva.getPublicId())
@@ -245,12 +245,9 @@ public class ReservaServicio implements IReservaServicio{
         resolverCocherasDependientes(reserva, cancelarCocherasAsociadas);
         marcarCancelada(reserva, "Cancelada por el personal");
 
-        emailService.cancelacionReserva(reserva)
-                .thenRun(() -> log.info("Email de cancelación enviado exitosamente a: {}", reserva.getCliente().getEmail()))
-                .exceptionally(throwable -> {
-                    log.error("Fallo el envío del email de cancelación a: {}", reserva.getCliente().getEmail(), throwable);
-                    return null;
-                });
+        DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
+        notificador.despuesDelCommit("reserva cancelada por el personal",
+                () -> emailService.cancelacionReserva(datosEmail));
     }
 
     @Transactional
@@ -296,15 +293,17 @@ public class ReservaServicio implements IReservaServicio{
         }
 
         // 4. Notificar por email
-        emailService.cancelacionReserva(reserva)
-                .thenRun(() -> log.info("Email de confirmación de pago enviado exitosamente a: {}", reserva.getCliente().getEmail()))
-                .exceptionally(throwable -> {
-                    log.error("Fallo el envío del email de confirmación de pago a: {}", reserva.getCliente().getEmail(), throwable);
-                    return null;
-                });
+        // 4. Se conserva el historial: la reserva queda CANCELADA en vez de borrarse
+        marcarCancelada(reserva, "Cancelada por el cliente");
+
+        // 5. Notificar por email (los datos se arman ahora, con el estado ya CANCELADA)
+        DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
+        notificador.despuesDelCommit("reserva cancelada por el cliente",
+                () -> emailService.cancelacionReserva(datosEmail));
 
         // 5. Se conserva el historial: la reserva queda CANCELADA en vez de borrarse
         marcarCancelada(reserva, "Cancelada por el cliente");
+
 
     }
 

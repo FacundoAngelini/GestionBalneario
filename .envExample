@@ -12,13 +12,15 @@ JWT_TOKEN=jwt_token_generado
 JWT_EXPIRATION=jwt_expiration_ms
 JWT_REFRESH_EXPIRATION=jwt_expiration_refresh_rate_ms
 
-# MAIL
-MAIL_PASSWORD=gmail_api_password
+# MAIL (SMTP de Brevo)
+MAIL_USERNAME=usuario_smtp_de_brevo
+MAIL_PASSWORD=clave_smtp_de_brevo
+MAIL_FROM=remitente_verificado@ejemplo.com
+
+#Frontend
+FRONTEND_URL=http://localhost:4200
 
 # MercadoPago (Nosotros probamos Ngrok y nos funciono mejor Node.js)
 MP_ACCESS_TOKEN=mercadopago_developer_generated_key
 MP_REDIRECT_URL=servicio_test_webhook
 MP_WEBHOOK_URL=servicio_test_webhook
-
-#Frontend
-FRONTEND_URL:http://localhost:4200
