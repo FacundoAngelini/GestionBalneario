@@ -24,6 +24,10 @@ import com.mercadopago.MercadoPagoConfig;
 import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.resources.payment.Payment;
 
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -49,6 +53,7 @@ public class PagoService implements IPagoService {
     private final ITicketRepository ticketRepository;
     private final ReservaRepository reservaRepository;
     private final EmailService emailService;
+    private final Notificador notificador;
     private final IPedidoRepository pedidoRepository;
     private final PagoMapper pagoMapper;
 
@@ -117,24 +122,20 @@ public class PagoService implements IPagoService {
                     reserva.setReservado(true);
                     reservaRepository.save(reserva);
 
-                    emailService.confirmacionPagoReserva(pagoReserva, ticketGuardado)
-                            .thenRun(() -> log.info("Email de confirmación de pago enviado exitosamente a: {}", pagoReserva.getReserva().getCliente().getEmail()))
-                            .exceptionally(throwable -> {
-                                log.error("Fallo el envío del email de confirmación de pago a: {}", pagoReserva.getReserva().getCliente().getEmail(), throwable);
-                                return null;
-                            });
+                    DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
+                    DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
+                    notificador.despuesDelCommit("pago de reserva confirmado",
+                            () -> emailService.confirmacionPagoReserva(datosReserva, datosTicket));
 
                 }  else if (pagoGeneric instanceof PagoPedidoLugarEntity pagoPedidoLugar) {
                 PedidoLugarEntity pedido = pagoPedidoLugar.getPedido();
                 pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
                 pedidoRepository.save(pedido);
 
-                    emailService.confirmacionPagoPedido(pedido, ticketGuardado)
-                            .thenRun(() -> log.info("Email de confirmación de pago enviado exitosamente a: {}", pedido.getCliente().getEmail()))
-                            .exceptionally(throwable -> {
-                                log.error("Fallo el envío del email de confirmación de pago a: {}", pedido.getCliente().getEmail(), throwable);
-                                return null;
-                            });
+                    DatosPedidoEmail datosPedido = DatosPedidoEmail.de(pedido);
+                    DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
+                    notificador.despuesDelCommit("pago de pedido confirmado",
+                            () -> emailService.confirmacionPagoPedido(datosPedido, datosTicket));
 
                 } else if (pagoGeneric instanceof PagoPedidoMesaEntity pagoPedidoMesa) {
 
