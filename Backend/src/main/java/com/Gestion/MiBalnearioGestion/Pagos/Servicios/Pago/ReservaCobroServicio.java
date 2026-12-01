@@ -23,6 +23,10 @@ import com.Gestion.MiBalnearioGestion.Reservas.Servicio.ReservaAuditoriaServicio
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCobroEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,6 +47,8 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
     private final ReservaAuditoriaServicio auditoria;
     private final ActorActual actorActual;
     private final ConfiguracionPagoService configuracionPago;
+    private final EmailService emailService;
+    private final Notificador notificador;
 
     @Transactional
     @Override
@@ -76,6 +82,10 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
         // La reserva sigue como está (confirmada), pero ahora figura sin cobrar
         auditoria.registrar(reserva, EAccionReserva.COBRO_ANULADO, motivo.trim(),
                 "Se anuló el cobro de $" + pago.getMonto());
+        DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
+        double montoAnulado = pago.getMonto();
+        notificador.despuesDelCommit("cobro de reserva anulado",
+                () -> emailService.cobroAnulado(datosReserva, montoAnulado));
         return reservaServicio.buscarPorPublicId(reservaPublicId);
     }
 
@@ -99,6 +109,9 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
             reserva.setReservado(true);
             reservaRepository.save(reserva);
             auditoria.registrar(reserva, EAccionReserva.CONFIRMADA, null, "Reserva presencial confirmada sin cobro");
+            DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
+            notificador.despuesDelCommit("reserva presencial confirmada",
+                    () -> emailService.reservaConfirmada(datosReserva));
         }
         return new ReservaPresencialResponseDTO(reservaServicio.buscarPorPublicId(reserva.getPublicId()), comprobante);
     }
@@ -155,6 +168,11 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
         }
         auditoria.registrar(reserva, EAccionReserva.COBRO_REGISTRADO, null,
                 "Efectivo: $" + monto + (descuento > 0 ? " (con " + descuento + " % de descuento)" : ""));
+        DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
+        DatosCobroEmail datosCobro = new DatosCobroEmail(
+                ticket.getPublicId(), ahora, reserva.getMontoTotal(), descuento, monto, seConfirma);
+        notificador.despuesDelCommit("cobro de reserva registrado",
+                () -> emailService.cobroRegistrado(datosReserva, datosCobro));
         return armarComprobante(reserva, guardado, ticket);
     }
 

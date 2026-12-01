@@ -14,6 +14,7 @@ import com.Gestion.MiBalnearioGestion.Recursos.Entity.RecursoEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCobroEmail;
 
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -374,6 +375,239 @@ public class EmailService {
                                 + "Estado: " + r.estado() + "\n"
                                 + "Período: " + r.desde() + " al " + r.hasta() + "\n"
                                 + "Recursos: " + r.recursos()
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> solicitudReservaRecibida(DatosReservaEmail r) {
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de solicitud de reserva recibida",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "Recibimos tu solicitud de reserva",
+                        "Estamos revisando tu solicitud.",
+                        "Tu solicitud está pendiente de confirmación",
+                        "Te avisaremos apenas el personal la revise.",
+                        "¡Hola, " + r.clienteNombre() + "!",
+                        "Recibimos tu solicitud de reserva. El personal del balneario la va a confirmar a la brevedad.",
+                        List.of(
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Desde", String.valueOf(r.desde())),
+                                new EmailHtml.Dato("Hasta", String.valueOf(r.hasta())),
+                                new EmailHtml.Dato("Recursos", r.recursos()),
+                                new EmailHtml.Dato("Total", "$" + r.montoTotal())
+                        ),
+                        null,
+                        null,
+                        "Si la solicitud no se confirma dentro de las 48 horas, vence automáticamente y los recursos se liberan.",
+                        "¡Hola, " + r.clienteNombre() + "!\n\n"
+                                + "Recibimos tu solicitud de reserva y está pendiente de confirmación.\n\n"
+                                + "Código: " + r.codigo() + "\n"
+                                + "Desde: " + r.desde() + "\n"
+                                + "Hasta: " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos() + "\n"
+                                + "Total: $" + r.montoTotal() + "\n\n"
+                                + "Si no se confirma dentro de las 48 horas, vence automáticamente."
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> reservaConfirmada(DatosReservaEmail r) {
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de reserva confirmada",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "¡Tu reserva está confirmada!",
+                        "Ya tenés tu lugar asegurado.",
+                        "Tu reserva está confirmada",
+                        "Te esperamos en el balneario.",
+                        "¡Hola, " + r.clienteNombre() + "!",
+                        "El personal confirmó tu reserva. Estos son los datos.",
+                        List.of(
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Estado", r.estado()),
+                                new EmailHtml.Dato("Período", r.desde() + " al " + r.hasta()),
+                                new EmailHtml.Dato("Recursos", r.recursos()),
+                                new EmailHtml.Dato("Total", "$" + r.montoTotal())
+                        ),
+                        null,
+                        null,
+                        "Si todavía no abonaste, el pago se registra en el balneario.",
+                        "¡Hola, " + r.clienteNombre() + "!\n\n"
+                                + "Tu reserva fue confirmada.\n\n"
+                                + "Código: " + r.codigo() + "\n"
+                                + "Período: " + r.desde() + " al " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos() + "\n"
+                                + "Total: $" + r.montoTotal() + "\n\n"
+                                + "Si todavía no abonaste, el pago se registra en el balneario."
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> solicitudRechazada(DatosReservaEmail r) {
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de solicitud rechazada",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "No pudimos confirmar tu solicitud",
+                        "Tu solicitud de reserva no fue aceptada.",
+                        "Tu solicitud no fue aceptada",
+                        "Los recursos quedaron liberados.",
+                        "Hola, " + r.clienteNombre() + ".",
+                        "Lamentablemente no pudimos confirmar tu solicitud de reserva. Podés intentar con otras fechas o recursos.",
+                        List.of(
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Estado", r.estado()),
+                                new EmailHtml.Dato("Desde", String.valueOf(r.desde())),
+                                new EmailHtml.Dato("Hasta", String.valueOf(r.hasta())),
+                                new EmailHtml.Dato("Recursos", r.recursos())
+                        ),
+                        null,
+                        null,
+                        null,
+                        "Hola, " + r.clienteNombre() + ".\n\n"
+                                + "No pudimos confirmar tu solicitud de reserva.\n\n"
+                                + "Código: " + r.codigo() + "\n"
+                                + "Estado: " + r.estado() + "\n"
+                                + "Desde: " + r.desde() + "\n"
+                                + "Hasta: " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos()
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> reservaVencida(DatosReservaEmail r) {
+
+        // VENCIDA = solicitud manual que nadie confirmó a tiempo; CANCELADA = no pagó en Mercado Pago
+        boolean sinConfirmar = "VENCIDA".equals(r.estado());
+
+        String titulo = sinConfirmar
+                ? "Tu solicitud venció"
+                : "Tu reserva fue cancelada por falta de pago";
+        String detalle = sinConfirmar
+                ? "Tu solicitud de reserva venció sin ser confirmada y los recursos fueron liberados. Si todavía querés reservar, podés hacer una nueva solicitud."
+                : "No recibimos el pago dentro de los 15 minutos, por eso la reserva fue cancelada y los recursos fueron liberados.";
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de reserva vencida",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "Actualización de tu reserva",
+                        "Tu reserva ya no está vigente.",
+                        titulo,
+                        "Los recursos quedaron liberados.",
+                        "Hola, " + r.clienteNombre() + ".",
+                        detalle,
+                        List.of(
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Estado", r.estado()),
+                                new EmailHtml.Dato("Desde", String.valueOf(r.desde())),
+                                new EmailHtml.Dato("Hasta", String.valueOf(r.hasta())),
+                                new EmailHtml.Dato("Recursos", r.recursos())
+                        ),
+                        null,
+                        null,
+                        null,
+                        "Hola, " + r.clienteNombre() + ".\n\n"
+                                + detalle + "\n\n"
+                                + "Código: " + r.codigo() + "\n"
+                                + "Estado: " + r.estado() + "\n"
+                                + "Período: " + r.desde() + " al " + r.hasta()
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cobroRegistrado(DatosReservaEmail r, DatosCobroEmail c) {
+
+        List<EmailHtml.Dato> datos = new ArrayList<>();
+        datos.add(new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())));
+        datos.add(new EmailHtml.Dato("Período", r.desde() + " al " + r.hasta()));
+        datos.add(new EmailHtml.Dato("Recursos", r.recursos()));
+        datos.add(new EmailHtml.Dato("Subtotal", "$" + c.subtotal()));
+        if (c.descuentoPorcentaje() > 0) {
+            datos.add(new EmailHtml.Dato("Descuento por pago en efectivo", c.descuentoPorcentaje() + " %"));
+        }
+        datos.add(new EmailHtml.Dato("Total abonado", "$" + c.montoCobrado()));
+        datos.add(new EmailHtml.Dato("Medio de pago", "Efectivo"));
+        datos.add(new EmailHtml.Dato("Fecha de pago", String.valueOf(c.fecha())));
+        datos.add(new EmailHtml.Dato("Número de ticket", String.valueOf(c.ticket())));
+
+        String titulo = c.confirmoReserva()
+                ? "Tu reserva está confirmada y abonada"
+                : "Registramos tu pago";
+        String detalle = c.confirmoReserva()
+                ? "Recibimos tu pago en el balneario y tu reserva quedó confirmada. Este es tu comprobante."
+                : "Recibimos tu pago en el balneario. Este es tu comprobante.";
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de cobro de reserva",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "Pago registrado en el balneario",
+                        "Recibimos tu pago correctamente.",
+                        titulo,
+                        "Guardá este mail como comprobante.",
+                        "¡Hola, " + r.clienteNombre() + "!",
+                        detalle,
+                        datos,
+                        null,
+                        null,
+                        null,
+                        "¡Hola, " + r.clienteNombre() + "!\n\n"
+                                + detalle + "\n\n"
+                                + "Reserva: " + r.codigo() + "\n"
+                                + "Período: " + r.desde() + " al " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos() + "\n"
+                                + "Total abonado: $" + c.montoCobrado() + "\n"
+                                + "Fecha de pago: " + c.fecha() + "\n"
+                                + "Ticket: " + c.ticket()
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cobroAnulado(DatosReservaEmail r, double montoAnulado) {
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de cobro anulado",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "Se anuló el cobro de tu reserva",
+                        "El personal anuló un cobro registrado.",
+                        "Anulamos el cobro de tu reserva",
+                        "Tu reserva sigue vigente.",
+                        "Hola, " + r.clienteNombre() + ".",
+                        "El personal del balneario anuló el cobro registrado para tu reserva. Si ya habías abonado, consultá en administración.",
+                        List.of(
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Estado de la reserva", r.estado()),
+                                new EmailHtml.Dato("Período", r.desde() + " al " + r.hasta()),
+                                new EmailHtml.Dato("Recursos", r.recursos()),
+                                new EmailHtml.Dato("Monto anulado", "$" + montoAnulado)
+                        ),
+                        null,
+                        null,
+                        "La reserva figura ahora sin cobrar: el pago se vuelve a registrar en el balneario.",
+                        "Hola, " + r.clienteNombre() + ".\n\n"
+                                + "Se anuló el cobro registrado para tu reserva.\n\n"
+                                + "Reserva: " + r.codigo() + "\n"
+                                + "Estado: " + r.estado() + "\n"
+                                + "Monto anulado: $" + montoAnulado + "\n\n"
+                                + "La reserva figura ahora sin cobrar."
                 )
         );
     }
