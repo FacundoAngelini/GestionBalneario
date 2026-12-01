@@ -645,7 +645,7 @@ public class EmailService {
                                 + "Productos:\n" + p.productos() + "\n\n"
                                 + "Total: $" + p.total() + "\n\n"
                                 + "Enlace de pago: " + linkPago + "\n\n"
-                                + "Tenés 15 minutos para completar el pago."
+                                + "Tenés 5 minutos para completar el pago."
                 )
         );
     }
@@ -684,6 +684,60 @@ public class EmailService {
                                 + "Ticket: " + t.publicId() + "\n"
                                 + "Fecha de pago: " + t.fecha() + "\n\n"
                                 + "En breve un repartidor te llevará tu pedido."
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> pedidoCancelado(DatosPedidoEmail p) {
+
+        return ejecutarEmail(
+                p.clienteEmail(),
+                "de pedido cancelado",
+                () -> enviarPlantilla(
+                        p.clienteEmail(),
+                        "Tu pedido fue cancelado",
+                        "Actualización sobre tu pedido.",
+                        "Tu pedido fue cancelado",
+                        "El enlace de pago dejó de estar disponible.",
+                        "Hola, " + p.clienteNombre() + ".",
+                        "Te avisamos que el pedido indicado a continuación fue cancelado. Si todavía lo querés, podés hacer uno nuevo.",
+                        datosPedido(p),
+                        null,
+                        null,
+                        null,
+                        "Hola, " + p.clienteNombre() + ".\n\n"
+                                + "Tu pedido fue cancelado.\n\n"
+                                + "Código: " + p.codigo() + "\n"
+                                + "Productos:\n" + p.productos() + "\n\n"
+                                + "Si todavía lo querés, podés hacer uno nuevo."
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> pedidoCanceladoConPagoAnulado(DatosPedidoEmail p) {
+
+        return ejecutarEmail(
+                p.clienteEmail(),
+                "de pedido cancelado con pago anulado",
+                () -> enviarPlantilla(
+                        p.clienteEmail(),
+                        "Cancelamos tu pedido y anulamos el pago",
+                        "Actualización sobre tu pedido.",
+                        "Tu pedido fue cancelado",
+                        "El pago quedó anulado en nuestro sistema.",
+                        "Hola, " + p.clienteNombre() + ".",
+                        "Cancelamos tu pedido y anulamos el pago registrado. Si ya habías abonado, acercate a la caja para coordinar la devolución.",
+                        datosPedido(p),
+                        null,
+                        null,
+                        null,
+                        "Hola, " + p.clienteNombre() + ".\n\n"
+                                + "Cancelamos tu pedido y anulamos el pago.\n\n"
+                                + "Código: " + p.codigo() + "\n"
+                                + "Productos:\n" + p.productos() + "\n\n"
+                                + "Si ya habías abonado, acercate a la caja para coordinar la devolución."
                 )
         );
     }

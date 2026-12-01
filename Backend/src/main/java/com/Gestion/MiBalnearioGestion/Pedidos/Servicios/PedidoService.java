@@ -33,6 +33,7 @@ import com.Gestion.MiBalnearioGestion.Recursos.Repositorios.SombrillaRepositorio
 
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
 import lombok.RequiredArgsConstructor;
@@ -159,7 +160,7 @@ public class PedidoService implements IPedidoService {
         pedido.setEstadoPedido(EEstadoPedido.CANCELADO);
         pedidoRepository.save(pedido);
 
-     //invalidamos el link de mp
+        // invalidamos el link de mp
         pagoRepository.findPagoPorPedidoLugar(pedido.getPublicId()).ifPresent(pago -> {
             if (pago instanceof PagoPedidoLugarEntity pagoLugar && pagoLugar.getPreferenceIdMp() != null) {
                 mercadoPagoService.invalidarPreferenciaPago(pagoLugar.getPreferenceIdMp(), pedido.getFechaCreacion());
@@ -167,7 +168,17 @@ public class PedidoService implements IPedidoService {
                 pagoRepository.save(pagoLugar);
             }
         });
+
+        // el aviso ya no depende de que exista un pago
+        if (pedido instanceof PedidoLugarEntity lugar && lugar.getCliente() != null) {
+            DatosPedidoEmail datosEmail = DatosPedidoEmail.de(lugar);
+            notificador.despuesDelCommit("pedido cancelado",
+                    () -> emailService.pedidoCancelado(datosEmail));
+        } else {
+            log.info("Pedido {} cancelado sin aviso por mail (sin cliente asociado)", pedido.getPublicId());
+        }
     }
+
 
  //esto si esta pagado
     @Transactional
@@ -193,6 +204,14 @@ public class PedidoService implements IPedidoService {
                 pagoRepository.save(pagoLugar);
             }
         });
+
+        if (pedido instanceof PedidoLugarEntity lugar && lugar.getCliente() != null) {
+            DatosPedidoEmail datosEmail = DatosPedidoEmail.de(lugar);
+            notificador.despuesDelCommit("pedido cancelado con pago anulado",
+                    () -> emailService.pedidoCanceladoConPagoAnulado(datosEmail));
+        } else {
+            log.info("Pedido {} cancelado sin aviso por mail (sin cliente asociado)", pedido.getPublicId());
+        }
     }
 
     private RecursoEntity resolverRecurso(PedidoLugarDTO dto) {
