@@ -39,3 +39,7 @@ replay_pid*.log
 .env
 node_modules
 node_modules
+
+### Claude ###
+CLAUDE.md
+.claude/

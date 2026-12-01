@@ -11,6 +11,7 @@ public class NotificacionListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void alConfirmarse(NotificacionEvento evento) {
+        log.info("NOTIF despachando tras el commit: '{}'", evento.descripcion());
         try {
             evento.accion().run();
         } catch (Exception e) {

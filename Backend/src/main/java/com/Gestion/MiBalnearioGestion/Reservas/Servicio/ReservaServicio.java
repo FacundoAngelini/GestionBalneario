@@ -224,6 +224,9 @@ public class ReservaServicio implements IReservaServicio{
         reservaRepository.save(reserva);
         auditoria.registrar(reserva, pago == null ? EAccionReserva.VENCIDA : EAccionReserva.CANCELADA,
                 null, "Venció el plazo sin confirmarse");
+        DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
+        notificador.despuesDelCommit("reserva vencida",
+                () -> emailService.reservaVencida(datosEmail));
     }
 
     @Transactional
@@ -441,7 +444,13 @@ public class ReservaServicio implements IReservaServicio{
     @Transactional
     @Override
     public ReservaDTO reservarSinPago(ReservaDTO dto) {
-        return aDTO(this.crearReservaInicial(dto));
+        ReservaEntity reserva = this.crearReservaInicial(dto);
+
+        DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
+        notificador.despuesDelCommit("solicitud de reserva recibida",
+                () -> emailService.solicitudReservaRecibida(datosEmail));
+
+        return aDTO(reserva);
     }
 
     @Transactional
@@ -452,6 +461,9 @@ public class ReservaServicio implements IReservaServicio{
         reserva.setReservado(true);
         ReservaEntity guardada = reservaRepository.save(reserva);
         auditoria.registrar(guardada, EAccionReserva.CONFIRMADA, null, null);
+        DatosReservaEmail datosEmail = DatosReservaEmail.de(guardada);
+        notificador.despuesDelCommit("reserva confirmada por el personal",
+                () -> emailService.reservaConfirmada(datosEmail));
         return aDTO(guardada);
     }
 
@@ -463,6 +475,9 @@ public class ReservaServicio implements IReservaServicio{
         reserva.setReservado(false);
         ReservaEntity guardada = reservaRepository.save(reserva);
         auditoria.registrar(guardada, EAccionReserva.RECHAZADA, null, null);
+        DatosReservaEmail datosEmail = DatosReservaEmail.de(guardada);
+        notificador.despuesDelCommit("solicitud rechazada",
+                () -> emailService.solicitudRechazada(datosEmail));
         return aDTO(guardada);
     }
 

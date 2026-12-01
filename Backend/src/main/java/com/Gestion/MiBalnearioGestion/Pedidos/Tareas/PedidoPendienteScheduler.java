@@ -23,7 +23,7 @@ public class PedidoPendienteScheduler {
     @Scheduled(fixedDelay = 60_000)
     @Transactional
     public void cancelarPedidosVencidos() {
-        LocalDateTime limite = LocalDateTime.now().minusMinutes(5);
+        LocalDateTime limite = LocalDateTime.now().minusMinutes(15);
 
         List<PedidoEntity> vencidos = pedidoRepository
                 .findByEstadoPedidoAndFechaCreacionBefore(EEstadoPedido.PENDIENTE_PAGO, limite);
