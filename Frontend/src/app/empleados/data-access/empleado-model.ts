@@ -36,6 +36,7 @@ export const ROLES_ALTA: RolOpcion[] = [
   { valor: 'ROLE_CAJERO', etiqueta: 'Cajero', soloAdmin: false },
   { valor: 'ROLE_MOZO', etiqueta: 'Mozo', soloAdmin: false },
   { valor: 'ROLE_REPARTIDOR', etiqueta: 'Repartidor', soloAdmin: false },
+  { valor: 'ROLE_COCINERO', etiqueta: 'Cocinero', soloAdmin: false },
 ];
 
 /** Suspender, dar licencia, dar de baja y reactivar piden un motivo . */

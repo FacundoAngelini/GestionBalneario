@@ -120,7 +120,7 @@ export class EmpleadoForm {
 
     // Cajero, mozo y repartidor se pueden crear, pero todavía no tienen pantallas, es para un futuro
   protected readonly rolSinPantallas = computed(() =>
-    ['ROLE_CAJERO', 'ROLE_MOZO', 'ROLE_REPARTIDOR'].includes(this.modelo().rolSolicitado),
+    ['ROLE_CAJERO', 'ROLE_MOZO', 'ROLE_REPARTIDOR', 'ROLE_COCINERO'].includes(this.modelo().rolSolicitado),
   );
 
     // Qué campos impiden guardar, también los que vienen cargados y no se tocaron

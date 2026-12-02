@@ -44,7 +44,7 @@ public class EmpleadoDTO {
     @Valid @NotNull(message = "La dirección es obligatoria")
     private DireccionDTO direccion;
 
-    @Schema(description = "Rol de seguridad: ROLE_ADMIN, ROLE_GERENTE, ROLE_ADMINISTRACION, ROLE_CARPERO, ROLE_CAJERO, ROLE_MOZO o ROLE_REPARTIDOR")
+    @Schema(description = "Rol de seguridad: ROLE_ADMIN, ROLE_GERENTE, ROLE_ADMINISTRACION, ROLE_CARPERO, ROLE_CAJERO, ROLE_COCINERO, ROLE_MOZO o ROLE_REPARTIDOR")
     @NotBlank(message = "El rol es obligatorio")
     private String rolSolicitado;
 

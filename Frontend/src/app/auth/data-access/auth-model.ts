@@ -29,5 +29,6 @@ export const ETIQUETA_ROL: Record<string, string> = {
   ROLE_EMPLEADO: 'Empleado',
   ROLE_CLIENTE: 'Cliente',
   ROLE_CARPERO: 'Carpero',
+  ROLE_COCINERO: 'Cocinero',
   ROLE_RESTRINGIDO: 'Acceso restringido',
 };
