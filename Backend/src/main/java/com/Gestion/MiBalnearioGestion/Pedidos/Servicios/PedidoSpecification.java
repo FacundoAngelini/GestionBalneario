@@ -6,6 +6,7 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 public class PedidoSpecification {
 
@@ -13,6 +14,15 @@ public class PedidoSpecification {
         return (root, cb) -> tipoPedido == null
                 ? cb.conjunction()
                 : cb.equal(root.get("tipoPedido"), tipoPedido);
+    }
+
+    // null = sin restricción; conjunto vacío = ningún pedido
+    public static PredicateSpecification<PedidoEntity> tipoEn(Set<ETipoPedido> tipos) {
+        return (root, cb) -> {
+            if (tipos == null) return cb.conjunction();
+            if (tipos.isEmpty()) return cb.disjunction();
+            return root.get("tipoPedido").in(tipos);
+        };
     }
 
     public static PredicateSpecification<PedidoEntity> estadoIgual(EEstadoPedido estadoPedido) {

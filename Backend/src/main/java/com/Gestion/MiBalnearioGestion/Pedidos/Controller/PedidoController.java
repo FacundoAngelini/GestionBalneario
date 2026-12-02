@@ -70,7 +70,7 @@ public class PedidoController {
     }
 
     @GetMapping("/{publicId}")
-    @PreAuthorize("hasAnyRole('ADMIN','GERENTE', 'ADMINISTRACION', 'CAJERO','MOZO', 'REPARTIDOR') or @securityService.esDuenioDelPedido(#publicId)")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','CAJERO','MOZO', 'REPARTIDOR') or @securityService.esDuenioDelPedido(#publicId)")
     @Operation(summary = "Buscar pedido por ID", description = "Recupera el estado y el detalle de un pedido. Accesible por el personal operativo o dinámicamente por el propio CLIENTE dueño del pedido.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Pedido encontrado con éxito"),

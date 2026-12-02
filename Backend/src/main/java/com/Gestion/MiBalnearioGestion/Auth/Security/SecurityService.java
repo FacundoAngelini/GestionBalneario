@@ -71,7 +71,7 @@ public class SecurityService {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean esPersonalElevado = auth.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .anyMatch(rol -> rol.equals("ROLE_ADMIN") || rol.equals("ROLE_GERENTE") || rol.equals("ROLE_ADMINISTRACION") || rol.equals("ROLE_CAJERO"));
+                .anyMatch(rol -> rol.equals("ROLE_ADMIN") || rol.equals("ROLE_GERENTE") || rol.equals("ROLE_CAJERO"));
 
         if (esPersonalElevado) {
             return true;
