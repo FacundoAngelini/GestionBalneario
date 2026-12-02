@@ -36,11 +36,14 @@ import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.jpa.domain.PredicateSpecification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,24 +71,32 @@ public class PedidoService implements IPedidoService {
     private final EmpleadosRepositorio empleadosRepositorio;
     private final ITicketRepository ticketRepository;
     private final DetallePedidoMapper detallePedidoMapper;
+    private final AlcancePedidos alcancePedidos; // 6C.1
 
     @Transactional(readOnly = true)
     @Override
     public PedidoResponse buscarPorPublicId(UUID publicId) {
-        return pedidoRepository.findByPublicId(publicId)
-                .map(pedidoMapper::convertToResponseDTO)
+        PedidoEntity pedido = pedidoRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado" + publicId.toString(), "PedidoEntity"));
+        alcancePedidos.verificar(pedido); // 6C.1
+        return pedidoMapper.convertToResponseDTO(pedido);
     }
 
     @Transactional(readOnly = true)
     @Override
     public List<PedidoResponse> buscarTodos(ETipoPedido tipoPedido, EEstadoPedido estadoPedido, LocalDate fecha) {
-       PredicateSpecification<PedidoEntity> spec =
-               PredicateSpecification.allOf(
-                       PedidoSpecification.tipoIgual(tipoPedido),
-                       PedidoSpecification.estadoIgual(estadoPedido),
-                       PedidoSpecification.fechaIgual(fecha)
-               );
+        Optional<Set<ETipoPedido>> permitidos = alcancePedidos.tiposPermitidos();
+        if (tipoPedido != null && permitidos.isPresent() && !permitidos.get().contains(tipoPedido)) {
+            throw new AccessDeniedException("No tiene permisos sobre pedidos de tipo " + tipoPedido);
+        }
+
+        PredicateSpecification<PedidoEntity> spec =
+                PredicateSpecification.allOf(
+                        PedidoSpecification.tipoIgual(tipoPedido),
+                        PedidoSpecification.tipoEn(permitidos.orElse(null)),
+                        PedidoSpecification.estadoIgual(estadoPedido),
+                        PedidoSpecification.fechaIgual(fecha)
+                );
 
         return pedidoRepository.findAll(spec).stream()
                 .map(pedidoMapper::convertToResponseDTO)
@@ -151,6 +162,7 @@ public class PedidoService implements IPedidoService {
     public void cancelarPedido(UUID publicId) {
         PedidoEntity pedido = pedidoRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", publicId.toString()));
+        alcancePedidos.verificar(pedido);
 
         if (pedido.getEstadoPedido() == EEstadoPedido.CONFIRMADO) {
             throw new DatosInvalidoException("No puedes cancelar un pedido que ya fue pagado. Por favor, acércate a la caja", "PedidoEntity");
@@ -182,7 +194,7 @@ public class PedidoService implements IPedidoService {
     }
 
 
- //esto si esta pagado
+    //esto si esta pagado
     @Transactional
     @Override
     public void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId) {
@@ -359,6 +371,8 @@ public class PedidoService implements IPedidoService {
         PedidoEntity pedido = pedidoRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", publicId.toString()));
 
+        alcancePedidos.verificar(pedido);
+
         if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
             throw new DatosInvalidoException("El pedido está cancelado", "PedidoEntity");
         }
@@ -400,4 +414,3 @@ public class PedidoService implements IPedidoService {
                 .toList();
     }
 }
-
