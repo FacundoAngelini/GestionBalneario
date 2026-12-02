@@ -149,7 +149,8 @@ public class ReservaServicio implements IReservaServicio{
         MercadoPagoService.PreferenciaMP preferencia = mercadoPagoService.crearPreferenciaPago(
                 pagoGuardado.getPublicId(),
                 reserva.getMontoTotal(),
-                "Reserva Balneario - Codigo: " + reserva.getPublicId().toString().substring(0, 8));
+                "Reserva Balneario - Codigo: " + reserva.getPublicId().toString().substring(0, 8),
+                15);
         pagoGuardado.setPreferenceIdMp(preferencia.preferenceId());
         ipagoRepository.save(pagoGuardado);
 

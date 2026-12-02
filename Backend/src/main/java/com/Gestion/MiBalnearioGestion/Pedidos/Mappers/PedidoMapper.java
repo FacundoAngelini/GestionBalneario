@@ -11,6 +11,13 @@ import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
+import com.Gestion.MiBalnearioGestion.Recursos.Entity.CarpaEntity;
+import com.Gestion.MiBalnearioGestion.Recursos.Entity.MesaEntity;
+import com.Gestion.MiBalnearioGestion.Recursos.Entity.RecursoEntity;
+import com.Gestion.MiBalnearioGestion.Recursos.Entity.SombrillaEntity;
+import org.hibernate.Hibernate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +56,10 @@ public class PedidoMapper implements IMapperDual<PedidoEntity, PedidoRequest, Pe
                 .estadoPedido(entity.getEstadoPedido())
                 .detalles(mapearDetalles(entity.getDetallePedidos()))
                 .empleadosIds(mapearEmpleadosIds(entity.getEmpleados()))
+                .estadoCocina(entity.getEstadoCocina() == null ? EEstadoCocina.PENDIENTE : entity.getEstadoCocina())
+                .ubicacion(ubicacionDe(entity))
+                .total(totalDe(entity))
+                .clienteNombre(entity.getCliente() == null ? null : entity.getCliente().getNombre())
                 .linkPago(null)
                 .build();
     }
@@ -81,5 +92,20 @@ public class PedidoMapper implements IMapperDual<PedidoEntity, PedidoRequest, Pe
         return empleados.stream()
                 .map(EmpleadoEntity::getPublicId)
                 .toList();
+    }
+
+    private String ubicacionDe(PedidoEntity entity) {
+        if (!(entity instanceof PedidoLugarEntity lugar) || lugar.getPedido() == null) return null;
+        // La relación es lazy: hay que "desenvolver" el proxy para poder preguntar el tipo real
+        RecursoEntity recurso = (RecursoEntity) Hibernate.unproxy(lugar.getPedido());
+        if (recurso instanceof CarpaEntity c) return "Carpa " + c.getNumero() + " — Pasillo " + c.getPasillo();
+        if (recurso instanceof SombrillaEntity s) return "Sombrilla " + s.getNumero();
+        if (recurso instanceof MesaEntity m) return "Mesa " + m.getNumero();
+        return recurso.getNombre();
+    }
+
+    private double totalDe(PedidoEntity entity) {
+        if (entity.getDetallePedidos() == null) return 0;
+        return entity.getDetallePedidos().stream().mapToDouble(DetallePedidoEntity::getPrecio).sum();
     }
 }

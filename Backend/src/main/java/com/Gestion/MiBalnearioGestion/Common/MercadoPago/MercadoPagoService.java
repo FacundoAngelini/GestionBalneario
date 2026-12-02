@@ -31,7 +31,7 @@ public class MercadoPagoService {
 
     public record PreferenciaMP(String preferenceId, String initPoint) {}
 
-    public PreferenciaMP crearPreferenciaPago(UUID publicIdPago, double monto, String descripcionItem) {
+    public PreferenciaMP crearPreferenciaPago(UUID publicIdPago, double monto, String descripcionItem, int minutosVigencia) {
         try {
 
             PreferenceItemRequest item = PreferenceItemRequest.builder()
@@ -50,12 +50,17 @@ public class MercadoPagoService {
                     .pending(backUrlFailure)
                     .build();
 
+            OffsetDateTime ahora = OffsetDateTime.now();
+
             PreferenceRequest preferenceRequest = PreferenceRequest.builder()
                     .items(items)
                     .backUrls(backUrls)
                     .externalReference(publicIdPago.toString())
                     .notificationUrl(notificationUrl)
                     .autoReturn("approved")
+                    .expires(true)
+                    .expirationDateFrom(ahora)
+                    .expirationDateTo(ahora.plusMinutes(minutosVigencia))
                     .build();
 
             PreferenceClient client = new PreferenceClient();

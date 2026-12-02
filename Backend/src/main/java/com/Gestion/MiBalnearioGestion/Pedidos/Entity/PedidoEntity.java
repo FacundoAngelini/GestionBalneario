@@ -6,6 +6,8 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import jakarta.persistence.*;
 import lombok.*;
+import jakarta.persistence.PrePersist;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.UuidGenerator;
 
@@ -42,6 +44,16 @@ public class PedidoEntity {
     @Enumerated(EnumType.STRING)
     @Column(name="estado_pedido", nullable = false)
     private EEstadoPedido estadoPedido;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estado_cocina")
+    private EEstadoCocina estadoCocina;
+
+    @PrePersist
+    void iniciarEstadoCocina() {
+        if (estadoCocina == null) estadoCocina = EEstadoCocina.PENDIENTE;
+    }
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 

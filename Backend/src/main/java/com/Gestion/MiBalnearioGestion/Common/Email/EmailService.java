@@ -636,7 +636,7 @@ public class EmailService {
                         datos,
                         "PAGAR CON MERCADO PAGO",
                         linkPago,
-                        "Tenés 15 minutos para completar el pago. Si no se acredita dentro de ese plazo, el pedido será cancelado automáticamente.",
+                        "Tenés 5 minutos para completar el pago. Si no se acredita dentro de ese plazo, el pedido será cancelado automáticamente.",
                         "¡Hola, " + p.clienteNombre() + "!\n\n"
                                 + "Recibimos tu pedido.\n\n"
                                 + "Código: " + p.codigo() + "\n"
