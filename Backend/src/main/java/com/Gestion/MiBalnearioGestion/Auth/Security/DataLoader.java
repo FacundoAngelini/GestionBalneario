@@ -30,6 +30,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import com.Gestion.MiBalnearioGestion.Recursos.Entity.MesaEntity;
+import com.Gestion.MiBalnearioGestion.Recursos.Repositorios.MesaRepositorio;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,6 +54,7 @@ public class DataLoader implements CommandLineRunner {
     private final RecursoRepositorio recursoRepositorio;
     private final ConfgTemporadaRepository configTemporadaRepository;
     private final EmpleadosRepositorio empleadosRepositorio;
+    private final MesaRepositorio mesaRepositorio;
 
     @Override
     public void run(String... args) throws Exception {
@@ -125,6 +128,18 @@ public class DataLoader implements CommandLineRunner {
             sectorSalon = sectorRepository.findByNombreIgnoreCase("Salon")
                     .orElseGet(() -> sectorRepository.save(
                             SectorEntity.builder().nombre("Salon").build()));
+            // mesas del salón: de la 1 a la 50 (las que ya existan no se tocan)
+            for (int n = 1; n <= 50; n++) {
+                if (mesaRepositorio.findByNumero(n).isEmpty()) {
+                    mesaRepositorio.save(MesaEntity.builder()
+                            .nombre("Mesa " + n)
+                            .esReservable(false)
+                            .sector(sectorSalon)
+                            .numero(n)
+                            .capacidad(4)
+                            .build());
+                }
+            }
         }
 
         // creacion de la cuenta de un admin supremo
