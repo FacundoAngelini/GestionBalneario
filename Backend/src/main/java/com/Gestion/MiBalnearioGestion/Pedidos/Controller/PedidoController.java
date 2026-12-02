@@ -2,6 +2,7 @@ package com.Gestion.MiBalnearioGestion.Pedidos.Controller;
 
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.TicketDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.*;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Servicios.DetallePedidoService;
@@ -159,5 +160,40 @@ public class PedidoController {
             @PathVariable UUID pedidoPublicId) {
         pedidoService.cancelarPedidoPagadoConReembolso(pedidoPublicId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/cocina")
+    @PreAuthorize("hasAnyRole('COCINERO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Pedidos de la cocina", description = "Pedidos pendientes, en preparación o listos, del más viejo al más nuevo.")
+    public ResponseEntity<List<PedidoResponse>> listarCocina() {
+        return ResponseEntity.ok(pedidoService.listarCocina());
+    }
+
+    @GetMapping("/reparto")
+    @PreAuthorize("hasAnyRole('REPARTIDOR','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Pedidos listos para repartir", description = "Pedidos de carpa o sombrilla listos para llevar, con su ubicación.")
+    public ResponseEntity<List<PedidoResponse>> listarReparto() {
+        return ResponseEntity.ok(pedidoService.listarReparto());
+    }
+
+    @PatchMapping("/{pedidoPublicId}/preparando")
+    @PreAuthorize("hasAnyRole('COCINERO','GERENTE','ADMIN')")
+    @Operation(summary = "Marcar pedido en preparación")
+    public ResponseEntity<PedidoResponse> preparando(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.PREPARANDO));
+    }
+
+    @PatchMapping("/{pedidoPublicId}/listo")
+    @PreAuthorize("hasAnyRole('COCINERO','GERENTE','ADMIN')")
+    @Operation(summary = "Marcar pedido listo")
+    public ResponseEntity<PedidoResponse> listo(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.LISTO));
+    }
+
+    @PatchMapping("/{pedidoPublicId}/entregado")
+    @PreAuthorize("hasAnyRole('REPARTIDOR','MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Marcar pedido entregado")
+    public ResponseEntity<PedidoResponse> entregado(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.ENTREGADO));
     }
 }

@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoResponse;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoLugarDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoResponse;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 
@@ -21,4 +22,7 @@ public interface IPedidoService {
     void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId);
     PedidoResponse crearPedidoLugarOnline(PedidoLugarDTO dto);
     TicketDTO crearPedidoLugarPresencial(PedidoLugarDTO dto);
+    PedidoResponse cambiarEstadoCocina(UUID publicId, EEstadoCocina nuevo);
+    List<PedidoResponse> listarCocina();
+    List<PedidoResponse> listarReparto();
 }

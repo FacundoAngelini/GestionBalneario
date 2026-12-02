@@ -34,6 +34,8 @@ import com.Gestion.MiBalnearioGestion.Recursos.Repositorios.SombrillaRepositorio
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
+import java.util.Map;
 
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
 import lombok.RequiredArgsConstructor;
@@ -270,7 +272,8 @@ public class PedidoService implements IPedidoService {
 
         MercadoPagoService.PreferenciaMP preferencia = mercadoPagoService
                 .crearPreferenciaPago(pago.getPublicId(), monto,
-                        "Balneario - Pedido #" + pedido.getPublicId().toString().substring(0, 8));
+                        "Balneario - Pedido #" + pedido.getPublicId().toString().substring(0, 8),
+                        5);
 
         pago.setPreferenceIdMp(preferencia.preferenceId());
         pagoRepository.save(pago);
@@ -342,6 +345,59 @@ public class PedidoService implements IPedidoService {
         return pedido.getDetallePedidos().stream()
                 .mapToDouble(DetallePedidoEntity::getPrecio)
                 .sum();
+    }
+
+    // Para pasar a un estado, el pedido tiene que estar en el anterior
+    private static final Map<EEstadoCocina, EEstadoCocina> PASO_PREVIO = Map.of(
+            EEstadoCocina.PREPARANDO, EEstadoCocina.PENDIENTE,
+            EEstadoCocina.LISTO, EEstadoCocina.PREPARANDO,
+            EEstadoCocina.ENTREGADO, EEstadoCocina.LISTO);
+
+    @Transactional
+    @Override
+    public PedidoResponse cambiarEstadoCocina(UUID publicId, EEstadoCocina nuevo) {
+        PedidoEntity pedido = pedidoRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", publicId.toString()));
+
+        if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
+            throw new DatosInvalidoException("El pedido está cancelado", "PedidoEntity");
+        }
+        // Un pedido que no es de mesa y todavía no se pagó no entra en cocina
+        if (pedido.getTipoPedido() != ETipoPedido.MESA
+                && pedido.getEstadoPedido() == EEstadoPedido.PENDIENTE_PAGO) {
+            throw new DatosInvalidoException("El pedido todavía no fue pagado", "PedidoEntity");
+        }
+
+        EEstadoCocina actual = pedido.getEstadoCocina() == null ? EEstadoCocina.PENDIENTE : pedido.getEstadoCocina();
+        if (actual != PASO_PREVIO.get(nuevo)) {
+            throw new DatosInvalidoException(
+                    "El pedido está en '" + actual + "' y no puede pasar a '" + nuevo + "'", "PedidoEntity");
+        }
+
+        pedido.setEstadoCocina(nuevo);
+        return pedidoMapper.convertToResponseDTO(pedidoRepository.save(pedido));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<PedidoResponse> listarCocina() {
+        return pedidoRepository.findByEstadoCocinaInAndEstadoPedidoNotOrderByFechaCreacionAsc(
+                        List.of(EEstadoCocina.PENDIENTE, EEstadoCocina.PREPARANDO, EEstadoCocina.LISTO),
+                        EEstadoPedido.CANCELADO).stream()
+                .filter(p -> p.getTipoPedido() == ETipoPedido.MESA
+                        || p.getEstadoPedido() == EEstadoPedido.CONFIRMADO)
+                .map(pedidoMapper::convertToResponseDTO)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<PedidoResponse> listarReparto() {
+        return pedidoRepository.findByEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
+                        EEstadoCocina.LISTO, EEstadoPedido.CANCELADO).stream()
+                .filter(p -> p.getTipoPedido() != ETipoPedido.MESA)
+                .map(pedidoMapper::convertToResponseDTO)
+                .toList();
     }
 }
 

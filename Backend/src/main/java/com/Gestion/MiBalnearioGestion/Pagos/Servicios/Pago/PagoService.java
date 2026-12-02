@@ -23,6 +23,7 @@ import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
 import com.mercadopago.MercadoPagoConfig;
 import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.resources.payment.Payment;
+import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
 
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
@@ -56,6 +57,7 @@ public class PagoService implements IPagoService {
     private final Notificador notificador;
     private final IPedidoRepository pedidoRepository;
     private final PagoMapper pagoMapper;
+    private final MercadoPagoService mercadoPagoService;
 
     @Transactional(readOnly = true)
     @Override
@@ -95,6 +97,8 @@ public class PagoService implements IPagoService {
                     .orElseThrow(() -> new RuntimeException("No existe el registro de pago local para ID: " + publicIdLocal));
 
             if (pagoGeneric.getEestadoPago() == EestadoPago.PAGADO) {
+                log.warn("Mercado Pago avisó el pago {} (estado {}) de un cobro ya registrado. "
+                        + "Si fue un segundo pago, hay que devolverlo desde Mercado Pago.", paymentIdMP, payment.getStatus());
                 return;
             }
 
@@ -115,6 +119,17 @@ public class PagoService implements IPagoService {
                         .pagoEntity(pagoGeneric)
                         .build());
 
+                // El link de pago ya cumplió su función: se invalida para que no se pueda pagar dos veces
+                String preferenceId = null;
+                LocalDateTime creadaEn = LocalDateTime.now();
+                if (pagoGeneric instanceof PagoReservaEntity pr) {
+                    preferenceId = pr.getPreferenceIdMp();
+                    creadaEn = pr.getReserva().getFechaCreacion();
+                } else if (pagoGeneric instanceof PagoPedidoLugarEntity pl) {
+                    preferenceId = pl.getPreferenceIdMp();
+                    creadaEn = pl.getPedido().getFechaCreacion();
+                }
+                mercadoPagoService.invalidarPreferenciaPago(preferenceId, creadaEn);
 
                 if (pagoGeneric instanceof PagoReservaEntity pagoReserva) {
                     ReservaEntity reserva = pagoReserva.getReserva();
