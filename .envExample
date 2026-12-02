@@ -26,5 +26,5 @@ MP_REDIRECT_URL=servicio_test_webhook
 MP_WEBHOOK_URL=servicio_test_webhook
 
 #Contraseñas de las cuentas de admin y gerente
-SEED_ADMIN_PASSWORD
-SEED_GERENTE_PASSWORD
+SEED_ADMIN_PASSWORD =
+SEED_GERENTE_PASSWORD =
