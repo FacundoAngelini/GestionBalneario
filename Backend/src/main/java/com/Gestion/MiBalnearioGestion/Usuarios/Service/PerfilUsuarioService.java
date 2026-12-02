@@ -32,6 +32,7 @@ public class PerfilUsuarioService {
             "ROLE_CAJERO",
             "ROLE_MOZO",
             "ROLE_REPARTIDOR",
+            "ROLE_COCINERO",
             "ROLE_ADMINISTRACION"
     );
 

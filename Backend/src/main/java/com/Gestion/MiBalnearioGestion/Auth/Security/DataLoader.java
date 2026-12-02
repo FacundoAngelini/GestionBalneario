@@ -85,6 +85,7 @@ public class DataLoader implements CommandLineRunner {
             rolesRepository.save(new RolesEntity(Roles.ROLE_EMPLEADO));
             rolesRepository.save(new RolesEntity(Roles.ROLE_REPARTIDOR));
             rolesRepository.save(new RolesEntity(Roles.ROLE_ADMINISTRACION));
+            rolesRepository.save(new RolesEntity(Roles.ROLE_COCINERO));
 
             System.out.println("Roles y permisos de seguridad cargados.");
         }
