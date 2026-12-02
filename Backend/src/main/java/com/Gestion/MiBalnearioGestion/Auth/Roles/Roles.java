@@ -9,5 +9,6 @@ public enum Roles {
     ROLE_MOZO,
     ROLE_REPARTIDOR,
     ROLE_ADMINISTRACION,
-    ROLE_CARPERO
+    ROLE_CARPERO,
+    ROLE_COCINERO
 }
