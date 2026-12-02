@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.DTOs;
 
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import java.time.LocalDate;
@@ -40,6 +41,18 @@ public class PedidoResponse {
 
     @Schema(description = "Lista de UUIDs públicos de los empleados involucrados en el pedido (Ej: mozo que tomó el pedido, repartidor que lo entregó)", example = "[\"3b2c1d0a-4e5f-6a7b-8c9d-0e1f2a3b4c5d\"]")
     private List<UUID> empleadosIds;
+
+    @Schema(description = "Avance en cocina y entrega", implementation = EEstadoCocina.class)
+    private EEstadoCocina estadoCocina;
+
+    @Schema(description = "Dónde se entrega o atiende el pedido", example = "Carpa 12 — Pasillo 3")
+    private String ubicacion;
+
+    @Schema(description = "Total del pedido", example = "12000.0")
+    private double total;
+
+    @Schema(description = "Nombre del cliente (null en pedidos de mesa o de mostrador)")
+    private String clienteNombre;
 
     @Schema(description = "URL de la pasarela de pagos externa generada para que el cliente pueda abonar el pedido en línea", example = "https://link.mercadopago.com.ar/checkout/v1/payment/123456")
     private String linkPago;

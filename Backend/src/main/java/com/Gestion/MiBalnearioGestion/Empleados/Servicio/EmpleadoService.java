@@ -49,7 +49,8 @@ public class EmpleadoService implements IEmpleadoService {
             "ROLE_CARPERO", EtipoRol.CARPERO,
             "ROLE_CAJERO", EtipoRol.CAJERO,
             "ROLE_MOZO", EtipoRol.MOZO,
-            "ROLE_REPARTIDOR", EtipoRol.REPARTIDOR);
+            "ROLE_REPARTIDOR", EtipoRol.REPARTIDOR,
+            "ROLE_COCINERO", EtipoRol.COCINERO);
 
     private static final int MIN_MOTIVO = 5;
 

@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Repository;
 
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,5 +18,10 @@ import java.util.UUID;
 public interface IPedidoRepository extends JpaRepository<PedidoEntity, Long>, JpaSpecificationExecutor<PedidoEntity> {
     Optional<PedidoEntity> findByPublicId(UUID publicId);
     List<PedidoEntity> findByEstadoPedidoAndFechaCreacionBefore(EEstadoPedido estado, LocalDateTime limite);
+    List<PedidoEntity> findByEstadoCocinaInAndEstadoPedidoNotOrderByFechaCreacionAsc(
+            List<EEstadoCocina> estados, EEstadoPedido excluido);
+
+    List<PedidoEntity> findByEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
+            EEstadoCocina estado, EEstadoPedido excluido);
 
 }
