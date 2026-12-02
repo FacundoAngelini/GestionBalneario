@@ -24,3 +24,7 @@ FRONTEND_URL=http://localhost:4200
 MP_ACCESS_TOKEN=mercadopago_developer_generated_key
 MP_REDIRECT_URL=servicio_test_webhook
 MP_WEBHOOK_URL=servicio_test_webhook
+
+#Contraseñas de las cuentas de admin y gerente
+SEED_ADMIN_PASSWORD
+SEED_GERENTE_PASSWORD

@@ -26,7 +26,7 @@ public class PedidoPendienteScheduler {
     @Scheduled(fixedDelay = 60_000)
     @Transactional
     public void cancelarPedidosVencidos() {
-        LocalDateTime limite = LocalDateTime.now().minusMinutes(5);
+        LocalDateTime limite = LocalDateTime.now().minusMinutes(10);
 
         List<PedidoEntity> vencidos = pedidoRepository
                 .findByEstadoPedidoAndFechaCreacionBefore(EEstadoPedido.PENDIENTE_PAGO, limite);
@@ -43,7 +43,7 @@ public class PedidoPendienteScheduler {
 
             try {
                 pedidoService.cancelarPedido(pedido.getPublicId());
-                log.info("Pedido {} cancelado por falta de pago (más de 5 minutos).", pedido.getPublicId());
+                log.info("Pedido {} cancelado por falta de pago (más de 10 minutos).", pedido.getPublicId());
             } catch (Exception e) {
                 log.error("Error al cancelar automáticamente el pedido {}: {}", pedido.getPublicId(), e.getMessage());
             }
