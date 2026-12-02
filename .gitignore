@@ -40,6 +40,8 @@ replay_pid*.log
 node_modules
 node_modules
 
-### Claude ###
+# Contexto de Claude Code
 CLAUDE.md
+CLAUDE.local.md
 .claude/
+/docs/
