@@ -56,6 +56,12 @@ public class DataLoader implements CommandLineRunner {
     private final EmpleadosRepositorio empleadosRepositorio;
     private final MesaRepositorio mesaRepositorio;
 
+    @org.springframework.beans.factory.annotation.Value("${app.seed.admin-password}")
+    private String seedAdminPassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.seed.gerente-password}")
+    private String seedGerentePassword;
+
     @Override
     public void run(String... args) throws Exception {
 
@@ -158,7 +164,7 @@ public class DataLoader implements CommandLineRunner {
 
             CredencialEntity credencialAdmin = CredencialEntity.builder()
                     .nombreUsuario("admin_supremo")
-                    .contrasenia(passwordEncoder.encode("@dmiN2026"))
+                    .contrasenia(passwordEncoder.encode(seedAdminPassword))
                     .enabled(true)
                     .usuario(usuarioAdmin)
                     .roles(Set.of(rolAdminDb))
@@ -166,7 +172,7 @@ public class DataLoader implements CommandLineRunner {
                     .build();
 
             credentialsRepository.save(credencialAdmin);
-            System.out.println("Admin supremo creado: admin_supremo / @dmiN2026");
+            System.out.println("Admin supremo creado: admin_supremo");
         }
 
         // hacemos un gerente de prueba para que al probar sea mas facil
@@ -187,7 +193,7 @@ public class DataLoader implements CommandLineRunner {
 
             CredencialEntity credencialGerente = CredencialEntity.builder()
                     .nombreUsuario("gerente_prueba")
-                    .contrasenia(passwordEncoder.encode("gerente1234"))
+                    .contrasenia(passwordEncoder.encode(seedGerentePassword))
                     .enabled(true)
                     .usuario(usuarioGerente)
                     .roles(Set.of(rolGerenteDb))
@@ -212,7 +218,7 @@ public class DataLoader implements CommandLineRunner {
                     .build();
 
             empleadosRepositorio.save(gerentePrueba);
-            System.out.println("Gerente de prueba creado: gerente_prueba / gerente123");
+            System.out.println("Gerente de prueba creado: gerente_prueba");
         }
 
 

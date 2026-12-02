@@ -273,7 +273,7 @@ public class PedidoService implements IPedidoService {
         MercadoPagoService.PreferenciaMP preferencia = mercadoPagoService
                 .crearPreferenciaPago(pago.getPublicId(), monto,
                         "Balneario - Pedido #" + pedido.getPublicId().toString().substring(0, 8),
-                        5);
+                        10);
 
         pago.setPreferenceIdMp(preferencia.preferenceId());
         pagoRepository.save(pago);

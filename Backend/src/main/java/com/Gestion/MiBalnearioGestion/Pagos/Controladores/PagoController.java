@@ -47,7 +47,7 @@ public class PagoController {
     }
 
     @GetMapping("/pedido/{pedidoPublicId}")
-    @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'CLIENTE', 'MOZO') or @securityService.esDuenioDelPedido(#pedidoPublicId)")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAJERO', 'MOZO') or @securityService.esDuenioDelPedido(#pedidoPublicId)")
     @Operation(summary = "Obtener pago por ID de pedido", description = "Recupera la información del pago imputado a una comanda específica. Permitido para staff interno o de forma dinámica para el CLIENTE dueño del pedido.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Información del pago recuperada con éxito"),

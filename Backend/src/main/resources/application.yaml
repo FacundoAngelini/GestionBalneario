@@ -62,6 +62,10 @@ app:
   frontend:
     url: ${FRONTEND_URL:http://localhost:4200}
 
+  seed:
+    admin-password: ${SEED_ADMIN_PASSWORD}
+    gerente-password: ${SEED_GERENTE_PASSWORD}
+
 logging:
   level:
     org.springframework.security: DEBUG
