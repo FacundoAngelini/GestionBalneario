@@ -97,8 +97,9 @@ public class PagoService implements IPagoService {
                     .orElseThrow(() -> new RuntimeException("No existe el registro de pago local para ID: " + publicIdLocal));
 
             if (pagoGeneric.getEestadoPago() == EestadoPago.PAGADO) {
-                log.warn("Mercado Pago avisó el pago {} (estado {}) de un cobro ya registrado. "
-                        + "Si fue un segundo pago, hay que devolverlo desde Mercado Pago.", paymentIdMP, payment.getStatus());
+                log.warn("Mercado Pago avisó otra vez el pago {} (estado {}) de un cobro que ya estaba registrado. Normalmente es un aviso repetido del mismo pago; " +
+                       "si el cliente pagó dos veces, hay que devolver uno desde Mercado Pago.", paymentIdMP, payment.getStatus());
+
                 return;
             }
 

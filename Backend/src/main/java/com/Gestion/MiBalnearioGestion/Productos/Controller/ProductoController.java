@@ -95,7 +95,7 @@ public class ProductoController {
     }
 
     @DeleteMapping("/{publicId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE'')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     @Operation(summary = "Dar de baja un producto", description = "Realiza la baja o deshabilitación del producto del sistema mediante su UUID público. Devuelve una respuesta vacía.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Producto dado de baja con éxito (Sin contenido de respuesta)", content = @Content),
