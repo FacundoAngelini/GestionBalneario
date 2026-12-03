@@ -22,4 +22,13 @@ public class PedidoLugarEntity extends PedidoEntity {
     public boolean isCuentaCerrada() {
         return fechaCierreCuenta != null;
     }
+
+    // Solo pedidos para llevar del cajero (6C.4): entra a cocina sin pagar y lo cobra el repartidor al entregar.
+    // Puede ser null en pedidos anteriores a la columna: se toma como false.
+    @Column(name = "paga_al_entregar")
+    private Boolean pagaAlEntregar;
+
+    public boolean isPagaAlEntregar() {
+        return Boolean.TRUE.equals(pagaAlEntregar);
+    }
 }

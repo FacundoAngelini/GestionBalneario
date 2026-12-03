@@ -63,4 +63,7 @@ public class PedidoResponse {
 
     @Schema(description = "Solo mesas: momento en que se cerró la cuenta", example = "2026-12-02T21:15:00")
     private LocalDateTime fechaCierreCuenta;
+
+    @Schema(description = "Solo pedidos para llevar: true si lo cobra el repartidor al entregar")
+    private boolean pagaAlEntregar;
 }

@@ -8,7 +8,6 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EmpleadoEntity;
 import com.Gestion.MiBalnearioGestion.Empleados.Repositorio.EmpleadosRepositorio;
-import com.Gestion.MiBalnearioGestion.Pagos.DTOs.TicketDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoPedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.TicketEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
@@ -75,17 +74,19 @@ public class PedidoService implements IPedidoService {
     private final ITicketRepository ticketRepository;
     private final DetallePedidoMapper detallePedidoMapper;
     private final AlcancePedidos alcancePedidos; // 6C.1
-    private final IPagoPedidoGastronomicoService pagoPedidoGastronomicoService; // 6C.2
+    private final IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
 
-    // Medios con los que se cobra una mesa: efectivo o el posnet de Mercado Pago (6C.2)
+    // Medios con los que se cobra una mesa: efectivo o el posnet de Mercado Pago
     private static final Set<MetodoPago> MEDIOS_COBRO_MESA = Set.of(MetodoPago.EFECTIVO, MetodoPago.MERCADO_PAGO);
+    // Pedido para llevar que paga ahora: los mismos medios que una mesa
+    private static final Set<MetodoPago> MEDIOS_COBRO_PRESENCIAL = MEDIOS_COBRO_MESA;
 
     @Transactional(readOnly = true)
     @Override
     public PedidoResponse buscarPorPublicId(UUID publicId) {
         PedidoEntity pedido = pedidoRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado" + publicId.toString(), "PedidoEntity"));
-        alcancePedidos.verificar(pedido); // 6C.1
+        alcancePedidos.verificar(pedido);
         return pedidoMapper.convertToResponseDTO(pedido);
     }
 
@@ -140,7 +141,7 @@ public class PedidoService implements IPedidoService {
                 .empleados(new ArrayList<>())
                 .build();
 
-        // Queda registrado quién abrió la mesa (6C.2); el admin no es empleado y no se registra
+        // Queda registrado quién abrió la mesa ; el admin no es empleado y no se registra
         EmpleadoEntity quienAbre = empleadoLogueado();
         if (quienAbre != null) {
             pedido.getEmpleados().add(quienAbre);
@@ -164,8 +165,7 @@ public class PedidoService implements IPedidoService {
             throw new DatosInvalidoException("Para pedidos online no se pueden agregar ítems individuales. Debe cancelar y recrear el pedido.", "PedidoEntity");
         }
 
-        alcancePedidos.verificar(pedido); // 6C.2
-
+        alcancePedidos.verificar(pedido);
         if (pedido.getEstadoPedido() == EEstadoPedido.CONFIRMADO) {
             throw new DatosInvalidoException("El pedido ya fue pagado y verificado por caja. No se pueden añadir más productos", "PedidoEntity");
         }
@@ -187,7 +187,7 @@ public class PedidoService implements IPedidoService {
     @Transactional
     @Override
     public void cancelarPedido(UUID publicId) {
-        // Bloqueado para no cancelar un pedido que se está cobrando al mismo tiempo (6C.3)
+        // Bloqueado para no cancelar un pedido que se está cobrando al mismo tiempo
         PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", publicId.toString()));
         alcancePedidos.verificar(pedido);
@@ -197,6 +197,10 @@ public class PedidoService implements IPedidoService {
         }
         if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
             throw new DatosInvalidoException("El pedido ya se encuentra cancelado", "PedidoEntity");
+        }
+        // Un pedido que paga al entregar lo cancelan cajero, gerente o admin, no el repartidor (6C.4)
+        if (esPagaAlEntregar(pedido) && tieneRol("ROLE_REPARTIDOR") && alcancePedidos.tiposPermitidos().isPresent()) {
+            throw new AccessDeniedException("Un pedido que paga al entregar lo cancela el cajero, el gerente o el admin");
         }
 
         pedido.setEstadoPedido(EEstadoPedido.CANCELADO);
@@ -334,10 +338,22 @@ public class PedidoService implements IPedidoService {
 
     @Transactional
     @Override
-    public TicketDTO crearPedidoLugarPresencial(PedidoLugarDTO dto) {
+    public PedidoPresencialResponse crearPedidoLugarPresencial(PedidoLugarDTO dto) {
+        // Pedido para llevar del cajero: paga ahora o lo cobra el repartidor al entregar
+        boolean pagaAlEntregar = Boolean.TRUE.equals(dto.getPagaAlEntregar());
 
-        EmpleadoEntity cajero = empleadosRepositorio.findByPublicId(dto.getEmpleadoId())
-                .orElseThrow(() -> new EntidadNoEncontradaException("Empleado no encontrado", dto.getEmpleadoId().toString()));
+        if (pagaAlEntregar && dto.getMetodoPago() != null) {
+            throw new DatosInvalidoException(
+                    "Un pedido que paga al entregar no lleva medio de pago: lo cobra el repartidor en efectivo", "PedidoEntity");
+        }
+        // Set.of no admite contains(null): se chequea antes
+        if (!pagaAlEntregar && (dto.getMetodoPago() == null || !MEDIOS_COBRO_PRESENCIAL.contains(dto.getMetodoPago()))) {
+            throw new DatosInvalidoException(
+                    "Si paga ahora, el medio de pago es EFECTIVO o MERCADO_PAGO (posnet)", "PedidoEntity");
+        }
+        if (dto.getPedidos() == null || dto.getPedidos().isEmpty()) {
+            throw new DatosInvalidoException("El pedido no tiene productos", "PedidoEntity");
+        }
 
         RecursoEntity recurso = resolverRecurso(dto);
 
@@ -347,41 +363,32 @@ public class PedidoService implements IPedidoService {
                 .fechaPedido(LocalDate.now())
                 .fechaCreacion(LocalDateTime.now())
                 .tipoPedido(dto.getTipoPedido())
-                .estadoPedido(EEstadoPedido.CONFIRMADO)
+                .estadoPedido(EEstadoPedido.PENDIENTE_PAGO)
+                .estadoCocina(EEstadoCocina.PENDIENTE)
+                .pagaAlEntregar(pagaAlEntregar)
                 .detallePedidos(new ArrayList<>())
+                .empleados(new ArrayList<>())
                 .build();
+
+        // El empleado que carga el pedido sale del token; el admin no es empleado y no se registra
+        EmpleadoEntity quienCarga = empleadoLogueado();
+        if (quienCarga != null) {
+            pedido.getEmpleados().add(quienCarga);
+        }
 
         pedido = pedidoRepository.save(pedido);
         agregarDetalles(pedido, dto.getPedidos());
+        pedido = pedidoRepository.save(pedido);
 
-        double monto = calcularTotal(pedido);
+        if (pagaAlEntregar) {
+            // Entra a cocina sin pagar; no vence (el scheduler lo saltea) y se cancela a mano
+            return new PedidoPresencialResponse(pedidoMapper.convertToResponseDTO(pedido), null);
+        }
 
-        PagoPedidoLugarEntity pago = PagoPedidoLugarEntity.builder()
-                .publicId(UUID.randomUUID())
-                .monto(monto)
-                .eestadoPago(EestadoPago.PAGADO)
-                .fechaPago(LocalDate.now())
-                .metodoPago(dto.getMetodoPago())
-                .pedido(pedido)
-                .build();
-        pagoRepository.save(pago);
-
-        TicketEntity ticket = ticketRepository.save(TicketEntity.builder()
-                .publicId(UUID.randomUUID())
-                .fechaTicket(LocalDateTime.now())
-                .total(monto)
-                .pagoEntity(pago)
-                .empleado(cajero)
-                .build());
-
-        return TicketDTO.builder()
-                .publicId(ticket.getPublicId())
-                .fechaTicket(ticket.getFechaTicket())
-                .total(ticket.getTotal())
-                .empleadoPublicId(cajero.getPublicId())
-                .pagoPublicId(pago.getPublicId())
-                .pedidoPublicId(pedido.getPublicId())
-                .build();
+        // Paga ahora: mismo cobro que cobrar-efectivo / cobrar-mesa (descuento en efectivo, ticket).
+        // Pasa a CONFIRMADO y entra a cocina.
+        TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, quienCarga, dto.getMetodoPago());
+        return new PedidoPresencialResponse(pedidoMapper.convertToResponseDTO(pedido), armarTicket(ticket, pedido));
     }
 
     private double calcularTotal(PedidoEntity pedido) {
@@ -407,10 +414,15 @@ public class PedidoService implements IPedidoService {
         if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
             throw new DatosInvalidoException("El pedido está cancelado", "PedidoEntity");
         }
-        // Un pedido que no es de mesa y todavía no se pagó no entra en cocina
-        if (pedido.getTipoPedido() != ETipoPedido.MESA
-                && pedido.getEstadoPedido() == EEstadoPedido.PENDIENTE_PAGO) {
+        // Sin pagar solo entran en cocina las mesas y los pedidos para llevar que paga el repartidor
+        if (pedido.getEstadoPedido() == EEstadoPedido.PENDIENTE_PAGO && !entraACocinaSinPagar(pedido)) {
             throw new DatosInvalidoException("El pedido todavía no fue pagado", "PedidoEntity");
+        }
+        // El repartidor cobra antes de entregar: nunca queda un pedido entregado sin cobrar
+        if (nuevo == EEstadoCocina.ENTREGADO
+                && pedido.getEstadoPedido() == EEstadoPedido.PENDIENTE_PAGO
+                && esPagaAlEntregar(pedido)) {
+            throw new DatosInvalidoException("Primero hay que cobrar el pedido (cobrar-efectivo) y después marcarlo entregado", "PedidoEntity");
         }
 
         EEstadoCocina actual = pedido.getEstadoCocina() == null ? EEstadoCocina.PENDIENTE : pedido.getEstadoCocina();
@@ -429,10 +441,18 @@ public class PedidoService implements IPedidoService {
         return pedidoRepository.findByEstadoCocinaInAndEstadoPedidoNotOrderByFechaCreacionAsc(
                         List.of(EEstadoCocina.PENDIENTE, EEstadoCocina.PREPARANDO, EEstadoCocina.LISTO),
                         EEstadoPedido.CANCELADO).stream()
-                .filter(p -> p.getTipoPedido() == ETipoPedido.MESA
-                        || p.getEstadoPedido() == EEstadoPedido.CONFIRMADO)
+                .filter(p -> p.getEstadoPedido() == EEstadoPedido.CONFIRMADO || entraACocinaSinPagar(p))
                 .map(pedidoMapper::convertToResponseDTO)
                 .toList();
+    }
+
+    /** Mesas y pedidos para llevar que paga el repartidor: entran a cocina antes de cobrarse. */
+    private boolean entraACocinaSinPagar(PedidoEntity pedido) {
+        return pedido.getTipoPedido() == ETipoPedido.MESA || esPagaAlEntregar(pedido);
+    }
+
+    private boolean esPagaAlEntregar(PedidoEntity pedido) {
+        return pedido instanceof PedidoLugarEntity lugar && lugar.isPagaAlEntregar();
     }
 
     @Transactional(readOnly = true)
@@ -445,7 +465,6 @@ public class PedidoService implements IPedidoService {
                 .toList();
     }
 
-    // ===================== Cuenta de mesa (6C.2) =====================
 
     @Transactional(readOnly = true)
     @Override
@@ -519,7 +538,7 @@ public class PedidoService implements IPedidoService {
     @Transactional
     @Override
     public TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago) {
-        // Primero se bloquea el pedido: un segundo cobro simultáneo espera y lo ve ya cobrado (6C.3)
+        // Primero se bloquea el pedido: un segundo cobro simultáneo espera y lo ve ya cobrado
         pedidoRepository.bloquearPorPublicId(pedidoPublicId);
         PedidoLugarEntity pedido = buscarPedidoDeMesa(pedidoPublicId);
 
@@ -538,7 +557,7 @@ public class PedidoService implements IPedidoService {
         PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
 
-        // Mozo: solo mesas. Repartidor: solo carpas y sombrillas (6C.1)
+        // Mozo: solo mesas. Repartidor: solo carpas y sombrillas
         alcancePedidos.verificar(pedido);
 
         TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, empleadoLogueado(), MetodoPago.EFECTIVO);
@@ -569,6 +588,12 @@ public class PedidoService implements IPedidoService {
             throw new DatosInvalidoException("El pedido no es de una mesa", "PedidoEntity");
         }
         return lugar;
+    }
+
+    /** true si el usuario logueado tiene ese rol (con prefijo ROLE_); false sin usuario (scheduler). */
+    private boolean tieneRol(String rol) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> rol.equals(a.getAuthority()));
     }
 
     /** Empleado del token; null si el usuario no es empleado (por ejemplo, el admin). */
