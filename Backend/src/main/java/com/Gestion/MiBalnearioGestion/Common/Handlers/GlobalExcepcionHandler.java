@@ -44,6 +44,17 @@ public class GlobalExcepcionHandler {
         return ResponseEntity.status(estado).body(error);
     }
 
+    // ---- Límite de solicitudes ----
+
+    @ExceptionHandler(DemasiadasSolicitudesException.class)
+    public ResponseEntity<ErrorResponse> handleDemasiadasSolicitudes(DemasiadasSolicitudesException ex, HttpServletRequest request) {
+        ErrorResponse error = new ErrorResponse(429, ex.getMessage());
+        error.setPath(request.getRequestURI());
+        return ResponseEntity.status(429)
+                .header("Retry-After", String.valueOf(ex.getSegundosParaReintentar()))
+                .body(error);
+    }
+
     // ---- No controlados: mensaje genérico, detalle solo en el log ----
 
     @ExceptionHandler(Exception.class)

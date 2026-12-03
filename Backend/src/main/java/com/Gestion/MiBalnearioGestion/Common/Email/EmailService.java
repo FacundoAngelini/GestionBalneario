@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
 
 @Service
 @RequiredArgsConstructor
@@ -738,6 +739,45 @@ public class EmailService {
                                 + "Código: " + p.codigo() + "\n"
                                 + "Productos:\n" + p.productos() + "\n\n"
                                 + "Si ya habías abonado, acercate a la caja para coordinar la devolución."
+                )
+        );
+    }
+
+    // =========================================================
+    // OLVIDÉ MI USUARIO
+    // =========================================================
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> enviarUsuarioOlvidado(DatosUsuarioOlvidadoEmail d) {
+        String link = frontendUrl.replaceAll("/+$", "");
+        String advertencia = "Si no pediste este recordatorio, podés ignorar este correo: "
+                + "nadie puede entrar a tu cuenta solo con el nombre de usuario. "
+                + "Si tampoco recordás la contraseña, podés restablecerla desde la pantalla de ingreso.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de usuario olvidado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu nombre de usuario de ARENA",
+                        "Te recordamos con qué usuario ingresás.",
+                        "Recordatorio de usuario",
+                        "Estos son los datos para ingresar a tu cuenta.",
+                        "Hola, " + d.nombre() + ".",
+                        "Recibimos un pedido para recordar el nombre de usuario asociado a este correo.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Cuenta", d.email())
+                        ),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Recibimos un pedido para recordar el nombre de usuario asociado a este correo.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Cuenta: " + d.email() + "\n\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
                 )
         );
     }

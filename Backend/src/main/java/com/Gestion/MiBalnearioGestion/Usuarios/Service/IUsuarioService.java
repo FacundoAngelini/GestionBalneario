@@ -13,4 +13,5 @@ public interface IUsuarioService {
                             PasswordEncoder passwordEncoder);
     void solicitarResetContrasenia(String nombreUsuario);
     void resetearContrasenia(String token, String nuevaContrasenia);
+    void enviarUsuarioOlvidado(String email);
 }
