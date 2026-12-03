@@ -61,6 +61,9 @@ public class PedidoMapper implements IMapperDual<PedidoEntity, PedidoRequest, Pe
                 .total(totalDe(entity))
                 .clienteNombre(entity.getCliente() == null ? null : entity.getCliente().getNombre())
                 .linkPago(null)
+                .cuentaCerrada(entity instanceof PedidoLugarEntity l && l.isCuentaCerrada())
+                .fechaCierreCuenta(entity instanceof PedidoLugarEntity lugar ? lugar.getFechaCierreCuenta() : null)
+                .pagaAlEntregar(entity instanceof PedidoLugarEntity pl && pl.isPagaAlEntregar())
                 .build();
     }
 

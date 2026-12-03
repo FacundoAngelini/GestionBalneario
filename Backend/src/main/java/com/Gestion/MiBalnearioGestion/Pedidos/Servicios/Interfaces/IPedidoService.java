@@ -1,10 +1,12 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Servicios.Interfaces;
 
-import com.Gestion.MiBalnearioGestion.Pagos.DTOs.TicketDTO;
+import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoPresencialResponse;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoResponse;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoLugarDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoResponse;
+import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.TicketPedidoDTO;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
@@ -21,8 +23,18 @@ public interface IPedidoService {
     void cancelarPedido(UUID publicId);
     void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId);
     PedidoResponse crearPedidoLugarOnline(PedidoLugarDTO dto);
-    TicketDTO crearPedidoLugarPresencial(PedidoLugarDTO dto);
+    // Pedido para llevar del cajero: paga ahora o paga al entregar (6C.4)
+    PedidoPresencialResponse crearPedidoLugarPresencial(PedidoLugarDTO dto);
     PedidoResponse cambiarEstadoCocina(UUID publicId, EEstadoCocina nuevo);
     List<PedidoResponse> listarCocina();
     List<PedidoResponse> listarReparto();
+    // Cuenta de mesa
+    PedidoResponse buscarCuentaDeMesa(int numeroMesa);
+    PedidoResponse cerrarCuentaMesa(UUID pedidoPublicId);
+    PedidoResponse reabrirCuentaMesa(UUID pedidoPublicId);
+    List<PedidoResponse> historialDeMesa(int numeroMesa, LocalDate fecha);
+    TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago);
+    // Cobro en efectivo de cualquier pedido (6C.3)
+    TicketPedidoDTO cobrarEfectivo(UUID pedidoPublicId);
+    TicketPedidoDTO ticketDePedido(UUID pedidoPublicId);
 }

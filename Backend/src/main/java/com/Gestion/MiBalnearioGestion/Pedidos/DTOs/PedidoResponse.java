@@ -4,6 +4,7 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -56,4 +57,13 @@ public class PedidoResponse {
 
     @Schema(description = "URL de la pasarela de pagos externa generada para que el cliente pueda abonar el pedido en línea", example = "https://link.mercadopago.com.ar/checkout/v1/payment/123456")
     private String linkPago;
+
+    @Schema(description = "Solo mesas: true si la cuenta está cerrada y no acepta más ítems")
+    private boolean cuentaCerrada;
+
+    @Schema(description = "Solo mesas: momento en que se cerró la cuenta", example = "2026-12-02T21:15:00")
+    private LocalDateTime fechaCierreCuenta;
+
+    @Schema(description = "Solo pedidos para llevar: true si lo cobra el repartidor al entregar")
+    private boolean pagaAlEntregar;
 }

@@ -1,0 +1,146 @@
+package com.Gestion.MiBalnearioGestion.Pedidos.Servicios;
+
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IDetallePedidoRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/**
+ * Quitar productos (DELETE /pedidos/detalles/{id}): solo de una mesa sin cobrar y con la cuenta
+ * abierta. Carpa y sombrilla no se editan: se cancelan y se cargan de nuevo.
+ *
+ * Sin base de datos: el repositorio de líneas es falso. AlcancePedidos es el real.
+ */
+@ExtendWith(MockitoExtension.class)
+class DetallePedidoServiceTest {
+
+    @Mock private IDetallePedidoRepository detallePedidoRepository;
+    @Spy private AlcancePedidos alcancePedidos = new AlcancePedidos();
+
+    @InjectMocks private DetallePedidoService detallePedidoService;
+
+    private final UUID idLinea = UUID.randomUUID();
+
+    @AfterEach
+    void limpiarUsuario() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ETipoPedido.class, names = {"CARPA", "SOMBRILLA"})
+    void noSeQuitanProductosDeUnPedidoDeCarpaNiDeSombrilla(ETipoPedido tipo) {
+        // Prepara: usuario CAJERO y una línea de un pedido de carpa (y después de sombrilla) sin pagar
+        loguearComo("ROLE_CAJERO");
+        PedidoLugarEntity pedido = pedido(tipo, EEstadoPedido.PENDIENTE_PAGO);
+        DetallePedidoEntity linea = lineaDe(pedido);
+        // Ejecuta y verifica: quitarla da un error de datos (400) que dice que solo se editan las mesas
+        DatosInvalidoException error = assertThrows(DatosInvalidoException.class,
+                () -> detallePedidoService.eliminarDetalle(idLinea));
+        assertTrue(error.getMessage().contains("mesa"), "mensaje: " + error.getMessage());
+        // Verifica: no se borró nada y la línea sigue en el pedido
+        verify(detallePedidoRepository, never()).delete(any());
+        assertTrue(pedido.getDetallePedidos().contains(linea));
+    }
+
+    @Test
+    void noSeQuitanProductosDeUnaMesaConLaCuentaCerrada() {
+        // Prepara: usuario MOZO y una línea de una mesa sin cobrar con la cuenta cerrada
+        loguearComo("ROLE_MOZO");
+        PedidoLugarEntity mesa = pedido(ETipoPedido.MESA, EEstadoPedido.PENDIENTE_PAGO);
+        mesa.setFechaCierreCuenta(LocalDateTime.now());
+        lineaDe(mesa);
+        // Ejecuta y verifica: quitarla da un error de datos (400) por la cuenta cerrada
+        DatosInvalidoException error = assertThrows(DatosInvalidoException.class,
+                () -> detallePedidoService.eliminarDetalle(idLinea));
+        assertTrue(error.getMessage().contains("cerrada"), "mensaje: " + error.getMessage());
+        // Verifica: no se borró nada
+        verify(detallePedidoRepository, never()).delete(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EEstadoPedido.class, names = {"CONFIRMADO", "CANCELADO"})
+    void noSeQuitanProductosDeUnaMesaCobradaOCancelada(EEstadoPedido estado) {
+        // Prepara: usuario MOZO y una línea de una mesa cobrada (y después cancelada), con la cuenta abierta
+        loguearComo("ROLE_MOZO");
+        lineaDe(pedido(ETipoPedido.MESA, estado));
+        // Ejecuta y verifica: quitarla da un error de datos (400)
+        assertThrows(DatosInvalidoException.class, () -> detallePedidoService.eliminarDetalle(idLinea));
+        // Verifica: no se borró nada
+        verify(detallePedidoRepository, never()).delete(any());
+    }
+
+    @Test
+    void unaMesaSinCobrarYConLaCuentaAbiertaPermiteQuitarProductos() {
+        // Prepara: usuario CAJERO y una línea de una mesa sin cobrar con la cuenta abierta
+        loguearComo("ROLE_CAJERO");
+        PedidoLugarEntity mesa = pedido(ETipoPedido.MESA, EEstadoPedido.PENDIENTE_PAGO);
+        DetallePedidoEntity linea = lineaDe(mesa);
+        // Ejecuta: quita la línea
+        detallePedidoService.eliminarDetalle(idLinea);
+        // Verifica: se borró de la base (falsa) y salió del pedido
+        verify(detallePedidoRepository).delete(linea);
+        assertFalse(mesa.getDetallePedidos().contains(linea));
+    }
+
+    @Test
+    void repartidorNoPuedeQuitarProductosDeUnaMesa() {
+        // Prepara: usuario REPARTIDOR y una línea de una mesa sin cobrar con la cuenta abierta
+        loguearComo("ROLE_REPARTIDOR");
+        lineaDe(pedido(ETipoPedido.MESA, EEstadoPedido.PENDIENTE_PAGO));
+        // Ejecuta y verifica: quitarla lanza "acceso denegado" (403): las mesas no son de su lugar
+        assertThrows(AccessDeniedException.class, () -> detallePedidoService.eliminarDetalle(idLinea));
+        // Verifica: no se borró nada
+        verify(detallePedidoRepository, never()).delete(any());
+    }
+
+    // ---------- ayudas ----------
+
+    private static void loguearComo(String rol) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("usuario-de-prueba", null,
+                        List.of(new SimpleGrantedAuthority(rol))));
+    }
+
+    private static PedidoLugarEntity pedido(ETipoPedido tipo, EEstadoPedido estado) {
+        return PedidoLugarEntity.builder()
+                .publicId(UUID.randomUUID())
+                .tipoPedido(tipo)
+                .estadoPedido(estado)
+                .detallePedidos(new ArrayList<>())
+                .build();
+    }
+
+    /** Agrega una línea de $1000 al pedido y hace que el repositorio falso la devuelva por su id. */
+    private DetallePedidoEntity lineaDe(PedidoLugarEntity pedido) {
+        DetallePedidoEntity linea = DetallePedidoEntity.builder()
+                .publicId(idLinea).cantidad(1).precio(1000.0).pedido(pedido).build();
+        pedido.getDetallePedidos().add(linea);
+        when(detallePedidoRepository.findByPublicId(idLinea)).thenReturn(Optional.of(linea));
+        return linea;
+    }
+}

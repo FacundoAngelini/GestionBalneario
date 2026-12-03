@@ -3,16 +3,13 @@ package com.Gestion.MiBalnearioGestion.Pagos.Controladores;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.*;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
-import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGastronomicoService;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoService;
-import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago.PagoPedidoGastronomicoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -30,21 +27,6 @@ import java.util.UUID;
 public class PagoController {
 
     private final IPagoService pagoService;
-    private final IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
-
-    @PostMapping("/presencial")
-    @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN')")
-    @Operation(summary = "Procesar pago presencial en caja", description = "Registra y cierra la transacción económica de un pedido de forma física en el mostrador del establecimiento. Emite un ticket comercial.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Pago procesado con éxito. Se retorna el ticket emitido."),
-            @ApiResponse(responseCode = "400", description = "Datos de solicitud inválidos, pedido ya pagado o empleado inexistente", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol de caja requerido", content = @Content),
-            @ApiResponse(responseCode = "442", description = "Error en la consistencia de montos o stock", content = @Content) // Ejemplo de error de negocio si correspondiera
-    })
-    public ResponseEntity<TicketDTO> pagarPresencial(@Valid @RequestBody PagoPresencialRequest request) {
-        return ResponseEntity.ok(pagoPedidoGastronomicoService.procesarPagoPresencial(
-                request.pedidoPublicId(), request.empleadoPublicId(), request.metodoPago()));
-    }
 
     @GetMapping("/pedido/{pedidoPublicId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAJERO', 'MOZO') or @securityService.esDuenioDelPedido(#pedidoPublicId)")

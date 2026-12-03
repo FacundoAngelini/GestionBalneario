@@ -1,6 +1,5 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Controller;
 
-import com.Gestion.MiBalnearioGestion.Pagos.DTOs.TicketDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.*;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
@@ -58,19 +57,23 @@ public class PedidoController {
     }
 
     @PostMapping("/lugar/presencial")
-    @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN', 'REPARTIDOR')")
-    @Operation(summary = "Crear pedido presencial en mostrador para un recurso", description = "Registra un pedido tomado físicamente por el cajero para ser llevado a un recurso. Retorna un ticket de facturación rápida.")
+    @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN')")
+    @Operation(summary = "Pedido para llevar a una carpa o sombrilla",
+            description = "Pedido cargado en el mostrador para llevar a una carpa o sombrilla. Lo cargan cajero, gerente o admin (el repartidor no). El empleado que lo carga sale del token. "
+                    + "Paga ahora: metodoPago EFECTIVO (con el descuento configurado) o MERCADO_PAGO (posnet); queda CONFIRMADO, entra a cocina y devuelve el ticket. "
+                    + "Paga al entregar (pagaAlEntregar = true, sin metodoPago): queda PENDIENTE_PAGO, entra a cocina igual, no vence y lo cobra el repartidor con cobrar-efectivo antes de marcarlo entregado; ticket null.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Pedido presencial creado con éxito. Retorna el ticket."),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content)
+            @ApiResponse(responseCode = "200", description = "Pedido creado. Devuelve el pedido y, si pagó, el ticket."),
+            @ApiResponse(responseCode = "400", description = "Sin productos, medio de pago inválido o medio de pago en un pedido que paga al entregar", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Carpa, sombrilla o producto no encontrado", content = @Content)
     })
-    public ResponseEntity<TicketDTO> crearPedidoLugarPresencial(@Valid @RequestBody PedidoLugarDTO dto) {
+    public ResponseEntity<PedidoPresencialResponse> crearPedidoLugarPresencial(@Valid @RequestBody PedidoLugarDTO dto) {
         return ResponseEntity.ok(pedidoService.crearPedidoLugarPresencial(dto));
     }
 
     @GetMapping("/{publicId}")
-    @PreAuthorize("hasAnyRole('ADMIN','GERENTE', 'ADMINISTRACION', 'CAJERO','MOZO', 'REPARTIDOR') or @securityService.esDuenioDelPedido(#publicId)")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','CAJERO','MOZO', 'REPARTIDOR') or @securityService.esDuenioDelPedido(#publicId)")
     @Operation(summary = "Buscar pedido por ID", description = "Recupera el estado y el detalle de un pedido. Accesible por el personal operativo o dinámicamente por el propio CLIENTE dueño del pedido.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Pedido encontrado con éxito"),
@@ -99,8 +102,8 @@ public class PedidoController {
     }
 
     @PostMapping("/{pedidoPublicId}/detalles")
-    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO') or @securityService.esDuenioDelPedido(#pedidoPublicId)")
-    @Operation(summary = "Agregar un producto al pedido", description = "Añade una nueva línea de producto o incrementa cantidades en un pedido en curso. Accesible por personal de salón o el CLIENTE dueño.")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO','CAJERO')")
+    @Operation(summary = "Agregar un producto a la cuenta de una mesa", description = "Añade una línea de producto a una mesa sin cobrar y con la cuenta abierta. Lo hacen admin, gerente, mozo o cajero.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Producto añadido con éxito al detalle"),
             @ApiResponse(responseCode = "400", description = "ID de producto inválido o cantidad errónea", content = @Content),
@@ -115,11 +118,11 @@ public class PedidoController {
     }
 
     @DeleteMapping("/detalles/{detallePublicId}")
-    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO')")
-    @Operation(summary = "Eliminar un producto del pedido", description = "Remueve una línea de detalle completa de una comanda abierta a partir de su ID de detalle. Requiere rol operativo de salón.")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO','CAJERO')")
+    @Operation(summary = "Quitar un producto de la cuenta de una mesa", description = "Remueve una línea de detalle de una mesa sin cobrar y con la cuenta abierta. Carpa y sombrilla no se editan: se cancelan y se cargan de nuevo. Lo hacen admin, gerente, mozo o cajero.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Línea de detalle eliminada con éxito (Sin contenido)", content = @Content),
-            @ApiResponse(responseCode = "400", description = "ID de detalle erróneo", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Pedido que no es de mesa, cuenta cerrada, o mesa cobrada o cancelada", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
             @ApiResponse(responseCode = "404", description = "Línea de detalle no encontrada", content = @Content)
     })
@@ -195,5 +198,104 @@ public class PedidoController {
     @Operation(summary = "Marcar pedido entregado")
     public ResponseEntity<PedidoResponse> entregado(@PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.ENTREGADO));
+    }
+
+    // ===================== Cuenta de mesa (6C.2) =====================
+
+    @GetMapping("/mesa/{numero}")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Cuenta abierta de una mesa", description = "Pedido sin pagar de la mesa indicada por número, esté la cuenta cerrada o no.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cuenta encontrada"),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Mesa inexistente o sin cuenta abierta", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> cuentaDeMesa(
+            @Parameter(description = "Número de la mesa", example = "12") @PathVariable int numero) {
+        return ResponseEntity.ok(pedidoService.buscarCuentaDeMesa(numero));
+    }
+
+    @PatchMapping("/{pedidoPublicId}/cerrar-cuenta")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Cerrar la cuenta de una mesa", description = "Desde ese momento la mesa no acepta ni quita productos. Devuelve el detalle y el total para la precuenta.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cuenta cerrada"),
+            @ApiResponse(responseCode = "400", description = "No es una mesa, ya está cerrada, pagada, cancelada o sin productos", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> cerrarCuenta(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cerrarCuentaMesa(pedidoPublicId));
+    }
+
+    @PatchMapping("/{pedidoPublicId}/reabrir-cuenta")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Reabrir la cuenta de una mesa", description = "Vuelve a aceptar productos en una cuenta cerrada que todavía no se cobró.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cuenta reabierta"),
+            @ApiResponse(responseCode = "400", description = "No es una mesa, ya está abierta, pagada o cancelada", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> reabrirCuenta(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.reabrirCuentaMesa(pedidoPublicId));
+    }
+
+    @GetMapping("/mesa/{numero}/historial")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Historial de cuentas de una mesa", description = "Todas las cuentas de la mesa (abiertas, pagadas y canceladas), de la más nueva a la más vieja. Fecha opcional.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Historial obtenido"),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Mesa inexistente", content = @Content)
+    })
+    public ResponseEntity<List<PedidoResponse>> historialDeMesa(
+            @Parameter(description = "Número de la mesa", example = "1") @PathVariable int numero,
+            @Parameter(description = "Fecha del pedido (AAAA-MM-DD)", example = "2026-12-02") @RequestParam(required = false) LocalDate fecha) {
+        return ResponseEntity.ok(pedidoService.historialDeMesa(numero, fecha));
+    }
+
+    @PostMapping("/{pedidoPublicId}/cobrar-mesa")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Cobrar la cuenta de una mesa", description = "Con la cuenta cerrada, registra el pago en EFECTIVO o MERCADO_PAGO (posnet) y devuelve el ticket para imprimir. El empleado que cobra sale del token.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
+            @ApiResponse(responseCode = "400", description = "Cuenta sin cerrar, ya pagada, cancelada o medio de pago no permitido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+    })
+    public ResponseEntity<TicketPedidoDTO> cobrarMesa(@PathVariable UUID pedidoPublicId,
+                                                      @Valid @RequestBody CobroMesaRequest request) {
+        return ResponseEntity.ok(pedidoService.cobrarMesa(pedidoPublicId, request.metodoPago()));
+    }
+
+    @PostMapping("/{pedidoPublicId}/cobrar-efectivo")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
+    @Operation(summary = "Cobrar un pedido en efectivo",
+            description = "Registra el cobro en EFECTIVO de un pedido pendiente de pago, con el descuento por efectivo configurado, y devuelve el ticket para imprimir. "
+                    + "El mozo solo cobra mesas (con la cuenta cerrada); el repartidor, solo carpas y sombrillas. El empleado que cobra sale del token. "
+                    + "El pedido pasa a CONFIRMADO: un pedido de carpa o sombrilla entra a cocina en ese momento; una mesa ya estaba en cocina.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
+            @ApiResponse(responseCode = "400", description = "Pedido sin productos o mesa con la cuenta abierta", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado o pedido de un tipo que el rol no opera", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado o tiene un pago en curso en Mercado Pago", content = @Content),
+            @ApiResponse(responseCode = "422", description = "Pedido cancelado o en un estado que no se cobra", content = @Content)
+    })
+    public ResponseEntity<TicketPedidoDTO> cobrarEfectivo(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cobrarEfectivo(pedidoPublicId));
+    }
+
+    @GetMapping("/{pedidoPublicId}/ticket")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
+    @Operation(summary = "Ticket de un pedido pagado", description = "Devuelve el ticket para reimprimirlo.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Ticket encontrado"),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido inexistente o todavía sin ticket", content = @Content)
+    })
+    public ResponseEntity<TicketPedidoDTO> ticketDePedido(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.ticketDePedido(pedidoPublicId));
     }
 }

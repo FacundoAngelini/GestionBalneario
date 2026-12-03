@@ -15,5 +15,7 @@ public interface EmpleadosRepositorio extends JpaRepository<EmpleadoEntity,Long>
     Optional<EmpleadoEntity> findByDni(int dni);
     Optional<EmpleadoEntity> findByEmail(String email);
     Optional<EmpleadoEntity> findByCuit(String cuit);
+    // Empleado logueado, a partir del nombre de usuario del token
+    Optional<EmpleadoEntity> findByUsuario_Credencial_NombreUsuario(String nombreUsuario);
 
 }

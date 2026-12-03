@@ -5,6 +5,8 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaExcep
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
+import org.hibernate.Hibernate;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IDetallePedidoRepository;
@@ -23,6 +25,7 @@ public class DetallePedidoService implements IDetallePedidoService {
 
     private final IDetallePedidoRepository detallePedidoRepository;
     private final ProductoRepository productoRepository;
+    private final AlcancePedidos alcancePedidos;
 
     @Transactional
     @Override
@@ -53,15 +56,21 @@ public class DetallePedidoService implements IDetallePedidoService {
         DetallePedidoEntity detalle = detallePedidoRepository.findByPublicId(detallePublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Línea de pedido no encontrada" + detallePublicId.toString(), "DetallePedidoEntity"));
 
-        PedidoEntity pedido = detalle.getPedido();
+        // La relación puede venir como proxy: se desenvuelve para poder preguntar el tipo real
+        PedidoEntity pedido = (PedidoEntity) Hibernate.unproxy(detalle.getPedido());
+        alcancePedidos.verificar(pedido);
 
-        boolean esMesa = pedido.getTipoPedido() == ETipoPedido.MESA;
-        boolean editable = esMesa
-                ? pedido.getEstadoPedido() == EEstadoPedido.PENDIENTE_PAGO
-                : pedido.getEstadoPedido() == EEstadoPedido.ENTREGADO;
-
-        if (!editable) {
-            throw new DatosInvalidoException("El pedido no se puede modificar en su estado actual", "DetallesPedidoEntity");
+        // Solo se quitan productos de una mesa sin cobrar y con la cuenta abierta
+        // Carpa y sombrilla tienen el monto fijado al cargarse (link de Mercado Pago o cobro): se cancelan y se cargan de nuevo.
+        if (pedido.getTipoPedido() != ETipoPedido.MESA) {
+            throw new DatosInvalidoException(
+                    "Solo se quitan productos de un pedido de mesa. Para carpa o sombrilla, cancelá el pedido y cargalo de nuevo", "DetallesPedidoEntity");
+        }
+        if (pedido instanceof PedidoLugarEntity lugar && lugar.isCuentaCerrada()) {
+            throw new DatosInvalidoException("La cuenta de la mesa está cerrada. No se pueden quitar productos", "DetallesPedidoEntity");
+        }
+        if (pedido.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO) {
+            throw new DatosInvalidoException("La mesa ya fue cobrada o cancelada. No se pueden quitar productos", "DetallesPedidoEntity");
         }
 
         pedido.getDetallePedidos().remove(detalle);
