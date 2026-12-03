@@ -24,9 +24,9 @@ public class PedidoLugarDTO extends PedidoRequest {
     @Schema(description = "UUID público del cliente que efectúa la compra. Obligatorio en el pedido online; opcional en mesa y presencial", example = "f5e4d3c2-b1a0-9f8e-7d6c-5b4a3f2e1d0c")
     private UUID clienteId;
 
-    @Schema(description = "UUID público del empleado que toma o registra el pedido (opcional si lo hace el cliente)", example = "3b2c1d0a-4e5f-6a7b-8c9d-0e1f2a3b4c5d")
-    private UUID empleadoId;
-
-    @Schema(description = "Método de pago seleccionado para la transacción", implementation = MetodoPago.class)
+    @Schema(description = "Solo pedido para llevar del cajero: EFECTIVO (con el descuento configurado) o MERCADO_PAGO (posnet) si paga ahora; vacío si paga al entregar", implementation = MetodoPago.class)
     private MetodoPago metodoPago;
+
+    @Schema(description = "Solo pedido para llevar del cajero: true si lo cobra el repartidor al entregar (en efectivo). Entra a cocina sin pagar.", example = "false")
+    private Boolean pagaAlEntregar;
 }

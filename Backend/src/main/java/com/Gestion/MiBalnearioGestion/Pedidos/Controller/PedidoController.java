@@ -1,6 +1,5 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Controller;
 
-import com.Gestion.MiBalnearioGestion.Pagos.DTOs.TicketDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.*;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
@@ -59,13 +58,17 @@ public class PedidoController {
 
     @PostMapping("/lugar/presencial")
     @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN', 'REPARTIDOR')")
-    @Operation(summary = "Crear pedido presencial en mostrador para un recurso", description = "Registra un pedido tomado físicamente por el cajero para ser llevado a un recurso. Retorna un ticket de facturación rápida.")
+    @Operation(summary = "Pedido para llevar a una carpa o sombrilla",
+            description = "Pedido cargado en el mostrador para llevar a una carpa o sombrilla. El empleado que lo carga sale del token. "
+                    + "Paga ahora: metodoPago EFECTIVO (con el descuento configurado) o MERCADO_PAGO (posnet); queda CONFIRMADO, entra a cocina y devuelve el ticket. "
+                    + "Paga al entregar (pagaAlEntregar = true, sin metodoPago): queda PENDIENTE_PAGO, entra a cocina igual, no vence y lo cobra el repartidor con cobrar-efectivo antes de marcarlo entregado; ticket null.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Pedido presencial creado con éxito. Retorna el ticket."),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content)
+            @ApiResponse(responseCode = "200", description = "Pedido creado. Devuelve el pedido y, si pagó, el ticket."),
+            @ApiResponse(responseCode = "400", description = "Sin productos, medio de pago inválido o medio de pago en un pedido que paga al entregar", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Carpa, sombrilla o producto no encontrado", content = @Content)
     })
-    public ResponseEntity<TicketDTO> crearPedidoLugarPresencial(@Valid @RequestBody PedidoLugarDTO dto) {
+    public ResponseEntity<PedidoPresencialResponse> crearPedidoLugarPresencial(@Valid @RequestBody PedidoLugarDTO dto) {
         return ResponseEntity.ok(pedidoService.crearPedidoLugarPresencial(dto));
     }
 
