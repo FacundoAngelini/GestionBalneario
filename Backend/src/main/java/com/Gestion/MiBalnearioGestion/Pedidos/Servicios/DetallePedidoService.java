@@ -5,6 +5,8 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaExcep
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
+import org.hibernate.Hibernate;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IDetallePedidoRepository;
@@ -23,6 +25,7 @@ public class DetallePedidoService implements IDetallePedidoService {
 
     private final IDetallePedidoRepository detallePedidoRepository;
     private final ProductoRepository productoRepository;
+    private final AlcancePedidos alcancePedidos; // 6C.2
 
     @Transactional
     @Override
@@ -53,7 +56,13 @@ public class DetallePedidoService implements IDetallePedidoService {
         DetallePedidoEntity detalle = detallePedidoRepository.findByPublicId(detallePublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Línea de pedido no encontrada" + detallePublicId.toString(), "DetallePedidoEntity"));
 
-        PedidoEntity pedido = detalle.getPedido();
+        // La relación puede venir como proxy: se desenvuelve para poder preguntar el tipo real
+        PedidoEntity pedido = (PedidoEntity) Hibernate.unproxy(detalle.getPedido());
+        alcancePedidos.verificar(pedido); // 6C.2
+
+        if (pedido instanceof PedidoLugarEntity lugar && lugar.isCuentaCerrada()) {
+            throw new DatosInvalidoException("La cuenta de la mesa está cerrada. No se pueden quitar productos", "DetallesPedidoEntity");
+        }
 
         boolean esMesa = pedido.getTipoPedido() == ETipoPedido.MESA;
         boolean editable = esMesa

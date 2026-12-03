@@ -20,8 +20,8 @@ public class PedidoLugarDTO extends PedidoRequest {
     @NotNull(message = "Debe indicar el recurso (carpa o sombrilla)")
     private UUID recursoPublicId;
 
-    @Schema(description = "UUID público del cliente que efectúa la compra", example = "f5e4d3c2-b1a0-9f8e-7d6c-5b4a3f2e1d0c")
-    @NotNull(message = "Debe indicar el cliente")
+    // Obligatorio solo en el pedido online: lo valida PedidoService.crearPedidoLugarOnline
+    @Schema(description = "UUID público del cliente que efectúa la compra. Obligatorio en el pedido online; opcional en mesa y presencial", example = "f5e4d3c2-b1a0-9f8e-7d6c-5b4a3f2e1d0c")
     private UUID clienteId;
 
     @Schema(description = "UUID público del empleado que toma o registra el pedido (opcional si lo hace el cliente)", example = "3b2c1d0a-4e5f-6a7b-8c9d-0e1f2a3b4c5d")

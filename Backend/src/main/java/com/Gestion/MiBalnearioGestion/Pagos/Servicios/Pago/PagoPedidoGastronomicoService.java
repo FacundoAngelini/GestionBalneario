@@ -14,6 +14,7 @@ import com.Gestion.MiBalnearioGestion.Pagos.Repository.ITicketRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGastronomicoService;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.*;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,11 +46,35 @@ public class PagoPedidoGastronomicoService implements IPagoPedidoGastronomicoSer
         PedidoEntity pedido = pedidoRepository.findByPublicId(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
 
+        TicketEntity ticket = registrarCobro(pedido, empleadoCaja, metodo);
+
+        return TicketDTO.builder()
+                .publicId(ticket.getPublicId())
+                .fechaTicket(ticket.getFechaTicket())
+                .total(ticket.getTotal())
+                .empleadoPublicId(empleadoCaja.getPublicId())
+                .pagoPublicId(ticket.getPagoEntity().getPublicId())
+                .pedidoPublicId(pedidoPublicId)
+                .build();
+    }
+
+    /**
+     * Registra el pago presencial de un pedido, lo pasa a CONFIRMADO y emite el ticket.
+     * El empleado puede ser null (por ejemplo, el admin, que no es empleado).
+     * Una mesa solo se cobra con la cuenta cerrada (6C.2).
+     */
+    @Transactional
+    @Override
+    public TicketEntity registrarCobro(PedidoEntity pedido, EmpleadoEntity empleadoCaja, MetodoPago metodo) {
         if (pedido.getEstadoPedido() == EEstadoPedido.CONFIRMADO) {
             throw new DatosInvalidoException("El pedido ya está confirmado y pagado.", "PedidoEntity");
         }
         if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
             throw new AccionInvalidaException("No se puede pagar un pedido cancelado.", "PedidoEntity");
+        }
+        if (pedido.getTipoPedido() == ETipoPedido.MESA
+                && !(pedido instanceof PedidoLugarEntity mesa && mesa.isCuentaCerrada())) {
+            throw new DatosInvalidoException("Primero hay que cerrar la cuenta de la mesa.", "PedidoEntity");
         }
 
         double montoTotal = pedido.getDetallePedidos().stream()
@@ -83,20 +108,11 @@ public class PagoPedidoGastronomicoService implements IPagoPedidoGastronomicoSer
         pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
         pedidoRepository.save(pedido);
 
-        TicketEntity ticket = ticketRepository.save(TicketEntity.builder()
+        return ticketRepository.save(TicketEntity.builder()
                 .fechaTicket(LocalDateTime.now())
                 .total(montoTotal)
                 .pagoEntity(pago)
                 .empleado(empleadoCaja)
                 .build());
-
-        return TicketDTO.builder()
-                .publicId(ticket.getPublicId())
-                .fechaTicket(ticket.getFechaTicket())
-                .total(ticket.getTotal())
-                .empleadoPublicId(empleadoCaja.getPublicId())
-                .pagoPublicId(pago.getPublicId())
-                .pedidoPublicId(pedidoPublicId)
-                .build();
     }
 }
