@@ -27,7 +27,16 @@ public record TicketPedidoDTO(
         @Schema(description = "Líneas del pedido")
         List<Linea> lineas,
 
-        @Schema(description = "Total cobrado", example = "18500.0")
+        @Schema(description = "Suma de las líneas, antes del descuento", example = "20000.0")
+        double subtotal,
+
+        @Schema(description = "Porcentaje de descuento aplicado (por pago en efectivo)", example = "7.5")
+        double descuentoPorcentaje,
+
+        @Schema(description = "Importe descontado", example = "1500.0")
+        double descuentoMonto,
+
+        @Schema(description = "Total cobrado, con el descuento aplicado", example = "18500.0")
         double total,
 
         @Schema(description = "Medio de pago", implementation = MetodoPago.class)

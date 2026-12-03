@@ -2994,43 +2994,6 @@
           "response": []
         },
         {
-          "name": "Pagar pedido de mesa",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenAdmin}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"pedidoPublicId\": \"9954e6f4-c947-401d-9d43-4401587d94cc\",\r\n  \"empleadoPublicId\": \"7555e3eb-8783-4bc6-886d-4c29ff5ba0ef\",\r\n  \"metodoPago\": \"EFECTIVO\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{baseURL}}/pagos/presencial",
-              "host": [
-                "{{baseURL}}"
-              ],
-              "path": [
-                "pagos",
-                "presencial"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
           "name": "Buscar pago de pedido",
           "request": {
             "auth": {

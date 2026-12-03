@@ -187,7 +187,8 @@ public class PedidoService implements IPedidoService {
     @Transactional
     @Override
     public void cancelarPedido(UUID publicId) {
-        PedidoEntity pedido = pedidoRepository.findByPublicId(publicId)
+        // Bloqueado para no cancelar un pedido que se está cobrando al mismo tiempo (6C.3)
+        PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", publicId.toString()));
         alcancePedidos.verificar(pedido);
 
@@ -518,14 +519,29 @@ public class PedidoService implements IPedidoService {
     @Transactional
     @Override
     public TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago) {
+        // Primero se bloquea el pedido: un segundo cobro simultáneo espera y lo ve ya cobrado (6C.3)
+        pedidoRepository.bloquearPorPublicId(pedidoPublicId);
         PedidoLugarEntity pedido = buscarPedidoDeMesa(pedidoPublicId);
 
         if (!MEDIOS_COBRO_MESA.contains(metodoPago)) {
             throw new DatosInvalidoException("Una mesa se cobra en EFECTIVO o con MERCADO_PAGO (posnet)", "PedidoEntity");
         }
 
-        // Valida estado (no pagado, no cancelado) y que la cuenta esté cerrada
+        // Valida estado (pendiente de pago), que la cuenta esté cerrada y aplica el descuento si es efectivo
         TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, empleadoLogueado(), metodoPago);
+        return armarTicket(ticket, pedido);
+    }
+
+    @Transactional
+    @Override
+    public TicketPedidoDTO cobrarEfectivo(UUID pedidoPublicId) {
+        PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
+
+        // Mozo: solo mesas. Repartidor: solo carpas y sombrillas (6C.1)
+        alcancePedidos.verificar(pedido);
+
+        TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, empleadoLogueado(), MetodoPago.EFECTIVO);
         return armarTicket(ticket, pedido);
     }
 
@@ -566,6 +582,10 @@ public class PedidoService implements IPedidoService {
         PedidoResponse datos = pedidoMapper.convertToResponseDTO(pedido);
         EmpleadoEntity empleado = ticket.getEmpleado();
 
+        double subtotal = calcularTotal(pedido);
+        double descuentoPorcentaje = ticket.getPagoEntity() == null ? 0.0 : ticket.getPagoEntity().getDescuento();
+        double descuentoMonto = Math.max(0.0, Math.round((subtotal - ticket.getTotal()) * 100.0) / 100.0);
+
         List<TicketPedidoDTO.Linea> lineas = pedido.getDetallePedidos().stream()
                 .map(d -> TicketPedidoDTO.Linea.builder()
                         .producto(d.getProducto() == null ? null : d.getProducto().getNombre())
@@ -581,6 +601,9 @@ public class PedidoService implements IPedidoService {
                 .pedidoPublicId(pedido.getPublicId())
                 .ubicacion(datos.getUbicacion())
                 .lineas(lineas)
+                .subtotal(subtotal)
+                .descuentoPorcentaje(descuentoPorcentaje)
+                .descuentoMonto(descuentoMonto)
                 .total(ticket.getTotal())
                 .metodoPago(ticket.getPagoEntity() == null ? null : ticket.getPagoEntity().getMetodoPago())
                 .empleado(empleado == null ? null : empleado.getNombre() + " " + empleado.getApellido())
