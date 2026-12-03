@@ -266,8 +266,26 @@ public class PedidoController {
         return ResponseEntity.ok(pedidoService.cobrarMesa(pedidoPublicId, request.metodoPago()));
     }
 
+    @PostMapping("/{pedidoPublicId}/cobrar-efectivo")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
+    @Operation(summary = "Cobrar un pedido en efectivo",
+            description = "Registra el cobro en EFECTIVO de un pedido pendiente de pago, con el descuento por efectivo configurado, y devuelve el ticket para imprimir. "
+                    + "El mozo solo cobra mesas (con la cuenta cerrada); el repartidor, solo carpas y sombrillas. El empleado que cobra sale del token. "
+                    + "El pedido pasa a CONFIRMADO: un pedido de carpa o sombrilla entra a cocina en ese momento; una mesa ya estaba en cocina.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
+            @ApiResponse(responseCode = "400", description = "Pedido sin productos o mesa con la cuenta abierta", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado o pedido de un tipo que el rol no opera", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado o tiene un pago en curso en Mercado Pago", content = @Content),
+            @ApiResponse(responseCode = "422", description = "Pedido cancelado o en un estado que no se cobra", content = @Content)
+    })
+    public ResponseEntity<TicketPedidoDTO> cobrarEfectivo(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cobrarEfectivo(pedidoPublicId));
+    }
+
     @GetMapping("/{pedidoPublicId}/ticket")
-    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
     @Operation(summary = "Ticket de un pedido pagado", description = "Devuelve el ticket para reimprimirlo.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Ticket encontrado"),

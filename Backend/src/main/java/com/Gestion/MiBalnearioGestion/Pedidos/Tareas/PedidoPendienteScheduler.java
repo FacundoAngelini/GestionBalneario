@@ -9,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoPedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoRepository;
 
@@ -24,8 +23,9 @@ public class PedidoPendienteScheduler {
     private final PedidoService pedidoService;
     private final IPagoRepository pagoRepository;
 
+    // Sin transacción propia (6C.3): cada cancelación corre en la suya y relee el pedido bloqueado,
+    // así no se cancela un pedido que se cobró en efectivo mientras corría esta tarea.
     @Scheduled(fixedDelay = 60_000)
-    @Transactional
     public void cancelarPedidosVencidos() {
         LocalDateTime limite = LocalDateTime.now().minusMinutes(10);
 

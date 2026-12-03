@@ -33,5 +33,7 @@ public interface IPedidoService {
     PedidoResponse reabrirCuentaMesa(UUID pedidoPublicId);
     List<PedidoResponse> historialDeMesa(int numeroMesa, LocalDate fecha);
     TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago);
+    // Cobro en efectivo de cualquier pedido (6C.3)
+    TicketPedidoDTO cobrarEfectivo(UUID pedidoPublicId);
     TicketPedidoDTO ticketDePedido(UUID pedidoPublicId);
 }
