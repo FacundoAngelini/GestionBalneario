@@ -57,9 +57,9 @@ public class PedidoController {
     }
 
     @PostMapping("/lugar/presencial")
-    @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN', 'REPARTIDOR')")
+    @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN')")
     @Operation(summary = "Pedido para llevar a una carpa o sombrilla",
-            description = "Pedido cargado en el mostrador para llevar a una carpa o sombrilla. El empleado que lo carga sale del token. "
+            description = "Pedido cargado en el mostrador para llevar a una carpa o sombrilla. Lo cargan cajero, gerente o admin (el repartidor no). El empleado que lo carga sale del token. "
                     + "Paga ahora: metodoPago EFECTIVO (con el descuento configurado) o MERCADO_PAGO (posnet); queda CONFIRMADO, entra a cocina y devuelve el ticket. "
                     + "Paga al entregar (pagaAlEntregar = true, sin metodoPago): queda PENDIENTE_PAGO, entra a cocina igual, no vence y lo cobra el repartidor con cobrar-efectivo antes de marcarlo entregado; ticket null.")
     @ApiResponses(value = {
@@ -102,8 +102,8 @@ public class PedidoController {
     }
 
     @PostMapping("/{pedidoPublicId}/detalles")
-    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO') or @securityService.esDuenioDelPedido(#pedidoPublicId)")
-    @Operation(summary = "Agregar un producto al pedido", description = "Añade una nueva línea de producto o incrementa cantidades en un pedido en curso. Accesible por personal de salón o el CLIENTE dueño.")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO','CAJERO')")
+    @Operation(summary = "Agregar un producto a la cuenta de una mesa", description = "Añade una línea de producto a una mesa sin cobrar y con la cuenta abierta. Lo hacen admin, gerente, mozo o cajero.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Producto añadido con éxito al detalle"),
             @ApiResponse(responseCode = "400", description = "ID de producto inválido o cantidad errónea", content = @Content),
@@ -118,11 +118,11 @@ public class PedidoController {
     }
 
     @DeleteMapping("/detalles/{detallePublicId}")
-    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO')")
-    @Operation(summary = "Eliminar un producto del pedido", description = "Remueve una línea de detalle completa de una comanda abierta a partir de su ID de detalle. Requiere rol operativo de salón.")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','MOZO','CAJERO')")
+    @Operation(summary = "Quitar un producto de la cuenta de una mesa", description = "Remueve una línea de detalle de una mesa sin cobrar y con la cuenta abierta. Carpa y sombrilla no se editan: se cancelan y se cargan de nuevo. Lo hacen admin, gerente, mozo o cajero.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Línea de detalle eliminada con éxito (Sin contenido)", content = @Content),
-            @ApiResponse(responseCode = "400", description = "ID de detalle erróneo", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Pedido que no es de mesa, cuenta cerrada, o mesa cobrada o cancelada", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
             @ApiResponse(responseCode = "404", description = "Línea de detalle no encontrada", content = @Content)
     })
