@@ -2,6 +2,7 @@ package com.Gestion.MiBalnearioGestion.Pedidos.Tareas;
 
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import com.Gestion.MiBalnearioGestion.Pedidos.Servicios.PedidoService;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,8 @@ public class PedidoPendienteScheduler {
         for (PedidoEntity pedido : vencidos) {
             // Solo vencen los pedidos online con link de Mercado Pago pendiente.
             // Un pedido de mesa queda abierto mientras se cargan productos.
+            if (pedido.getTipoPedido() == ETipoPedido.MESA) continue;
+
             boolean esOnlineConLink = pagoRepository.findPagoPorPedidoLugar(pedido.getPublicId())
                     .filter(p -> p instanceof PagoPedidoLugarEntity pl && pl.getPreferenceIdMp() != null)
                     .isPresent();

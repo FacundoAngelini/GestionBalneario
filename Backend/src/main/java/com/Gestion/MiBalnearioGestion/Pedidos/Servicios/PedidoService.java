@@ -44,6 +44,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGastronomicoService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +75,10 @@ public class PedidoService implements IPedidoService {
     private final ITicketRepository ticketRepository;
     private final DetallePedidoMapper detallePedidoMapper;
     private final AlcancePedidos alcancePedidos; // 6C.1
+    private final IPagoPedidoGastronomicoService pagoPedidoGastronomicoService; // 6C.2
+
+    // Medios con los que se cobra una mesa: efectivo o el posnet de Mercado Pago (6C.2)
+    private static final Set<MetodoPago> MEDIOS_COBRO_MESA = Set.of(MetodoPago.EFECTIVO, MetodoPago.MERCADO_PAGO);
 
     @Transactional(readOnly = true)
     @Override
@@ -111,6 +118,11 @@ public class PedidoService implements IPedidoService {
         MesaEntity mesa = mesaRepository.findByPublicId(dto.getRecursoPublicId())
                 .orElseThrow(() -> new EntidadNoEncontradaException("Mesa no encontrada", dto.getRecursoPublicId().toString()));
 
+        // Una sola cuenta abierta por mesa (6C.2)
+        if (!pedidoRepository.findPedidosDeMesa(mesa.getNumero(), ETipoPedido.MESA, EEstadoPedido.PENDIENTE_PAGO).isEmpty()) {
+            throw new DatosInvalidoException("La mesa " + mesa.getNumero() + " ya tiene una cuenta abierta", "PedidoEntity");
+        }
+
         ClienteEntity cliente = null;
         if (dto.getClienteId() != null) {
             cliente = clienteRepository.findByPublicId(dto.getClienteId()).orElse(null);
@@ -125,7 +137,14 @@ public class PedidoService implements IPedidoService {
                 .tipoPedido(ETipoPedido.MESA)
                 .estadoPedido(EEstadoPedido.PENDIENTE_PAGO) // Listo para la cocina
                 .detallePedidos(new ArrayList<>())
+                .empleados(new ArrayList<>())
                 .build();
+
+        // Queda registrado quién abrió la mesa (6C.2); el admin no es empleado y no se registra
+        EmpleadoEntity quienAbre = empleadoLogueado();
+        if (quienAbre != null) {
+            pedido.getEmpleados().add(quienAbre);
+        }
 
         pedido = pedidoRepository.save(pedido);
         agregarDetalles(pedido, dto.getPedidos());
@@ -145,8 +164,16 @@ public class PedidoService implements IPedidoService {
             throw new DatosInvalidoException("Para pedidos online no se pueden agregar ítems individuales. Debe cancelar y recrear el pedido.", "PedidoEntity");
         }
 
+        alcancePedidos.verificar(pedido); // 6C.2
+
         if (pedido.getEstadoPedido() == EEstadoPedido.CONFIRMADO) {
             throw new DatosInvalidoException("El pedido ya fue pagado y verificado por caja. No se pueden añadir más productos", "PedidoEntity");
+        }
+        if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
+            throw new DatosInvalidoException("El pedido está cancelado. No se pueden añadir productos", "PedidoEntity");
+        }
+        if (pedido instanceof PedidoLugarEntity lugar && lugar.isCuentaCerrada()) {
+            throw new DatosInvalidoException("La cuenta de la mesa está cerrada. No se pueden añadir productos", "PedidoEntity");
         }
 
         DetallePedidoEntity detalle = detallePedidoService.crearDetallePedido(request, pedido);
@@ -250,6 +277,9 @@ public class PedidoService implements IPedidoService {
     @Transactional
     @Override
     public PedidoResponse crearPedidoLugarOnline(PedidoLugarDTO dto) {
+        if (dto.getClienteId() == null) {
+            throw new DatosInvalidoException("Debe indicar el cliente", "PedidoEntity");
+        }
 
         ClienteEntity cliente = clienteRepository.findByPublicId(dto.getClienteId())
                 .orElseThrow(() -> new CuentaNoEncontradaException("Cliente no encontrado", dto.getClienteId().toString()));
@@ -412,5 +442,148 @@ public class PedidoService implements IPedidoService {
                 .filter(p -> p.getTipoPedido() != ETipoPedido.MESA)
                 .map(pedidoMapper::convertToResponseDTO)
                 .toList();
+    }
+
+    // ===================== Cuenta de mesa (6C.2) =====================
+
+    @Transactional(readOnly = true)
+    @Override
+    public PedidoResponse buscarCuentaDeMesa(int numeroMesa) {
+        mesaRepository.findByNumero(numeroMesa)
+                .orElseThrow(() -> new EntidadNoEncontradaException("Mesa no encontrada", String.valueOf(numeroMesa)));
+
+        // Si por datos viejos hubiera más de una abierta, se toma la más reciente
+        PedidoLugarEntity pedido = pedidoRepository
+                .findPedidosDeMesa(numeroMesa, ETipoPedido.MESA, EEstadoPedido.PENDIENTE_PAGO).stream()
+                .findFirst()
+                .orElseThrow(() -> new EntidadNoEncontradaException(
+                        "La mesa " + numeroMesa + " no tiene una cuenta abierta", "PedidoEntity"));
+
+        alcancePedidos.verificar(pedido);
+        return pedidoMapper.convertToResponseDTO(pedido);
+    }
+
+    @Transactional
+    @Override
+    public PedidoResponse cerrarCuentaMesa(UUID pedidoPublicId) {
+        PedidoLugarEntity pedido = buscarPedidoDeMesa(pedidoPublicId);
+
+        if (pedido.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO) {
+            throw new DatosInvalidoException("Solo se puede cerrar una cuenta abierta y sin pagar", "PedidoEntity");
+        }
+        if (pedido.isCuentaCerrada()) {
+            throw new DatosInvalidoException("La cuenta de la mesa ya está cerrada", "PedidoEntity");
+        }
+        if (pedido.getDetallePedidos() == null || pedido.getDetallePedidos().isEmpty()) {
+            throw new DatosInvalidoException("No se puede cerrar una cuenta sin productos", "PedidoEntity");
+        }
+
+        pedido.setFechaCierreCuenta(LocalDateTime.now());
+        return pedidoMapper.convertToResponseDTO(pedidoRepository.save(pedido));
+    }
+
+    @Transactional
+    @Override
+    public PedidoResponse reabrirCuentaMesa(UUID pedidoPublicId) {
+        PedidoLugarEntity pedido = buscarPedidoDeMesa(pedidoPublicId);
+
+        if (pedido.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO) {
+            throw new DatosInvalidoException("Solo se puede reabrir una cuenta sin pagar ni cancelar", "PedidoEntity");
+        }
+        if (!pedido.isCuentaCerrada()) {
+            throw new DatosInvalidoException("La cuenta de la mesa ya está abierta", "PedidoEntity");
+        }
+
+        pedido.setFechaCierreCuenta(null);
+        return pedidoMapper.convertToResponseDTO(pedidoRepository.save(pedido));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<PedidoResponse> historialDeMesa(int numeroMesa, LocalDate fecha) {
+        mesaRepository.findByNumero(numeroMesa)
+                .orElseThrow(() -> new EntidadNoEncontradaException("Mesa no encontrada", String.valueOf(numeroMesa)));
+
+        alcancePedidos.tiposPermitidos().ifPresent(tipos -> {
+            if (!tipos.contains(ETipoPedido.MESA)) {
+                throw new AccessDeniedException("No tiene permisos sobre pedidos de tipo " + ETipoPedido.MESA);
+            }
+        });
+
+        return pedidoRepository.findHistorialDeMesa(numeroMesa, ETipoPedido.MESA, fecha).stream()
+                .map(pedidoMapper::convertToResponseDTO)
+                .toList();
+    }
+
+    @Transactional
+    @Override
+    public TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago) {
+        PedidoLugarEntity pedido = buscarPedidoDeMesa(pedidoPublicId);
+
+        if (!MEDIOS_COBRO_MESA.contains(metodoPago)) {
+            throw new DatosInvalidoException("Una mesa se cobra en EFECTIVO o con MERCADO_PAGO (posnet)", "PedidoEntity");
+        }
+
+        // Valida estado (no pagado, no cancelado) y que la cuenta esté cerrada
+        TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, empleadoLogueado(), metodoPago);
+        return armarTicket(ticket, pedido);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public TicketPedidoDTO ticketDePedido(UUID pedidoPublicId) {
+        PedidoEntity pedido = pedidoRepository.findByPublicId(pedidoPublicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
+        alcancePedidos.verificar(pedido);
+
+        TicketEntity ticket = pagoRepository.findPagoPorPedidoLugar(pedidoPublicId)
+                .flatMap(pago -> ticketRepository.findByPagoEntityId(pago.getId()))
+                .orElseThrow(() -> new EntidadNoEncontradaException(
+                        "El pedido todavía no tiene ticket", pedidoPublicId.toString()));
+
+        return armarTicket(ticket, pedido);
+    }
+
+    private PedidoLugarEntity buscarPedidoDeMesa(UUID pedidoPublicId) {
+        PedidoEntity pedido = pedidoRepository.findByPublicId(pedidoPublicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
+        alcancePedidos.verificar(pedido);
+
+        if (pedido.getTipoPedido() != ETipoPedido.MESA || !(pedido instanceof PedidoLugarEntity lugar)) {
+            throw new DatosInvalidoException("El pedido no es de una mesa", "PedidoEntity");
+        }
+        return lugar;
+    }
+
+    /** Empleado del token; null si el usuario no es empleado (por ejemplo, el admin). */
+    private EmpleadoEntity empleadoLogueado() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) return null;
+        return empleadosRepositorio.findByUsuario_Credencial_NombreUsuario(auth.getName()).orElse(null);
+    }
+
+    private TicketPedidoDTO armarTicket(TicketEntity ticket, PedidoEntity pedido) {
+        PedidoResponse datos = pedidoMapper.convertToResponseDTO(pedido);
+        EmpleadoEntity empleado = ticket.getEmpleado();
+
+        List<TicketPedidoDTO.Linea> lineas = pedido.getDetallePedidos().stream()
+                .map(d -> TicketPedidoDTO.Linea.builder()
+                        .producto(d.getProducto() == null ? null : d.getProducto().getNombre())
+                        .cantidad(d.getCantidad())
+                        .precioUnitario(d.getCantidad() == 0 ? 0 : d.getPrecio() / d.getCantidad())
+                        .subtotal(d.getPrecio())
+                        .build())
+                .toList();
+
+        return TicketPedidoDTO.builder()
+                .ticketPublicId(ticket.getPublicId())
+                .fechaTicket(ticket.getFechaTicket())
+                .pedidoPublicId(pedido.getPublicId())
+                .ubicacion(datos.getUbicacion())
+                .lineas(lineas)
+                .total(ticket.getTotal())
+                .metodoPago(ticket.getPagoEntity() == null ? null : ticket.getPagoEntity().getMetodoPago())
+                .empleado(empleado == null ? null : empleado.getNombre() + " " + empleado.getApellido())
+                .build();
     }
 }

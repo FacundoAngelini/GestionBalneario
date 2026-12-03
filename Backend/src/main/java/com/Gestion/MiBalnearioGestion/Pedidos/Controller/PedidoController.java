@@ -196,4 +196,85 @@ public class PedidoController {
     public ResponseEntity<PedidoResponse> entregado(@PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.ENTREGADO));
     }
+
+    // ===================== Cuenta de mesa (6C.2) =====================
+
+    @GetMapping("/mesa/{numero}")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Cuenta abierta de una mesa", description = "Pedido sin pagar de la mesa indicada por número, esté la cuenta cerrada o no.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cuenta encontrada"),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Mesa inexistente o sin cuenta abierta", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> cuentaDeMesa(
+            @Parameter(description = "Número de la mesa", example = "12") @PathVariable int numero) {
+        return ResponseEntity.ok(pedidoService.buscarCuentaDeMesa(numero));
+    }
+
+    @PatchMapping("/{pedidoPublicId}/cerrar-cuenta")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Cerrar la cuenta de una mesa", description = "Desde ese momento la mesa no acepta ni quita productos. Devuelve el detalle y el total para la precuenta.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cuenta cerrada"),
+            @ApiResponse(responseCode = "400", description = "No es una mesa, ya está cerrada, pagada, cancelada o sin productos", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> cerrarCuenta(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cerrarCuentaMesa(pedidoPublicId));
+    }
+
+    @PatchMapping("/{pedidoPublicId}/reabrir-cuenta")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Reabrir la cuenta de una mesa", description = "Vuelve a aceptar productos en una cuenta cerrada que todavía no se cobró.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cuenta reabierta"),
+            @ApiResponse(responseCode = "400", description = "No es una mesa, ya está abierta, pagada o cancelada", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> reabrirCuenta(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.reabrirCuentaMesa(pedidoPublicId));
+    }
+
+    @GetMapping("/mesa/{numero}/historial")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Historial de cuentas de una mesa", description = "Todas las cuentas de la mesa (abiertas, pagadas y canceladas), de la más nueva a la más vieja. Fecha opcional.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Historial obtenido"),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Mesa inexistente", content = @Content)
+    })
+    public ResponseEntity<List<PedidoResponse>> historialDeMesa(
+            @Parameter(description = "Número de la mesa", example = "1") @PathVariable int numero,
+            @Parameter(description = "Fecha del pedido (AAAA-MM-DD)", example = "2026-12-02") @RequestParam(required = false) LocalDate fecha) {
+        return ResponseEntity.ok(pedidoService.historialDeMesa(numero, fecha));
+    }
+
+    @PostMapping("/{pedidoPublicId}/cobrar-mesa")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Cobrar la cuenta de una mesa", description = "Con la cuenta cerrada, registra el pago en EFECTIVO o MERCADO_PAGO (posnet) y devuelve el ticket para imprimir. El empleado que cobra sale del token.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
+            @ApiResponse(responseCode = "400", description = "Cuenta sin cerrar, ya pagada, cancelada o medio de pago no permitido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+    })
+    public ResponseEntity<TicketPedidoDTO> cobrarMesa(@PathVariable UUID pedidoPublicId,
+                                                      @Valid @RequestBody CobroMesaRequest request) {
+        return ResponseEntity.ok(pedidoService.cobrarMesa(pedidoPublicId, request.metodoPago()));
+    }
+
+    @GetMapping("/{pedidoPublicId}/ticket")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Ticket de un pedido pagado", description = "Devuelve el ticket para reimprimirlo.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Ticket encontrado"),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido inexistente o todavía sin ticket", content = @Content)
+    })
+    public ResponseEntity<TicketPedidoDTO> ticketDePedido(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.ticketDePedido(pedidoPublicId));
+    }
 }
