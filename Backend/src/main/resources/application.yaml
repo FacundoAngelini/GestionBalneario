@@ -43,6 +43,11 @@ spring:
         await-termination: true
         await-termination-period: 60s
 
+server:
+  # Detrás de nginx (Docker): toma la IP real del cliente de X-Forwarded-For.
+  # Lo usa el límite de solicitudes de recuperación de cuenta.
+  forward-headers-strategy: native
+
 jwt:
   secret: ${JWT_SECRET}
   expiration: ${JWT_EXPIRATION}

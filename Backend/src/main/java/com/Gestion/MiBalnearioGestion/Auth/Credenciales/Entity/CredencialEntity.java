@@ -8,6 +8,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
@@ -35,6 +36,13 @@ public class CredencialEntity implements UserDetails {
 
     @Column(nullable = false, columnDefinition = "boolean default true")
     private Boolean enabled;
+
+    /**
+     * Los access tokens emitidos antes de este momento se rechazan (JwtAuthenticationFilter).
+     * Se marca al cambiar el estado de un empleado y al desactivar una cuenta. Null: sin corte.
+     */
+    @Column(name = "sesiones_validas_desde", nullable = true)
+    private Instant sesionesValidasDesde;
 
     @OneToOne
     @JoinColumn(name = "usuario_id", referencedColumnName = "id", unique = true)

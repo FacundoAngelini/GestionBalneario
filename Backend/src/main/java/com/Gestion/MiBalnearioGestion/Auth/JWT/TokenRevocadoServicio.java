@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Auth.JWT;
 
+import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.CredencialRepositorio;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class TokenRevocadoServicio {
 
     private final TokenRevocadoRepository repositorio;
     private final JwtService jwtService;
+    private final CredencialRepositorio credencialRepositorio;
 
     @Transactional
     public void revocar(String token) {
@@ -33,6 +35,18 @@ public class TokenRevocadoServicio {
 
     public boolean estaRevocado(String token) {
         return repositorio.existsByTokenHash(hash(token));
+    }
+
+    /**
+     * Un token emitido antes del último corte de sesiones de su cuenta (cambio de estado del empleado o baja)
+     * ya no vale: trae los permisos de antes. Sin marca de corte, o sin fecha de emisión, no se rechaza por esto.
+     */
+    public boolean emitidoAntesDelCorte(String token) {
+        Date emitido = jwtService.extractIssuedAt(token);
+        if (emitido == null) return false;
+        return credencialRepositorio.findSesionesValidasDesdeByNombreUsuario(jwtService.extractUsername(token))
+                .map(corte -> emitido.toInstant().isBefore(corte))
+                .orElse(false);
     }
 
     /** Los tokens vencidos ya no se aceptan de todos modos: se borran para que la tabla no crezca. */

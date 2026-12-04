@@ -2,6 +2,9 @@ export const ROUTE_SEGMENTS = {
   auth: 'auth',
   login: 'login',
   registro: 'registro',
+  // destino del link del mail de recuperación (EmailService.RUTA_RESTABLECER_CONTRASENIA)
+  restablecerContrasenia: 'restablecer-contrasenia',
+  olvideContrasenia: 'olvide-contrasenia',
 
   panel: 'panel',
   perfil: 'perfil',

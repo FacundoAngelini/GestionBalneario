@@ -40,6 +40,9 @@ public class JwtService {
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
+    public Date extractIssuedAt(String token) {
+        return extractClaim(token, Claims::getIssuedAt);
+    }
 
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
@@ -58,7 +61,8 @@ public class JwtService {
                 claims.put("publicId", empleado.getPublicId().toString());
                 claims.put("estadoEmpleado", empleado.getEstadoEmpleado().name());
                 // Suspendido, de vacaciones o de licencia: entra, pero solo puede ver su perfil y su historial.
-                // Se aplica al iniciar sesión: tarda hasta lo que dura el token en reflejarse.
+                // Se aplica al emitir el token; el cambio de estado corta los tokens anteriores
+                // (CredencialEntity.sesionesValidasDesde, controlado en JwtAuthenticationFilter).
                 if (empleado.getEstadoEmpleado() != EEstadoEmpleado.ACTIVO) {
                     authorities.stream().filter(a -> a.startsWith("ROLE_")).findFirst()
                             .ifPresent(rol -> claims.put("rolOriginal", rol));

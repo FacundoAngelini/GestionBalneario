@@ -2,8 +2,13 @@ package com.Gestion.MiBalnearioGestion.Usuarios.Service;
 
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Entity.CredencialEntity;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.CredencialRepositorio;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosResetContraseniaEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
+import com.Gestion.MiBalnearioGestion.Empleados.Repositorio.EmpleadosRepositorio;
 import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.IResetearContraseniaTokenRepository;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Entity.ResetearContraseniaTokenEntity;
@@ -15,7 +20,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -27,6 +37,47 @@ public class UsuarioService implements IUsuarioService {
     private final IResetearContraseniaTokenRepository resetTokenRepositorio;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final ClientesRepository clientesRepository;
+    private final EmpleadosRepositorio empleadosRepositorio;
+    private final Notificador notificador;
+
+    /**
+     * "Olvidé mi usuario": por cada cuenta activa (cliente o empleado) con ese email, manda el nombre
+     * de usuario por mail después del commit. Si no hay ninguna no hace nada ni lanza excepción:
+     * el controller responde siempre lo mismo para no revelar qué emails están registrados.
+     */
+    @Transactional
+    @Override
+    public void enviarUsuarioOlvidado(String email) {
+        String buscado = email == null ? "" : email.trim();
+        List<DatosUsuarioOlvidadoEmail> envios = new ArrayList<>();
+
+        clientesRepository.findByEmail(buscado).ifPresent(c ->
+                datosSiEstaActiva(c.getUsuario(), c.getEmail(), c.getNombre()).ifPresent(envios::add));
+        empleadosRepositorio.findByEmail(buscado).ifPresent(e ->
+                datosSiEstaActiva(e.getUsuario(), e.getEmail(), e.getNombre()).ifPresent(envios::add));
+
+        if (envios.isEmpty()) {
+            log.debug("Usuario olvidado: sin cuenta activa para el email solicitado");
+            return;
+        }
+        for (DatosUsuarioOlvidadoEmail datos : envios) {
+            notificador.despuesDelCommit("usuario olvidado",
+                    () -> emailService.enviarUsuarioOlvidado(datos));
+        }
+    }
+
+    /** Lee usuario → credencial dentro de la transacción; vacío si no hay credencial o está deshabilitada. */
+    private Optional<DatosUsuarioOlvidadoEmail> datosSiEstaActiva(UsuarioEntity usuario, String email, String nombre) {
+        if (usuario == null || usuario.getCredencial() == null) {
+            return Optional.empty();
+        }
+        CredencialEntity credencial = usuario.getCredencial();
+        if (!credencial.isEnabled()) {
+            return Optional.empty();
+        }
+        return Optional.of(new DatosUsuarioOlvidadoEmail(email, nombre, credencial.getNombreUsuario()));
+    }
 
     @Transactional
     @Override
@@ -34,7 +85,24 @@ public class UsuarioService implements IUsuarioService {
         CredencialEntity credencial = credencialRepositorio.findByUsuario(usuario)
                 .orElseThrow(() -> new CuentaNoEncontradaException("No tiene credencial asociada", "CredencialEntity"));
         credencial.setEnabled(false);
+        // Sin refresh token no puede renovar la sesión, y el access token vigente deja de valer al instante
+        credencial.setRefreshToken(null);
+        marcarCorteDeSesiones(credencial);
         credencialRepositorio.save(credencial);
+    }
+
+    @Transactional
+    @Override
+    public void cerrarSesionesAbiertas(UsuarioEntity usuario) {
+        CredencialEntity credencial = credencialRepositorio.findByUsuario(usuario)
+                .orElseThrow(() -> new CuentaNoEncontradaException("No tiene credencial asociada", "CredencialEntity"));
+        marcarCorteDeSesiones(credencial);
+        credencialRepositorio.save(credencial);
+    }
+
+    /** El iat del JWT tiene precisión de segundos: la marca también, para que un token emitido justo después valga. */
+    private static void marcarCorteDeSesiones(CredencialEntity credencial) {
+        credencial.setSesionesValidasDesde(Instant.now().truncatedTo(ChronoUnit.SECONDS));
     }
 
     @Transactional
@@ -82,11 +150,24 @@ public class UsuarioService implements IUsuarioService {
     @Transactional
     @Override
     public void solicitarResetContrasenia(String nombreUsuario) {
-        CredencialEntity credencial = credencialRepositorio
-                .findByNombreUsuario(nombreUsuario)
-                .orElseThrow(() -> new CuentaNoEncontradaException("No existe una cuenta con ese usuario", "CredencialEntity"));
-        String email = resolverEmail(credencial);
+        // Sin excepciones si no hay cuenta: el controller responde siempre lo mismo para no revelar
+        // qué usuarios existen. Las cuentas deshabilitadas tampoco reciben el mail.
+        Optional<CredencialEntity> encontrada = credencialRepositorio.findByNombreUsuario(nombreUsuario);
+        if (encontrada.isEmpty() || !encontrada.get().isEnabled()) {
+            log.debug("Reset de contraseña: sin cuenta activa para el usuario solicitado");
+            return;
+        }
+        CredencialEntity credencial = encontrada.get();
+        Optional<String> emailEncontrado = resolverEmail(credencial);
+        if (emailEncontrado.isEmpty()) {
+            log.warn("Reset de contraseña: la credencial {} no tiene email asociado", credencial.getId());
+            return;
+        }
+        String email = emailEncontrado.get();
         resetTokenRepositorio.deleteByCredencial(credencial);
+        // credencial_id es único: el DELETE tiene que llegar a la base antes del INSERT del token nuevo.
+        // Sin el flush, Hibernate ejecuta el INSERT (id IDENTITY) primero y falla con "Duplicate entry".
+        resetTokenRepositorio.flush();
         String token = UUID.randomUUID().toString();
         resetTokenRepositorio.save(ResetearContraseniaTokenEntity.builder()
                 .token(token)
@@ -95,12 +176,10 @@ public class UsuarioService implements IUsuarioService {
                 .usado(false)
                 .build());
 
-        emailService.enviarResetContrasenia(email, nombreUsuario, token)
-                .thenRun(() -> log.info("Email de reset enviado exitosamente a: {}", email))
-                .exceptionally(throwable -> {
-                    log.error("Fallo el envío del email a: {}", email, throwable);
-                    return null;
-                });
+        DatosResetContraseniaEmail datos =
+                new DatosResetContraseniaEmail(email, credencial.getNombreUsuario(), token);
+        notificador.despuesDelCommit("reset de contraseña",
+                () -> emailService.enviarResetContrasenia(datos.email(), datos.nombreUsuario(), datos.token()));
     }
 
     @Transactional
@@ -124,18 +203,18 @@ public class UsuarioService implements IUsuarioService {
         resetTokenRepositorio.save(resetToken);
     }
 
-    private String resolverEmail(CredencialEntity credencial) {
+    private Optional<String> resolverEmail(CredencialEntity credencial) {
         UsuarioEntity usuario = credencial.getUsuario();
         if (usuario == null) {
-            throw new CuentaEncontradaException("La credencial no tiene usuario asociado", "UsuarioEntity");
+            return Optional.empty();
         }
         if (usuario.getCliente() != null) {
-            return usuario.getCliente().getEmail();
+            return Optional.ofNullable(usuario.getCliente().getEmail());
         }
         if (usuario.getEmpleado() != null) {
-            return usuario.getEmpleado().getEmail();
+            return Optional.ofNullable(usuario.getEmpleado().getEmail());
         }
-        throw new CuentaNoEncontradaException("No se encontró email para el usuario", "UsuarioEntity");
+        return Optional.empty();
     }
 }
 
