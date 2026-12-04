@@ -83,6 +83,8 @@ public class UsuarioService implements IUsuarioService {
         CredencialEntity credencial = credencialRepositorio.findByUsuario(usuario)
                 .orElseThrow(() -> new CuentaNoEncontradaException("No tiene credencial asociada", "CredencialEntity"));
         credencial.setEnabled(false);
+        // Sin refresh token no puede renovar la sesión; el access token vigente vale hasta que vence
+        credencial.setRefreshToken(null);
         credencialRepositorio.save(credencial);
     }
 

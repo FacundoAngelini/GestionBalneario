@@ -34,6 +34,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCuentaClienteEmail;
 
 @Service
 @RequiredArgsConstructor
@@ -742,6 +743,80 @@ public class EmailService {
                                 + "Código: " + p.codigo() + "\n"
                                 + "Productos:\n" + p.productos() + "\n\n"
                                 + "Si ya habías abonado, acercate a la caja para coordinar la devolución."
+                )
+        );
+    }
+
+    // =========================================================
+    // BAJA Y REACTIVACIÓN DE CUENTA DE CLIENTE
+    // =========================================================
+
+    /** propia: la pidió el cliente desde su perfil; si no, la hizo el personal. El motivo no se incluye. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cuentaDadaDeBaja(DatosCuentaClienteEmail d, boolean propia) {
+        String introduccion = propia
+                ? "Confirmamos la baja de tu cuenta, tal como la pediste. Ya no vas a poder ingresar con ella."
+                : "Te informamos que tu cuenta fue dada de baja por el balneario. Ya no vas a poder ingresar con ella.";
+        String advertencia = propia
+                ? "Si no pediste esta baja, comunicate con el balneario."
+                : "Si creés que es un error, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de baja de cuenta",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de ARENA fue dada de baja",
+                        "Actualización sobre tu cuenta.",
+                        "Cuenta dada de baja",
+                        "Tu cuenta ya no está activa.",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Cuenta", d.email())
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Cuenta: " + d.email() + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cuentaReactivada(DatosCuentaClienteEmail d) {
+        String link = frontendUrl.replaceAll("/+$", "");
+        String advertencia = "Si no recordás tu contraseña, podés restablecerla desde la pantalla de ingreso.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de reactivación de cuenta",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de ARENA está activa de nuevo",
+                        "Ya podés volver a ingresar.",
+                        "Cuenta reactivada",
+                        "Te damos la bienvenida de nuevo.",
+                        "Hola, " + d.nombre() + ".",
+                        "Tu cuenta fue reactivada. Ya podés ingresar con tu usuario de siempre.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Cuenta", d.email())
+                        ),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Tu cuenta fue reactivada. Ya podés ingresar con tu usuario de siempre.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Cuenta: " + d.email() + "\n\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
                 )
         );
     }

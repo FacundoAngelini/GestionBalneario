@@ -11,10 +11,13 @@ import com.Gestion.MiBalnearioGestion.Clientes.Entity.EAccionCliente;
 import com.Gestion.MiBalnearioGestion.Clientes.Mapper.ClienteMapper;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.*;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCuentaClienteEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.AccionInvalidaException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.RecursoEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
@@ -52,6 +55,8 @@ public class ClienteGestionService {
     private final IUsuarioService usuarioService;
     private final ClienteMapper clienteMapper;
     private final ClienteAuditoria auditoria;
+    private final Notificador notificador;
+    private final EmailService emailService;
 
     @Transactional(readOnly = true)
     public List<ClienteResponse> listar(String texto, Boolean activo) {
@@ -159,6 +164,8 @@ public class ClienteGestionService {
             clienteRepository.save(cliente);
             usuarioService.reactivarCuenta(cliente.getUsuario());
             auditoria.registrar(cliente, EAccionCliente.REACTIVADO, motivo, "Cuenta reactivada por el personal");
+            DatosCuentaClienteEmail datos = datosEmail(cliente);
+            notificador.despuesDelCommit("cuenta de cliente reactivada", () -> emailService.cuentaReactivada(datos));
         } else {
             darDeBaja(cliente, motivo, false);
         }
@@ -193,6 +200,15 @@ public class ClienteGestionService {
         usuarioService.desactivarCuenta(cliente.getUsuario());
         auditoria.registrar(cliente, EAccionCliente.BAJA, motivo,
                 propia ? "Baja pedida por el cliente" : "Baja realizada por el personal");
+        DatosCuentaClienteEmail datos = datosEmail(cliente);
+        notificador.despuesDelCommit("cuenta de cliente dada de baja", () -> emailService.cuentaDadaDeBaja(datos, propia));
+    }
+
+    /** Datos planos, armados dentro de la transacción: el hilo del mail no lee relaciones perezosas. */
+    private DatosCuentaClienteEmail datosEmail(ClienteEntity cliente) {
+        String nombreUsuario = cliente.getUsuario() != null && cliente.getUsuario().getCredencial() != null
+                ? cliente.getUsuario().getCredencial().getNombreUsuario() : null;
+        return new DatosCuentaClienteEmail(cliente.getEmail(), cliente.getNombre(), nombreUsuario);
     }
 
     private ClienteEntity buscar(UUID id) {
