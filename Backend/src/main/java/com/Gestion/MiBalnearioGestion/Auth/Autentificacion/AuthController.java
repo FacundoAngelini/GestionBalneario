@@ -16,11 +16,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -75,11 +77,20 @@ public class AuthController {
     public ResponseEntity<ContraseniaResponseDTO> solicitarReset(
             @Valid @RequestBody ContraseniaOlvidadaDTO request, HttpServletRequest http) {
         limitador.verificarRecuperacion(http.getRemoteAddr(), request.nombreUsuario());
-        usuarioService.solicitarResetContrasenia(request.nombreUsuario());
+        try {
+            usuarioService.solicitarResetContrasenia(request.nombreUsuario());
+        } catch (RuntimeException e) {
+            // Un error (p. ej. de base) solo puede ocurrir si la cuenta existe: responder lo mismo
+            // para no revelarla. Se captura acá, fuera de la transacción, para cubrir también el rollback.
+            log.error("Reset de contraseña: error al procesar la solicitud", e);
+        }
         return ResponseEntity.ok(ContraseniaResponseDTO.builder()
-                .mensaje("Si el usuario existe, recibirás un email con las instrucciones.")
+                .mensaje(MENSAJE_CONTRASENIA_OLVIDADA)
                 .build());
     }
+
+    static final String MENSAJE_CONTRASENIA_OLVIDADA =
+            "Si el usuario existe, recibirás un email con las instrucciones.";
 
     static final String MENSAJE_USUARIO_OLVIDADO =
             "Si el email está registrado, recibirás un correo con tu nombre de usuario.";

@@ -41,6 +41,18 @@
   font-weight: 600;
 }
 
+/* Aviso neutro (p. ej. "si el usuario existe, recibirás un email") */
+.alert-info {
+  background-color: var(--color-info-fondo);
+  color: var(--color-info);
+  padding: 0.85rem;
+  border-radius: var(--radio-chico);
+  margin-bottom: 1.5rem;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .btn-submit {
   width: 100%;
   margin-top: 0.5rem;

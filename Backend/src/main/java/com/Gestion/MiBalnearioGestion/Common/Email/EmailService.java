@@ -48,6 +48,9 @@ public class EmailService {
     @Value("${app.frontend.url}")
     private String frontendUrl;
 
+    /** Ruta del frontend que recibe el token de recuperación (auth.routes.ts). */
+    static final String RUTA_RESTABLECER_CONTRASENIA = "/auth/restablecer-contrasenia";
+
     @FunctionalInterface
     private interface AccionEmail {
         void ejecutar() throws Exception;
@@ -795,7 +798,7 @@ public class EmailService {
         String baseUrl = frontendUrl.replaceAll("/+$", "");
 
         String link = baseUrl
-                + "/reset-password?token="
+                + RUTA_RESTABLECER_CONTRASENIA + "?token="
                 + URLEncoder.encode(token, StandardCharsets.UTF_8);
 
         return ejecutarEmail(

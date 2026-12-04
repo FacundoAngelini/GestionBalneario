@@ -13,6 +13,7 @@ import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -77,10 +78,13 @@ class UsuarioServiceResetContraseniaTest {
 
         servicio.solicitarResetContrasenia("mgomez");
 
-        // Verifica: reemplaza el token anterior y guarda uno nuevo
-        verify(resetTokenRepositorio).deleteByCredencial(credencial);
+        // Verifica: borra el token anterior y lo manda a la base (flush) ANTES de guardar el nuevo,
+        // porque credencial_id es único y si no el INSERT choca con la fila vieja
         ArgumentCaptor<ResetearContraseniaTokenEntity> token = ArgumentCaptor.forClass(ResetearContraseniaTokenEntity.class);
-        verify(resetTokenRepositorio).save(token.capture());
+        InOrder orden = inOrder(resetTokenRepositorio);
+        orden.verify(resetTokenRepositorio).deleteByCredencial(credencial);
+        orden.verify(resetTokenRepositorio).flush();
+        orden.verify(resetTokenRepositorio).save(token.capture());
 
         // Verifica: el mail no salió todavía, quedó programado para después del commit
         ArgumentCaptor<Runnable> accion = ArgumentCaptor.forClass(Runnable.class);

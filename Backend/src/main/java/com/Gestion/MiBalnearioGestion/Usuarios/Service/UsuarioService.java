@@ -146,6 +146,9 @@ public class UsuarioService implements IUsuarioService {
         }
         String email = emailEncontrado.get();
         resetTokenRepositorio.deleteByCredencial(credencial);
+        // credencial_id es único: el DELETE tiene que llegar a la base antes del INSERT del token nuevo.
+        // Sin el flush, Hibernate ejecuta el INSERT (id IDENTITY) primero y falla con "Duplicate entry".
+        resetTokenRepositorio.flush();
         String token = UUID.randomUUID().toString();
         resetTokenRepositorio.save(ResetearContraseniaTokenEntity.builder()
                 .token(token)
