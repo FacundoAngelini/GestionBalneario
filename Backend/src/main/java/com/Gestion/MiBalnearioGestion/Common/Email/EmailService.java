@@ -4,7 +4,7 @@ package com.Gestion.MiBalnearioGestion.Common.Email;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.NewAccountRequest;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.ClienteRequest;
-import com.Gestion.MiBalnearioGestion.Empleados.DTO.EmpleadoDTO;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EEstadoEmpleado;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoReservaEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.TicketEntity;
@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCuentaClienteEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosEmpleadoEmail;
 
 @Service
 @RequiredArgsConstructor
@@ -232,38 +233,169 @@ public class EmailService {
         );
     }
 
+    // =========================================================
+    // CUENTA DE EMPLEADO: ALTA, BAJA, REACTIVACIÓN Y CAMBIO DE ESTADO
+    // =========================================================
+
+    /** Coincide con el corte de sesiones (JwtAuthenticationFilter): el token anterior al cambio deja de valer. */
+    static final String AVISO_APLICACION_ESTADO =
+            "El cambio se aplica de inmediato: si tenías la sesión abierta, vas a tener que volver a ingresar.";
+
+    /** La contraseña nunca viaja en el mail: la conoce quien dio el alta y el empleado puede restablecerla. */
     @Async("emailExecutor")
-    public CompletableFuture<Void> BienvenidaEmpleado(EmpleadoDTO empleadoDTO) {
+    public CompletableFuture<Void> bienvenidaEmpleado(DatosEmpleadoEmail d) {
+        String link = linkIngreso();
+        String introduccion = "Tu cuenta de empleado fue creada. Ya podés ingresar al sistema con tu usuario.";
+        String advertencia = "Si no recordás tu contraseña, podés restablecerla desde la pantalla de ingreso.";
 
         return ejecutarEmail(
-                empleadoDTO.getEmail(),
+                d.email(),
                 "de bienvenida a empleado",
                 () -> enviarPlantilla(
-                        empleadoDTO.getEmail(),
+                        d.email(),
                         "Bienvenido al equipo de ARENA",
                         "Te damos la bienvenida al equipo.",
                         "¡Bienvenido al equipo!",
                         "Tu cuenta de empleado ya está disponible.",
-                        "¡Hola, " + empleadoDTO.getNombre() + "!",
-                        "Tu cuenta fue creada correctamente. Ya podés ingresar al sistema con las credenciales correspondientes a tu rol.",
-                        List.of(
-                                new EmailHtml.Dato(
-                                        "Nombre",
-                                        empleadoDTO.getNombre()
-                                ),
-                                new EmailHtml.Dato(
-                                        "Correo electrónico",
-                                        empleadoDTO.getEmail()
-                                )
-                        ),
-                        null,
-                        null,
-                        null,
-                        "¡Hola, " + empleadoDTO.getNombre() + "!\n\n"
-                                + "Te damos la bienvenida al equipo de ARENA.\n"
-                                + "Tu cuenta fue creada correctamente."
+                        "¡Hola, " + d.nombre() + "!",
+                        introduccion,
+                        datosEmpleado(d),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "¡Hola, " + d.nombre() + "!\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d) + "\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
                 )
         );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> empleadoDadoDeBaja(DatosEmpleadoEmail d) {
+        String introduccion = "Te informamos que tu cuenta de empleado fue dada de baja. Ya no vas a poder ingresar con ella.";
+        String advertencia = "Si creés que es un error, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de baja de empleado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de empleado de ARENA fue dada de baja",
+                        "Actualización sobre tu cuenta.",
+                        "Cuenta dada de baja",
+                        "Tu cuenta ya no está activa.",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        datosEmpleado(d),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d) + "\n"
+                                + advertencia
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> empleadoReactivado(DatosEmpleadoEmail d) {
+        String link = linkIngreso();
+        String introduccion = "Tu cuenta de empleado fue reactivada. Ya podés ingresar con tu usuario de siempre.";
+        String advertencia = "Si no recordás tu contraseña, podés restablecerla desde la pantalla de ingreso.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de reactivación de empleado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de empleado de ARENA está activa de nuevo",
+                        "Ya podés volver a ingresar.",
+                        "Cuenta reactivada",
+                        "Te damos la bienvenida de nuevo.",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        datosEmpleado(d),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d) + "\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /**
+     * Cambio entre ACTIVO, SUSPENDIDO, VACACIONES y LICENCIA (la baja y la reactivación tienen su propio mail).
+     * El motivo no se incluye: queda solo en el historial.
+     */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> estadoEmpleadoCambiado(DatosEmpleadoEmail d, EEstadoEmpleado nuevo) {
+        String etiqueta = etiquetaEstado(nuevo);
+        String introduccion = nuevo == EEstadoEmpleado.ACTIVO
+                ? "Tu estado volvió a Activo: recuperás el acceso que corresponde a tu función. " + AVISO_APLICACION_ESTADO
+                : "Tu estado cambió a " + etiqueta + ". Mientras dure, solo vas a poder ver tu perfil y tu historial. "
+                        + AVISO_APLICACION_ESTADO;
+        String advertencia = "Si tenés dudas sobre este cambio, comunicate con el balneario.";
+
+        List<EmailHtml.Dato> datos = new ArrayList<>(datosEmpleado(d));
+        datos.add(new EmailHtml.Dato("Estado", etiqueta));
+
+        return ejecutarEmail(
+                d.email(),
+                "de cambio de estado de empleado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu estado en ARENA cambió a " + etiqueta,
+                        "Actualización sobre tu cuenta.",
+                        "Estado actualizado",
+                        "Ahora figurás como " + etiqueta + ".",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        datos,
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d)
+                                + "Estado: " + etiqueta + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    private String linkIngreso() {
+        return frontendUrl.replaceAll("/+$", "");
+    }
+
+    private List<EmailHtml.Dato> datosEmpleado(DatosEmpleadoEmail d) {
+        return List.of(
+                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                new EmailHtml.Dato("Función", d.funcion()),
+                new EmailHtml.Dato("Sector", d.sector())
+        );
+    }
+
+    private String textoPlanoEmpleado(DatosEmpleadoEmail d) {
+        return "Usuario: " + d.nombreUsuario() + "\n"
+                + "Función: " + d.funcion() + "\n"
+                + "Sector: " + d.sector() + "\n";
+    }
+
+    private static String etiquetaEstado(EEstadoEmpleado estado) {
+        return switch (estado) {
+            case ACTIVO -> "Activo";
+            case INACTIVO -> "Inactivo";
+            case SUSPENDIDO -> "Suspendido";
+            case VACACIONES -> "Vacaciones";
+            case LICENCIA -> "Licencia";
+        };
     }
 
     // =========================================================

@@ -7,7 +7,9 @@ import com.Gestion.MiBalnearioGestion.Auth.Roles.Repositorio.RolesRepositorio;
 import com.Gestion.MiBalnearioGestion.Auth.Roles.Roles;
 import com.Gestion.MiBalnearioGestion.Auth.Roles.RolesEntity;
 import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosEmpleadoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.AccionInvalidaException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
@@ -68,6 +70,7 @@ public class EmpleadoService implements IEmpleadoService {
     private final EmpleadoAuditoria auditoria;
     private final JerarquiaEmpleados jerarquia;
     private final ActorActual actorActual;
+    private final Notificador notificador;
 
     // ---------------------------------------------------------------- alta
 
@@ -116,11 +119,9 @@ public class EmpleadoService implements IEmpleadoService {
 
         auditoria.registrar(empleado, EAccionEmpleado.ALTA, null, "Alta como " + tipoRol + " en " + sector.getNombre());
 
-        emailService.BienvenidaEmpleado(dto)
-                .exceptionally(error -> {
-                    log.error("No se pudo enviar el correo de bienvenida a {}", dto.getEmail(), error);
-                    return null;
-                });
+        DatosEmpleadoEmail datos = new DatosEmpleadoEmail(empleado.getEmail(), empleado.getNombre(),
+                nombreUsuario, tipoRol.name(), sector.getNombre());
+        notificador.despuesDelCommit("bienvenida de empleado", () -> emailService.bienvenidaEmpleado(datos));
 
         return aFicha(empleado, nivelActor);
     }
@@ -210,11 +211,14 @@ public class EmpleadoService implements IEmpleadoService {
         }
 
         empleado.setEstadoEmpleado(nuevo);
-        // Solo la baja bloquea la cuenta. Suspendido, vacaciones y licencia entran, con acceso restringido (ver JwtService)
+        // Solo la baja bloquea la cuenta. Suspendido, vacaciones y licencia entran, con acceso restringido (ver JwtService).
+        // Todo cambio corta las sesiones abiertas: el token vigente trae los permisos del estado anterior.
         if (nuevo == EEstadoEmpleado.INACTIVO) {
-            usuarioService.desactivarCuenta(empleado.getUsuario());
+            usuarioService.desactivarCuenta(empleado.getUsuario()); // también corta las sesiones
         } else if (actual == EEstadoEmpleado.INACTIVO) {
-            usuarioService.reactivarCuenta(empleado.getUsuario());
+            usuarioService.reactivarCuenta(empleado.getUsuario()); // sus sesiones ya se cortaron en la baja
+        } else {
+            usuarioService.cerrarSesionesAbiertas(empleado.getUsuario());
         }
         empleado = empleadosRepositorio.save(empleado);
 
@@ -222,6 +226,15 @@ public class EmpleadoService implements IEmpleadoService {
                 : actual == EEstadoEmpleado.INACTIVO ? EAccionEmpleado.REACTIVADO
                 : EAccionEmpleado.ESTADO_CAMBIADO;
         auditoria.registrar(empleado, accion, motivo.isEmpty() ? null : motivo, actual + " → " + nuevo);
+
+        // El mail va al empleado, tras el commit; el motivo queda solo en el historial
+        DatosEmpleadoEmail datos = datosEmail(empleado);
+        switch (accion) {
+            case BAJA -> notificador.despuesDelCommit("empleado dado de baja", () -> emailService.empleadoDadoDeBaja(datos));
+            case REACTIVADO -> notificador.despuesDelCommit("empleado reactivado", () -> emailService.empleadoReactivado(datos));
+            default -> notificador.despuesDelCommit("estado de empleado cambiado",
+                    () -> emailService.estadoEmpleadoCambiado(datos, nuevo));
+        }
         return aFicha(empleado, jerarquia.nivelActor());
     }
 
@@ -309,6 +322,15 @@ public class EmpleadoService implements IEmpleadoService {
             cambios.add("sector");
         }
         return cambios;
+    }
+
+    /** Datos planos, armados dentro de la transacción: el hilo del mail no lee relaciones perezosas. */
+    private DatosEmpleadoEmail datosEmail(EmpleadoEntity e) {
+        String nombreUsuario = e.getUsuario() != null && e.getUsuario().getCredencial() != null
+                ? e.getUsuario().getCredencial().getNombreUsuario() : null;
+        String funcion = e.getRol() != null && e.getRol().getTipoRol() != null ? e.getRol().getTipoRol().name() : null;
+        String sector = e.getSector() != null ? e.getSector().getNombre() : null;
+        return new DatosEmpleadoEmail(e.getEmail(), e.getNombre(), nombreUsuario, funcion, sector);
     }
 
     private String rolSeguridadDe(EmpleadoEntity e) {

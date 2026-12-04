@@ -20,7 +20,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -83,9 +85,24 @@ public class UsuarioService implements IUsuarioService {
         CredencialEntity credencial = credencialRepositorio.findByUsuario(usuario)
                 .orElseThrow(() -> new CuentaNoEncontradaException("No tiene credencial asociada", "CredencialEntity"));
         credencial.setEnabled(false);
-        // Sin refresh token no puede renovar la sesión; el access token vigente vale hasta que vence
+        // Sin refresh token no puede renovar la sesión, y el access token vigente deja de valer al instante
         credencial.setRefreshToken(null);
+        marcarCorteDeSesiones(credencial);
         credencialRepositorio.save(credencial);
+    }
+
+    @Transactional
+    @Override
+    public void cerrarSesionesAbiertas(UsuarioEntity usuario) {
+        CredencialEntity credencial = credencialRepositorio.findByUsuario(usuario)
+                .orElseThrow(() -> new CuentaNoEncontradaException("No tiene credencial asociada", "CredencialEntity"));
+        marcarCorteDeSesiones(credencial);
+        credencialRepositorio.save(credencial);
+    }
+
+    /** El iat del JWT tiene precisión de segundos: la marca también, para que un token emitido justo después valga. */
+    private static void marcarCorteDeSesiones(CredencialEntity credencial) {
+        credencial.setSesionesValidasDesde(Instant.now().truncatedTo(ChronoUnit.SECONDS));
     }
 
     @Transactional
