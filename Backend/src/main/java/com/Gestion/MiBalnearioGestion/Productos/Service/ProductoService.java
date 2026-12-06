@@ -3,6 +3,9 @@ package com.Gestion.MiBalnearioGestion.Productos.Service;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
+import com.Gestion.MiBalnearioGestion.Common.Imagenes.IImagenService;
+import com.Gestion.MiBalnearioGestion.Common.Imagenes.ImagenSubida;
+import com.Gestion.MiBalnearioGestion.Common.Imagenes.LimpiezaImagenes;
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
@@ -12,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +27,13 @@ public class ProductoService  implements IProductoService {
     private final ProductoRepository productoRepository;
 
     private final ProductoMapper productoMapper;
+
+    private final IImagenService imagenService;
+
+    private final LimpiezaImagenes limpiezaFotos;
+
+    /** Subcarpeta de Cloudinary para las fotos de productos. */
+    static final String CARPETA_FOTOS = "productos";
 
     @Transactional(readOnly = true)
     @Override
@@ -61,6 +72,9 @@ public class ProductoService  implements IProductoService {
         }
 
         ProductoEntity producto = productoMapper.convertToEntity(dto,ProductoEntity.class);
+        // La foto se carga solo con PUT /productos/{id}/foto
+        producto.setFotoUrl(null);
+        producto.setFotoIdCloudinary(null);
         // Si no se indica, el producto nuevo queda disponible
         if (producto.getProductoDisponible() == null) {
             producto.setProductoDisponible(true);
@@ -116,6 +130,42 @@ public class ProductoService  implements IProductoService {
         }
         buscado.setProductoDisponible(true);
         productoRepository.save(buscado);
+    }
+
+    @Transactional
+    @Override
+    public ProductoDTO cambiarFoto(UUID publicId, MultipartFile archivo) {
+        ProductoEntity producto = buscarEntidad(publicId);
+        String anterior = producto.getFotoIdCloudinary();
+
+        // Valida y sube; si el archivo no sirve o Cloudinary falla, no se toca el producto
+        ImagenSubida subida = imagenService.subir(archivo, CARPETA_FOTOS);
+        limpiezaFotos.borrarSiSeRevierte(subida.idCloudinary());
+
+        producto.setFotoUrl(subida.url());
+        producto.setFotoIdCloudinary(subida.idCloudinary());
+        ProductoDTO actualizado = productoMapper.convertToDTO(productoRepository.save(producto));
+
+        if (anterior != null) {
+            limpiezaFotos.borrarDespuesDelCommit(anterior);
+        }
+        return actualizado;
+    }
+
+    @Transactional
+    @Override
+    public void quitarFoto(UUID publicId) {
+        ProductoEntity producto = buscarEntidad(publicId);
+        String anterior = producto.getFotoIdCloudinary();
+        if (anterior == null) {
+            throw new DatosInvalidoException("El producto no tiene foto", "ProductoEntity");
+        }
+
+        producto.setFotoUrl(null);
+        producto.setFotoIdCloudinary(null);
+        productoRepository.save(producto);
+
+        limpiezaFotos.borrarDespuesDelCommit(anterior);
     }
 
     private ProductoEntity buscarEntidad(UUID publicId) {

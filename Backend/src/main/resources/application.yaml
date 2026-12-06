@@ -32,6 +32,12 @@ spring:
           timeout: 5000
           writetimeout: 5000
 
+  # Imágenes: hasta 5 MB por archivo (el request deja margen para las otras partes del formulario).
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   task:
     execution:
       pool:
@@ -62,6 +68,12 @@ mp:
   backurls:
     success: "${MP_REDIRECT_URL}/pago-exitoso"
     failure: "${MP_REDIRECT_URL}/pago-fallido"
+
+cloudinary:
+  cloud-name: ${CLOUDINARY_CLOUD_NAME}
+  api-key: ${CLOUDINARY_API_KEY}
+  api-secret: ${CLOUDINARY_API_SECRET}
+  carpeta: arenadesk
 
 app:
   frontend:

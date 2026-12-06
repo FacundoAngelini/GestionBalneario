@@ -17,7 +17,7 @@
   .auth-layout {
     background-image:
       linear-gradient(rgba(11, 60, 93, 0.4), rgba(11, 60, 93, 0.4)),
-      url('/assets/images/fondo-balneario.jpg');
+      url('/images/fondo-costero.webp');
     background-size: cover;
     background-position: center;
   }

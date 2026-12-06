@@ -38,6 +38,13 @@ public class ProductoEntity {
     @Column(name="producto_disponible", nullable = false)
     private Boolean productoDisponible;
 
+    // Foto en Cloudinary (opcional). La URL es la que se muestra; el id hace falta para borrarla.
+    @Column(name="foto_url", length = 500)
+    private String fotoUrl;
+
+    @Column(name="foto_id_cloudinary")
+    private String fotoIdCloudinary;
+
     @OneToMany(mappedBy = "producto")
     private List<DetallePedidoEntity> detallePedidos = new ArrayList<>();
 }

@@ -44,4 +44,15 @@ export class ProductoService {
   reactivar(publicId: string) {
     return this.http.patch<void>(`${this.productosUrl}/${publicId}/reactivar`, {});
   }
+
+  // multipart/form-data: el navegador arma el Content-Type con el boundary
+  cambiarFoto(publicId: string, archivo: File) {
+    const datos = new FormData();
+    datos.append('imagen', archivo);
+    return this.http.put<Producto>(`${this.productosUrl}/${publicId}/foto`, datos);
+  }
+
+  quitarFoto(publicId: string) {
+    return this.http.delete<void>(`${this.productosUrl}/${publicId}/foto`);
+  }
 }

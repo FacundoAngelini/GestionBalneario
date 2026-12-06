@@ -56,6 +56,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/recursos/**").permitAll()
                         .requestMatchers("/api/v1/public/webhooks/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/temporada").permitAll()
+                        // Galería: solo el listado es público; subir, quitar y portada piden sesión
+                        .requestMatchers(HttpMethod.GET, "/api/v1/galeria").permitAll()
                         .anyRequest().authenticated())
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)

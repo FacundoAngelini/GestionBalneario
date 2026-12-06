@@ -57,6 +57,32 @@
   background: var(--color-superficie-secundaria);
 }
 
+.detalle__foto {
+  width: 100%;
+  max-width: 24rem;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radio-sm);
+}
+
+.detalle__foto-gestion {
+  display: grid;
+  gap: var(--espacio-3);
+  padding-top: var(--espacio-3);
+  border-top: 1px solid var(--color-borde);
+}
+
+.detalle__foto-gestion h3 {
+  margin: 0;
+  color: var(--color-primario);
+}
+
+.detalle__quitar-foto {
+  width: 100%;
+  --mat-button-outlined-label-text-color: var(--color-error);
+  --mat-button-outlined-outline-color: var(--color-error);
+}
+
 .detalle__acciones {
   display: grid;
   gap: var(--espacio-2);
@@ -88,6 +114,11 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  .detalle__quitar-foto {
+    width: auto;
+    justify-self: start;
   }
 
   .detalle__acciones .btn {

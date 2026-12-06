@@ -18,6 +18,8 @@ export interface Producto {
   precio: number;
   categoria: CategoriaProducto;
   productoDisponible: boolean;
+  /** URL de la foto en Cloudinary; solo lectura (se cambia con cambiarFoto y quitarFoto). */
+  fotoUrl?: string | null;
 }
 
 // La disponibilidad solo se manda al crear: al editar el backend la ignora
