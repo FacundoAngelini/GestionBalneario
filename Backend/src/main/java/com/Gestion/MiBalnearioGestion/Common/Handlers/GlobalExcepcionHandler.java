@@ -25,7 +25,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
@@ -206,6 +208,19 @@ public class GlobalExcepcionHandler {
     public ResponseEntity<ErrorResponse> handleArchivoGrande(MaxUploadSizeExceededException ex, HttpServletRequest request) {
         log.warn("Archivo demasiado grande en {}: {}", request.getRequestURI(), ex.getMessage());
         return respuesta(413, "La imagen supera los 5 MB", request);
+    }
+
+    // Hereda de MultipartException, pero Spring elige el handler más específico: el archivo grande sigue en 413
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException ex, HttpServletRequest request) {
+        log.warn("Multipart mal armado en {}: {}", request.getRequestURI(), ex.getMessage());
+        return respuesta(400, "El formulario de la imagen está mal armado", request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleTipoDeContenido(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        log.warn("Content-Type no soportado en {}: {}", request.getRequestURI(), ex.getMessage());
+        return respuesta(415, "Tipo de contenido no soportado. Para imágenes, enviá multipart/form-data con la parte 'imagen'.", request);
     }
 
     @ExceptionHandler(ImagenExternaException.class)

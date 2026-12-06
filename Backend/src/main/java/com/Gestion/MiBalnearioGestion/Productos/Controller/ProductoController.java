@@ -12,9 +12,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -126,5 +128,40 @@ public class ProductoController {
             @PathVariable UUID publicId) {
         productoService.reactivar(publicId);
         return ResponseEntity.ok().build();
+    }
+    @PutMapping(value = "/{publicId}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    @Operation(summary = "Subir o reemplazar la foto de un producto", description = "Recibe una imagen JPG, PNG o WEBP de hasta 5 MB en la parte 'imagen' (multipart/form-data). Si el producto ya tenía foto, la anterior se borra de Cloudinary. Requiere rol ADMIN o GERENTE.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Foto guardada; devuelve el producto con su fotoUrl"),
+            @ApiResponse(responseCode = "400", description = "Falta la imagen, no es JPG, PNG o WEBP, o el ID es inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content),
+            @ApiResponse(responseCode = "413", description = "La imagen supera los 5 MB", content = @Content),
+            @ApiResponse(responseCode = "502", description = "Cloudinary no pudo procesar la imagen", content = @Content)
+    })
+    public ResponseEntity<ProductoDTO> cambiarFoto(
+            @Parameter(description = "UUID público del producto", example = "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e")
+            @PathVariable UUID publicId,
+            @Parameter(description = "Imagen JPG, PNG o WEBP de hasta 5 MB")
+            // Opcional acá para que, si falta, ImagenService responda 400 ("no se recibió ninguna imagen") y no 500
+            @RequestPart(value = "imagen", required = false) MultipartFile imagen) {
+        return ResponseEntity.ok(productoService.cambiarFoto(publicId, imagen));
+    }
+
+    @DeleteMapping("/{publicId}/foto")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    @Operation(summary = "Quitar la foto de un producto", description = "Deja el producto sin foto y borra la imagen de Cloudinary. Requiere rol ADMIN o GERENTE.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Foto quitada (Sin contenido de respuesta)", content = @Content),
+            @ApiResponse(responseCode = "400", description = "El producto no tiene foto o el ID es inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content)
+    })
+    public ResponseEntity<Void> quitarFoto(
+            @Parameter(description = "UUID público del producto", example = "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e")
+            @PathVariable UUID publicId) {
+        productoService.quitarFoto(publicId);
+        return ResponseEntity.noContent().build();
     }
 }

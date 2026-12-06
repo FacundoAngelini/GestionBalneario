@@ -42,6 +42,11 @@ public class ProductoDTO {
             + "Al editar se ignora: se cambia con dar de baja y reactivar.", example = "true")
     private Boolean productoDisponible;
 
+    // La pone el backend al subir la foto (PUT /productos/{id}/foto): se ignora si viene en el cuerpo
+    @Schema(description = "URL https de la foto del producto, o null si no tiene", example = "https://res.cloudinary.com/demo/image/upload/v1/arenadesk/productos/abc.jpg", accessMode = Schema.AccessMode.READ_ONLY)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String fotoUrl;
+
     // Jackson 3 arma el DTO con este constructor (lee los nombres de los parámetros) y no con el setter:
     // por eso el recorte está en los dos
     public ProductoDTO(UUID publicId, String nombre, Double precio, ECategoriaProdcuto categoria, Boolean productoDisponible) {

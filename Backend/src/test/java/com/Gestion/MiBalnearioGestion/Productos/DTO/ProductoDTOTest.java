@@ -100,4 +100,20 @@ class ProductoDTOTest {
         assertNull(dto.getPublicId());
         assertEquals("Flan casero", dto.getNombre());
     }
+
+    @Test
+    void laFotoUrlSeIgnoraEnLaEntradaYSaleEnLaRespuesta() {
+        JsonMapper json = JsonMapper.builder().build();
+        ProductoDTO entrada = json.readValue("""
+                {"nombre":"Flan","precio":3500,"categoria":"POSTRES","fotoUrl":"https://evil/x.jpg"}
+                """, ProductoDTO.class);
+        assertNull(entrada.getFotoUrl());
+
+        ProductoDTO salida = producto("Flan", 3500.0);
+        salida.setFotoUrl("https://res.cloudinary.com/x/flan.png");
+        String texto = json.writeValueAsString(salida);
+        assertTrue(texto.contains("\"fotoUrl\":\"https://res.cloudinary.com/x/flan.png\""), texto);
+        // El id de Cloudinary es interno: no existe en el DTO
+        assertFalse(texto.contains("IdCloudinary"), texto);
+    }
 }

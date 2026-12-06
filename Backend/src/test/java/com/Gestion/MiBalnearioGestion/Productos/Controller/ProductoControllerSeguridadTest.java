@@ -70,7 +70,9 @@ class ProductoControllerSeguridadTest {
                 Arguments.of("POST /productos", (Consumer<ProductoController>) c -> c.crear(new ProductoDTO())),
                 Arguments.of("PUT /productos/{id}", (Consumer<ProductoController>) c -> c.actualizar(ID, new ProductoDTO())),
                 Arguments.of("DELETE /productos/{id}", (Consumer<ProductoController>) c -> c.borrar(ID)),
-                Arguments.of("PATCH /productos/{id}/reactivar", (Consumer<ProductoController>) c -> c.reactivar(ID)));
+                Arguments.of("PATCH /productos/{id}/reactivar", (Consumer<ProductoController>) c -> c.reactivar(ID)),
+                Arguments.of("PUT /productos/{id}/foto", (Consumer<ProductoController>) c -> c.cambiarFoto(ID, null)),
+                Arguments.of("DELETE /productos/{id}/foto", (Consumer<ProductoController>) c -> c.quitarFoto(ID)));
     }
 
     /** Endpoints de consulta del personal. */
