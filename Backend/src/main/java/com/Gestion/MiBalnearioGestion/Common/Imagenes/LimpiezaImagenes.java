@@ -1,6 +1,5 @@
-package com.Gestion.MiBalnearioGestion.Productos.Service;
+package com.Gestion.MiBalnearioGestion.Common.Imagenes;
 
-import com.Gestion.MiBalnearioGestion.Common.Imagenes.IImagenService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -8,20 +7,20 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Borra en Cloudinary las fotos de productos que quedan sin uso, según cómo termina la transacción.
+ * Borra en Cloudinary las imágenes que quedan sin uso (fotos de productos, galería), según cómo termina la transacción.
  *
- * - La foto anterior (al reemplazar o quitar) se borra recién después del commit: si la base se revierte,
- *   el producto sigue apuntando a ella.
- * - La foto recién subida se borra si la transacción se revierte, para no dejarla huérfana.
+ * - La imagen anterior (al reemplazar o quitar) se borra recién después del commit: si la base se revierte,
+ *   la entidad sigue apuntando a ella.
+ * - La imagen recién subida se borra si la transacción se revierte, para no dejarla huérfana.
  *
  * Corre sincrónico y en el mismo hilo: {@code IImagenService.borrar} tiene @PreAuthorize y en otro hilo
- * no habría usuario. Una falla al borrar solo se registra: el producto ya quedó guardado (o revertido)
+ * no habría usuario. Una falla al borrar solo se registra: la entidad ya quedó guardada (o revertida)
  * y lo único que se pierde es espacio en Cloudinary.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class LimpiezaFotosProducto {
+public class LimpiezaImagenes {
 
     private final IImagenService imagenService;
 

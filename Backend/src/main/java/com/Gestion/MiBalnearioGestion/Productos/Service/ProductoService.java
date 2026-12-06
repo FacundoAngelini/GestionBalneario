@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteExceptio
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.IImagenService;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.ImagenSubida;
+import com.Gestion.MiBalnearioGestion.Common.Imagenes.LimpiezaImagenes;
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
@@ -29,7 +30,7 @@ public class ProductoService  implements IProductoService {
 
     private final IImagenService imagenService;
 
-    private final LimpiezaFotosProducto limpiezaFotos;
+    private final LimpiezaImagenes limpiezaFotos;
 
     /** Subcarpeta de Cloudinary para las fotos de productos. */
     static final String CARPETA_FOTOS = "productos";

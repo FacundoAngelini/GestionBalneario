@@ -1,7 +1,6 @@
-package com.Gestion.MiBalnearioGestion.Productos.Service;
+package com.Gestion.MiBalnearioGestion.Common.Imagenes;
 
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.ImagenExternaException;
-import com.Gestion.MiBalnearioGestion.Common.Imagenes.IImagenService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,18 +12,18 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * Cuándo se borran las fotos de productos en Cloudinary según cómo termina la transacción.
+ * Cuándo se borran las imágenes en Cloudinary según cómo termina la transacción.
  * La transacción se simula con TransactionSynchronizationManager (sin base ni Spring).
  */
-class LimpiezaFotosProductoTest {
+class LimpiezaImagenesTest {
 
     private IImagenService imagenes;
-    private LimpiezaFotosProducto limpieza;
+    private LimpiezaImagenes limpieza;
 
     @BeforeEach
     void preparar() {
         imagenes = mock(IImagenService.class);
-        limpieza = new LimpiezaFotosProducto(imagenes);
+        limpieza = new LimpiezaImagenes(imagenes);
     }
 
     @AfterEach
@@ -120,7 +119,7 @@ class LimpiezaFotosProductoTest {
 
         limpieza.borrarDespuesDelCommit("vieja");
 
-        assertDoesNotThrow(LimpiezaFotosProductoTest::confirmar);
+        assertDoesNotThrow(LimpiezaImagenesTest::confirmar);
         verify(imagenes).borrar("vieja");
     }
 

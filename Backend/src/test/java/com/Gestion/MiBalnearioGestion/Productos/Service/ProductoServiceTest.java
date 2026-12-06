@@ -6,6 +6,7 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaExcep
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.ImagenExternaException;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.IImagenService;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.ImagenSubida;
+import com.Gestion.MiBalnearioGestion.Common.Imagenes.LimpiezaImagenes;
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
@@ -34,7 +35,7 @@ class ProductoServiceTest {
     private ProductoRepository repositorio;
     private ProductoService servicio;
     private IImagenService imagenes;
-    private LimpiezaFotosProducto limpieza;
+    private LimpiezaImagenes limpieza;
 
     private static final UUID ID = UUID.randomUUID();
 
@@ -43,7 +44,7 @@ class ProductoServiceTest {
         repositorio = mock(ProductoRepository.class);
         // Mapper real: el que usa la aplicación (ModelMapper sin configuración)
         imagenes = mock(IImagenService.class);
-        limpieza = mock(LimpiezaFotosProducto.class);
+        limpieza = mock(LimpiezaImagenes.class);
         servicio = new ProductoService(repositorio, new ProductoMapper(new ModelMapper()), imagenes, limpieza);
         when(repositorio.save(any(ProductoEntity.class))).thenAnswer(inv -> inv.getArgument(0));
     }
