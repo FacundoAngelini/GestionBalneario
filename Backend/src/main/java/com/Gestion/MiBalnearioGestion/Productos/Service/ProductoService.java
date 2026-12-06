@@ -45,7 +45,7 @@ public class ProductoService  implements IProductoService {
     @Transactional(readOnly = true)
     @Override
     public List<ProductoDTO> listarDisponibles (){ //este metodo es para que los clientes sepan los productos que pueden pedir y esta disponibles
-        return productoRepository.findByProductoDisponibleTrue()
+        return productoRepository.findByProductoDisponibleTrueOrderByCategoriaAscNombreAsc()
                 .stream()
                 .map(productoMapper::convertToDTO)
                 .toList();
@@ -55,12 +55,16 @@ public class ProductoService  implements IProductoService {
     @Override
     public ProductoDTO crear(ProductoDTO dto)
     {
-        if(productoRepository.findByNombre(dto.getNombre()).isPresent())
-        {
-            throw new EntidadExistenteException("ya existe un producto con este nombre", "ProductoEntity");
+        // El nombre ya llega recortado (ProductoDTO.setNombre); "Café" y "café" cuentan como el mismo
+        if (productoRepository.existsByNombreIgnoreCase(dto.getNombre())) {
+            throw new EntidadExistenteException("Ya existe un producto con el nombre '" + dto.getNombre() + "'", "ProductoEntity");
         }
 
         ProductoEntity producto = productoMapper.convertToEntity(dto,ProductoEntity.class);
+        // Si no se indica, el producto nuevo queda disponible
+        if (producto.getProductoDisponible() == null) {
+            producto.setProductoDisponible(true);
+        }
 
         return productoMapper.convertToDTO(productoRepository.save(producto));
     }
@@ -69,9 +73,7 @@ public class ProductoService  implements IProductoService {
     @Override
     public void borrar (UUID publicId)
     {
-        ProductoEntity buscado = productoRepository.
-                findByPublicId(publicId)
-                .orElseThrow(()-> new EntidadNoEncontradaException("El producto no se encontro  con id: "+ publicId.toString(), "ProductoEntity"));
+        ProductoEntity buscado = buscarEntidad(publicId);
 
         if (!buscado.getProductoDisponible()) {
             throw new DatosInvalidoException("El producto ya se encuentra dado de baja","ProductoEntity");
@@ -84,39 +86,40 @@ public class ProductoService  implements IProductoService {
     @Transactional
     @Override
     public ProductoDTO actualziar (UUID publicId, ProductoDTO dto) {
-        ProductoEntity producto = productoRepository
-                .findByPublicId(publicId)
-                .orElseThrow(() -> new EntidadNoEncontradaException(" El Producto no se encontro : ", dto.toString()));
+        ProductoEntity producto = buscarEntidad(publicId);
 
-        Long idOriginal = producto.getId();
-        UUID publicIdOriginal = producto.getPublicId();
+        if (productoRepository.existsByNombreIgnoreCaseAndPublicIdNot(dto.getNombre(), publicId)) {
+            throw new EntidadExistenteException("Ya existe otro producto con el nombre '" + dto.getNombre() + "'", "ProductoEntity");
+        }
 
-        productoMapper.updateEntityFromDTO(dto, producto);
-
-        producto.setId(idOriginal);
-        producto.setPublicId(publicIdOriginal);
+        // Solo los datos comerciales: la disponibilidad se cambia con dar de baja y reactivar
+        producto.setNombre(dto.getNombre());
+        producto.setPrecio(dto.getPrecio());
+        producto.setCategoria(dto.getCategoria());
 
         return productoMapper.convertToDTO(productoRepository.save(producto));
     }
+
     @Transactional(readOnly = true)
     @Override
     public ProductoDTO buscar (UUID publicId)
     {
-        return productoRepository.
-                findByPublicId(publicId)
-                .map(productoMapper::convertToDTO)
-                .orElseThrow(() -> new EntidadNoEncontradaException("El producto no se encontró con id :" , publicId.toString()));
+        return productoMapper.convertToDTO(buscarEntidad(publicId));
     }
 
     @Transactional
     @Override
     public void reactivar(UUID publicId) {
-        ProductoEntity buscado = productoRepository.findByPublicId(publicId)
-                .orElseThrow(() -> new EntidadNoEncontradaException("El producto no se encontró con id: ", publicId.toString()));
+        ProductoEntity buscado = buscarEntidad(publicId);
         if (buscado.getProductoDisponible()) {
             throw new DatosInvalidoException("El producto ya se encuentra activo y disponible", "ProductoEntity");
         }
         buscado.setProductoDisponible(true);
         productoRepository.save(buscado);
+    }
+
+    private ProductoEntity buscarEntidad(UUID publicId) {
+        return productoRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("No se encontró el producto con id " + publicId, "ProductoEntity"));
     }
 }

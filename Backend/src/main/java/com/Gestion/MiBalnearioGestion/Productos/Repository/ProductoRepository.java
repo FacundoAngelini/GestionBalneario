@@ -13,6 +13,13 @@ import java.util.UUID;
 public interface ProductoRepository extends JpaRepository<ProductoEntity,Long>, JpaSpecificationExecutor<ProductoEntity> {
 
     Optional<ProductoEntity> findByPublicId(UUID publicId);
-    Optional<ProductoEntity> findByNombre(String nombre);
-    List<ProductoEntity> findByProductoDisponibleTrue();
+
+    // Nombre repetido sin distinguir mayúsculas (al crear)
+    boolean existsByNombreIgnoreCase(String nombre);
+
+    // Nombre repetido en otro producto (al editar: el propio no cuenta)
+    boolean existsByNombreIgnoreCaseAndPublicIdNot(String nombre, UUID publicId);
+
+    // Catálogo público: por categoría y, dentro de cada una, por nombre
+    List<ProductoEntity> findByProductoDisponibleTrueOrderByCategoriaAscNombreAsc();
 }

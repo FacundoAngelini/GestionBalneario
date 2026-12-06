@@ -150,11 +150,6 @@ public class GlobalExcepcionHandler {
         return respuesta(409, "Recurso ocupado: " + ex.getMessage(), request);
     }
 
-    @ExceptionHandler(ProductoException.class)
-    public ResponseEntity<ErrorResponse> handleProducto(ProductoException ex, HttpServletRequest request) {
-        return respuesta(422, "Producto no disponible: " + ex.getMessage(), request);
-    }
-
     @ExceptionHandler(AccionInvalidaException.class)
     public ResponseEntity<ErrorResponse> handleAccionInvalida(AccionInvalidaException ex, HttpServletRequest request) {
         return respuesta(422, "No se puede realizar esta acción: " + ex.getMessage(), request);

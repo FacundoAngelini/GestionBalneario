@@ -20,10 +20,10 @@ export interface Producto {
   productoDisponible: boolean;
 }
 
-export type ProductoRequest = Pick<
-  Producto,
-  'nombre' | 'precio' | 'categoria' | 'productoDisponible'
->;
+// La disponibilidad solo se manda al crear: al editar el backend la ignora
+// (se cambia con dar de baja y reactivar)
+export type ProductoRequest = Pick<Producto, 'nombre' | 'precio' | 'categoria'> &
+  Partial<Pick<Producto, 'productoDisponible'>>;
 
 export interface FiltrosProducto {
   nombre?: string;

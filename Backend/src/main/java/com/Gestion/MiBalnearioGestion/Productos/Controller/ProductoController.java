@@ -28,7 +28,7 @@ public class ProductoController {
 
     @GetMapping("/disponibles")
     @PreAuthorize("permitAll()")
-    @Operation(summary = "Listar productos disponibles (Público)", description = "Retorna de forma abierta el catálogo de productos que cuentan con stock activo para la venta. No requiere autenticación.")
+    @Operation(summary = "Listar productos disponibles (Público)", description = "Retorna de forma abierta el catálogo de productos disponibles para la venta (los agotados no aparecen), ordenado por categoría y nombre. No requiere autenticación.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Catálogo disponible obtenido con éxito")
     })
@@ -72,7 +72,8 @@ public class ProductoController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Producto creado con éxito"),
             @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos o JSON mal estructurado", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Ya existe un producto con ese nombre (sin distinguir mayúsculas)", content = @Content)
     })
     public ResponseEntity<ProductoDTO> crear(@Valid @RequestBody ProductoDTO productoNuevo) {
         return ResponseEntity.status(HttpStatus.CREATED).body(productoService.crear(productoNuevo));
@@ -80,12 +81,13 @@ public class ProductoController {
 
     @PutMapping("/{publicId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Actualizar un producto existente", description = "Modifica integralmente los datos comerciales de un producto mediante su UUID público. Requiere rol ADMIN o GERENTE.")
+    @Operation(summary = "Actualizar un producto existente", description = "Modifica nombre, precio y categoría de un producto mediante su UUID público. La disponibilidad no se cambia acá: se usa dar de baja y reactivar. Requiere rol ADMIN o GERENTE.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Producto actualizado con éxito"),
             @ApiResponse(responseCode = "400", description = "ID erróneo o cuerpo de la solicitud inválido", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Ya existe otro producto con ese nombre (sin distinguir mayúsculas)", content = @Content)
     })
     public ResponseEntity<ProductoDTO> actualizar(
             @Parameter(description = "UUID público del producto a modificar", example = "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e")
@@ -96,7 +98,7 @@ public class ProductoController {
 
     @DeleteMapping("/{publicId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Dar de baja un producto", description = "Realiza la baja o deshabilitación del producto del sistema mediante su UUID público. Devuelve una respuesta vacía.")
+    @Operation(summary = "Dar de baja un producto", description = "Marca el producto como agotado mediante su UUID público: deja de aparecer en el catálogo y no se puede pedir. No lo borra de la base. Devuelve una respuesta vacía.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Producto dado de baja con éxito (Sin contenido de respuesta)", content = @Content),
             @ApiResponse(responseCode = "400", description = "Formato de ID inválido", content = @Content),
@@ -112,7 +114,7 @@ public class ProductoController {
 
     @PatchMapping("/{publicId}/reactivar")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Reactivar un producto", description = "Vuelve a habilitar un producto previamente borrado o dado de baja para reintegrarlo al stock disponible.")
+    @Operation(summary = "Reactivar un producto", description = "Vuelve a marcar como disponible un producto agotado (dado de baja), para que aparezca en el catálogo y se pueda pedir.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Producto reactivado con éxito"),
             @ApiResponse(responseCode = "400", description = "Formato de ID inválido", content = @Content),
