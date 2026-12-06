@@ -1,0 +1,72 @@
+<div class="subir-imagen" [attr.aria-busy]="subiendo() || validando()">
+  <span class="field__label" [id]="id + '-etiqueta'">{{ etiqueta() }}</span>
+
+  <div class="subir-imagen__marco">
+    @if (vistaPrevia(); as previa) {
+      <img [src]="previa" alt="Vista previa de la imagen elegida" />
+      <span class="subir-imagen__marca">Vista previa</span>
+    } @else if (imagenActual(); as actual) {
+      <img [src]="actual" [alt]="textoAlternativo()" />
+    } @else {
+      <div class="subir-imagen__vacio">
+        <mat-icon aria-hidden="true">image</mat-icon>
+        <span class="field__hint">Sin imagen</span>
+      </div>
+    }
+  </div>
+
+  <input
+    #selector
+    type="file"
+    hidden
+    [id]="id"
+    [accept]="tiposAceptados"
+    (change)="alElegir($event)"
+  />
+
+  <small class="field__hint" [id]="id + '-ayuda'">JPG, PNG o WEBP, hasta 5 MB.</small>
+
+  @if (error()) {
+    <p class="field__error subir-imagen__error" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      {{ error() }}
+    </p>
+  }
+
+  <div class="subir-imagen__acciones">
+    @if (archivo(); as elegido) {
+      <span class="subir-imagen__nombre">{{ elegido.name }}</span>
+      <button matButton="outlined" type="button" [disabled]="subiendo()" (click)="cancelar()">
+        Cancelar
+      </button>
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="subiendo() || deshabilitado()"
+        (click)="confirmarSubida()"
+      >
+        @if (subiendo()) {
+          <mat-spinner diameter="22" aria-hidden="true" />
+        } @else {
+          <mat-icon aria-hidden="true">cloud_upload</mat-icon>
+        }
+        {{ subiendo() ? 'Subiendo…' : textoBoton() }}
+      </button>
+    } @else {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="deshabilitado() || validando()"
+        [attr.aria-describedby]="id + '-etiqueta ' + id + '-ayuda'"
+        (click)="abrirSelector()"
+      >
+        @if (validando()) {
+          <mat-spinner diameter="22" aria-hidden="true" />
+        } @else {
+          <mat-icon aria-hidden="true">add_photo_alternate</mat-icon>
+        }
+        {{ validando() ? 'Revisando…' : imagenActual() ? 'Elegir otra imagen' : 'Elegir imagen' }}
+      </button>
+    }
+  </div>
+</div>

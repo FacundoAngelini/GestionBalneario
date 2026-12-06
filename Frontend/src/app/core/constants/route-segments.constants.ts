@@ -30,6 +30,8 @@ export const ROUTE_SEGMENTS = {
   editar: 'editar',
   //clientes
   clientes: 'clientes',
+  //galería del balneario
+  galeria: 'galeria',
 
 
   unauthorized: 'no-autorizado'

@@ -1,0 +1,113 @@
+<section class="galeria">
+  <header class="galeria__cabecera">
+    <div>
+      <h1>Galería del balneario</h1>
+      @if (imagenes(); as lista) {
+        <p class="field__hint" role="status">{{ lista.length }}/{{ maxImagenes }} imágenes</p>
+      }
+    </div>
+    <button matButton="outlined" type="button" [disabled]="cargando()" (click)="cargar()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      {{ cargando() ? 'Actualizando…' : 'Actualizar' }}
+    </button>
+  </header>
+
+  @if (errorCarga()) {
+    <p class="field__error" role="alert">{{ errorCarga() }}</p>
+    <button matButton="outlined" type="button" (click)="cargar()">Reintentar</button>
+  }
+
+  @if (cargando() && imagenes() === null) {
+    <div class="galeria__cargando" role="status">
+      <mat-spinner diameter="32" aria-hidden="true" />
+      <span>Cargando la galería…</span>
+    </div>
+  }
+
+  @if (imagenes(); as lista) {
+    <section class="card galeria__carga" aria-labelledby="titulo-carga">
+      <h2 id="titulo-carga">Agregar imagen</h2>
+
+      @if (llena()) {
+        <p class="aviso">La galería tiene {{ maxImagenes }} imágenes, el máximo. Quitá una para agregar otra.</p>
+      } @else {
+        <mat-form-field class="galeria__descripcion-campo">
+          <mat-label>Descripción (opcional)</mat-label>
+          <input
+            matInput
+            id="descripcion"
+            type="text"
+            autocomplete="off"
+            placeholder="Ej. Vista de las carpas al atardecer"
+            [formField]="f.descripcion"
+          />
+          <mat-hint>Se usa como texto alternativo de la imagen.</mat-hint>
+          <mat-hint align="end" [class.contador-lleno]="largoDescripcion() >= maxDescripcion">
+            {{ largoDescripcion() }}/{{ maxDescripcion }}
+          </mat-hint>
+          <mat-error>{{ f.descripcion().errors().at(0)?.message }}</mat-error>
+        </mat-form-field>
+
+        <app-subir-imagen
+          etiqueta="Imagen"
+          textoBoton="Agregar a la galería"
+          tituloError="No se pudo agregar la imagen"
+          [deshabilitado]="f().invalid() || procesando() !== null"
+          [subir]="subir"
+          (subida)="alSubir($event)"
+        />
+      }
+    </section>
+
+    @if (lista.length === 0) {
+      <div class="card vacio"><p>La galería todavía no tiene imágenes.</p></div>
+    } @else {
+      <ul class="galeria__grilla" aria-label="Imágenes de la galería">
+        @for (imagen of lista; track imagen.publicId; let i = $index) {
+          <li class="card galeria__item" [class.galeria__item--portada]="imagen.portada">
+            <img [src]="imagen.url" [alt]="textoAlternativo(imagen, i)" loading="lazy" />
+            <div class="galeria__datos">
+              @if (imagen.portada) {
+                <span class="estado estado--confirmada galeria__portada">
+                  <mat-icon aria-hidden="true">star</mat-icon>
+                  Portada
+                </span>
+              }
+              <p class="galeria__descripcion">{{ imagen.descripcion || 'Sin descripción' }}</p>
+              <small class="field__hint">Subida el {{ formatoFechaHora(imagen.fechaSubida) }}</small>
+            </div>
+            <div class="galeria__acciones">
+              @if (!imagen.portada) {
+                <button
+                  matButton="outlined"
+                  type="button"
+                  [disabled]="procesando() !== null"
+                  [attr.aria-label]="'Marcar como portada: ' + textoAlternativo(imagen, i)"
+                  (click)="marcarPortada(imagen)"
+                >
+                  <mat-icon aria-hidden="true">star</mat-icon>
+                  Marcar como portada
+                </button>
+              }
+              <button
+                matButton="outlined"
+                type="button"
+                class="galeria__quitar"
+                [disabled]="procesando() !== null"
+                [attr.aria-label]="'Quitar: ' + textoAlternativo(imagen, i)"
+                (click)="quitar(imagen)"
+              >
+                @if (procesando() === imagen.publicId) {
+                  <mat-spinner diameter="22" aria-hidden="true" />
+                } @else {
+                  <mat-icon aria-hidden="true">delete</mat-icon>
+                }
+                {{ procesando() === imagen.publicId ? 'Procesando…' : 'Quitar' }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

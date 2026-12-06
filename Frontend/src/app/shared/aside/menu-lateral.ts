@@ -60,6 +60,12 @@ export class MenuLateral {
   ruta: `/${ROUTE_SEGMENTS.productos}`,
   roles: [ROLES.ADMIN, ROLES.GERENTE],
 },
+    {
+      etiqueta: 'Galería',
+      icono: 'photo_library',
+      ruta: `/${ROUTE_SEGMENTS.galeria}`,
+      roles: [ROLES.ADMIN, ROLES.GERENTE],
+    },
   ];
 
   // Solo los ítems que el usuario logueado puede ver

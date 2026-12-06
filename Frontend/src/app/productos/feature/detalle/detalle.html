@@ -40,6 +40,10 @@
         </span>
       </div>
 
+      @if (p.fotoUrl && !puedeGestionar()) {
+        <img class="detalle__foto" [src]="p.fotoUrl" [alt]="'Foto de ' + p.nombre" />
+      }
+
       <dl class="datos">
         <dt>Nombre</dt>
         <dd>{{ p.nombre }}</dd>
@@ -58,6 +62,38 @@
         <dt>Código</dt>
         <dd class="codigo">{{ p.publicId }}</dd>
       </dl>
+
+      @if (puedeGestionar()) {
+        <section class="detalle__foto-gestion" aria-labelledby="titulo-foto">
+          <h3 id="titulo-foto">Foto del producto</h3>
+          <app-subir-imagen
+            etiqueta="Foto"
+            [imagenActual]="p.fotoUrl"
+            [textoAlternativo]="'Foto de ' + p.nombre"
+            [textoBoton]="p.fotoUrl ? 'Reemplazar foto' : 'Subir foto'"
+            tituloError="No se pudo guardar la foto"
+            [deshabilitado]="quitandoFoto()"
+            [subir]="cambiarFoto"
+            (subida)="alSubirFoto($event)"
+          />
+          @if (p.fotoUrl) {
+            <button
+              matButton="outlined"
+              type="button"
+              class="detalle__quitar-foto"
+              [disabled]="quitandoFoto()"
+              (click)="quitarFoto()"
+            >
+              @if (quitandoFoto()) {
+                <mat-spinner diameter="22" aria-hidden="true" />
+              } @else {
+                <mat-icon aria-hidden="true">delete</mat-icon>
+              }
+              {{ quitandoFoto() ? 'Quitando…' : 'Quitar foto' }}
+            </button>
+          }
+        </section>
+      }
 
       @if (puedeGestionar() && !edicion()) {
         <div class="detalle__acciones">
