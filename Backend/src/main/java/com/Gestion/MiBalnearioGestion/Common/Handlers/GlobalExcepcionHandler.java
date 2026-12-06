@@ -25,6 +25,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
@@ -199,6 +200,18 @@ public class GlobalExcepcionHandler {
     public ResponseEntity<ErrorResponse> handleMail(MailException ex, HttpServletRequest request) {
         log.error("Error al enviar un correo", ex);
         return respuesta(403, "No se pudo enviar el correo", request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleArchivoGrande(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        log.warn("Archivo demasiado grande en {}: {}", request.getRequestURI(), ex.getMessage());
+        return respuesta(413, "La imagen supera los 5 MB", request);
+    }
+
+    @ExceptionHandler(ImagenExternaException.class)
+    public ResponseEntity<ErrorResponse> handleImagenExterna(ImagenExternaException ex, HttpServletRequest request) {
+        log.error("Error de Cloudinary en {}: {}", request.getRequestURI(), ex.getMessage(), ex.getCause());
+        return respuesta(502, "No se pudo procesar la imagen. Intentá de nuevo más tarde.", request);
     }
 
     @ExceptionHandler(com.mercadopago.exceptions.MPApiException.class)
