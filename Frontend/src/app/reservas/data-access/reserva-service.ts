@@ -22,6 +22,10 @@ export class ReservaService {
     return this.http.post<Reserva>(`${this.apiUrl}/sin-pago`, pedido);
   }
 
+  obtener(publicId: string) {
+    return this.http.get<Reserva>(`${this.apiUrl}/${publicId}`);
+  }
+
   misReservas(clientePublicId: string) {
     const params = new HttpParams().set('clientePublicId', clientePublicId);
     return this.http.get<Reserva[]>(this.apiUrl, { params });

@@ -32,6 +32,10 @@ export const ROUTE_SEGMENTS = {
   clientes: 'clientes',
   //galería del balneario
   galeria: 'galeria',
+  //vuelta de Mercado Pago (fijas en mp.backurl de application.yaml)
+  pagoExitoso: 'pago-exitoso',
+  pagoFallido: 'pago-fallido',
+  pagoPendiente: 'pago-pendiente',
 
 
   unauthorized: 'no-autorizado'

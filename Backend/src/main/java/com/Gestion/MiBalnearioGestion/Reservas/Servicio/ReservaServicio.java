@@ -150,7 +150,7 @@ public class ReservaServicio implements IReservaServicio{
                 pagoGuardado.getPublicId(),
                 reserva.getMontoTotal(),
                 "Reserva Balneario - Codigo: " + reserva.getPublicId().toString().substring(0, 8),
-                15);
+                15, MercadoPagoService.OperacionPago.RESERVA, reserva.getPublicId());
         pagoGuardado.setPreferenceIdMp(preferencia.preferenceId());
         ipagoRepository.save(pagoGuardado);
 
