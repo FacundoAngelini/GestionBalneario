@@ -64,4 +64,10 @@ public class ReservaDTO {
 
     @Schema(description = "Cobro vigente de la reserva (null si no está cobrada) (solo lectura)")
     private CobroResumenDTO cobro;
+
+    @Schema(description = "true si se eligió pagar online con Mercado Pago; false si se paga en el balneario (solo lectura)")
+    private Boolean pagoOnline;
+
+    @Schema(description = "true si hay un aviso para revisar sin resolver (pago tardío, cochera cobrada sin alojamiento) (solo lectura)")
+    private Boolean requiereRevision;
 }

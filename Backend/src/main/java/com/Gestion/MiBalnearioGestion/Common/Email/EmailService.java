@@ -524,12 +524,12 @@ public class EmailService {
                 "de solicitud de reserva recibida",
                 () -> enviarPlantilla(
                         r.clienteEmail(),
-                        "Recibimos tu solicitud de reserva",
-                        "Estamos revisando tu solicitud.",
-                        "Tu solicitud está pendiente de confirmación",
-                        "Te avisaremos apenas el personal la revise.",
+                        "Recibimos tu reserva",
+                        "La pagás al llegar al balneario.",
+                        "Tu reserva está pendiente de pago",
+                        "Pagás al llegar: en efectivo, con tarjeta o con Mercado Pago.",
                         "¡Hola, " + r.clienteNombre() + "!",
-                        "Recibimos tu solicitud de reserva. El personal del balneario la va a confirmar a la brevedad.",
+                        "Recibimos tu reserva. La abonás en el balneario al llegar, en efectivo, con tarjeta o con Mercado Pago (posnet).",
                         List.of(
                                 new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
                                 new EmailHtml.Dato("Desde", String.valueOf(r.desde())),
@@ -539,15 +539,15 @@ public class EmailService {
                         ),
                         null,
                         null,
-                        "Si la solicitud no se confirma dentro de las 48 horas, vence automáticamente y los recursos se liberan.",
+                        "Si no te presentás a pagar el día de inicio, la reserva vence al terminar ese día y los recursos se liberan.",
                         "¡Hola, " + r.clienteNombre() + "!\n\n"
-                                + "Recibimos tu solicitud de reserva y está pendiente de confirmación.\n\n"
+                                + "Recibimos tu reserva. La pagás al llegar al balneario.\n\n"
                                 + "Código: " + r.codigo() + "\n"
                                 + "Desde: " + r.desde() + "\n"
                                 + "Hasta: " + r.hasta() + "\n"
                                 + "Recursos: " + r.recursos() + "\n"
                                 + "Total: $" + r.montoTotal() + "\n\n"
-                                + "Si no se confirma dentro de las 48 horas, vence automáticamente."
+                                + "Si no te presentás a pagar el día de inicio, vence al terminar ese día."
                 )
         );
     }
@@ -625,14 +625,14 @@ public class EmailService {
     @Async("emailExecutor")
     public CompletableFuture<Void> reservaVencida(DatosReservaEmail r) {
 
-        // VENCIDA = solicitud manual que nadie confirmó a tiempo; CANCELADA = no pagó en Mercado Pago
+        // VENCIDA = se pagaba en el balneario y no se presentó el día de inicio; CANCELADA = no pagó en Mercado Pago
         boolean sinConfirmar = "VENCIDA".equals(r.estado());
 
         String titulo = sinConfirmar
-                ? "Tu solicitud venció"
+                ? "Tu reserva venció"
                 : "Tu reserva fue cancelada por falta de pago";
         String detalle = sinConfirmar
-                ? "Tu solicitud de reserva venció sin ser confirmada y los recursos fueron liberados. Si todavía querés reservar, podés hacer una nueva solicitud."
+                ? "Tu reserva venció porque no te presentaste a pagarla el día de inicio, y los recursos fueron liberados. Si todavía querés reservar, podés hacer una nueva reserva."
                 : "No recibimos el pago dentro de los 15 minutos, por eso la reserva fue cancelada y los recursos fueron liberados.";
 
         return ejecutarEmail(
@@ -677,7 +677,7 @@ public class EmailService {
             datos.add(new EmailHtml.Dato("Descuento por pago en efectivo", c.descuentoPorcentaje() + " %"));
         }
         datos.add(new EmailHtml.Dato("Total abonado", "$" + c.montoCobrado()));
-        datos.add(new EmailHtml.Dato("Medio de pago", "Efectivo"));
+        datos.add(new EmailHtml.Dato("Medio de pago", c.medioPago()));
         datos.add(new EmailHtml.Dato("Fecha de pago", String.valueOf(c.fecha())));
         datos.add(new EmailHtml.Dato("Número de ticket", String.valueOf(c.ticket())));
 

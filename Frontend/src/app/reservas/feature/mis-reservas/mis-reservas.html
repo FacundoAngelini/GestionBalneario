@@ -58,14 +58,20 @@
                 <dt>Pago</dt>
                 <dd>@if (c.fecha) { Cobrado el {{ formatoFechaHora(c.fecha) }} } @else { Cobrado }</dd>              } @else if (r.estadoReserva === 'CONFIRMADA') {
                 <dt>Pago</dt>
-                <dd>Pendiente: se abona en administración</dd>
+                <dd>Pendiente: se abona en el balneario</dd>
               }
               <dt>Código</dt>
               <dd class="codigo">{{ codigo(r) }}</dd>
             </dl>
 
             @if (r.estadoReserva === 'PENDIENTE') {
-              <p class="field__hint">Esperando la confirmación del personal.</p>
+              @if (r.pagoOnline) {
+                <p class="field__hint">Esperando el pago online con Mercado Pago.</p>
+              } @else {
+                <p class="field__hint">
+                  La pagás al llegar al balneario. Si no te presentás el día de inicio, vence al terminar ese día.
+                </p>
+              }
             }
 
              @if (r.cobro) {

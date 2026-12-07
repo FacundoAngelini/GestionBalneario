@@ -12,7 +12,9 @@ import {
   CLASE_ESTADO,
   ReservaEstado,
   ETIQUETA_ESTADO_RESERVA,
-  HORAS_PARA_CONFIRMAR,
+  METODOS_COBRO,
+  MetodoCobro,
+  MINUTOS_PAGO_ONLINE,
   Reserva,
 } from '../../data-access/reserva-model';
 import { ReservaService } from '../../data-access/reserva-service';
@@ -28,7 +30,7 @@ const MAX_MOTIVO = 300;
 const ESTADOS: ReservaEstado[] = ['PENDIENTE', 'CONFIRMADA', 'FINALIZADA', 'CANCELADA', 'RECHAZADA', 'VENCIDA'];
 const ESTADOS_COBRABLES: ReservaEstado[] = ['PENDIENTE', 'CONFIRMADA', 'FINALIZADA'];
 
-type Vista = 'PENDIENTES' | 'POR_COBRAR' | 'INGRESO' | 'TODAS';
+type Vista = 'REVISAR' | 'PENDIENTES' | 'POR_COBRAR' | 'INGRESO' | 'TODAS';
 type FiltroEstado = 'TODOS' | ReservaEstado;
 
 @Component({
@@ -55,6 +57,7 @@ export class GestionReservas {
   protected readonly formatoFechaHora = formatoFechaHora;
   protected readonly estados = ESTADOS;
   protected readonly minMotivo = MIN_MOTIVO;
+  protected readonly metodosCobro = METODOS_COBRO;
 
   protected readonly reservas = signal<Reserva[] | null>(null); // null = todavía no cargó
   protected readonly cargando = signal(false);
@@ -77,6 +80,23 @@ export class GestionReservas {
   });
   protected readonly motivoLargo = computed(() => this.datosMotivo().motivo.trim().length > MAX_MOTIVO);
 
+  // Cobro en curso: reserva y medio elegido (tarjeta y Mercado Pago, con el posnet)
+  protected readonly cobrandoId = signal<string | null>(null);
+  protected readonly datosCobro = signal<{ metodo: MetodoCobro }>({ metodo: 'EFECTIVO' });
+  protected readonly fc = form(this.datosCobro);
+  protected readonly esEfectivo = computed(() => this.datosCobro().metodo === 'EFECTIVO');
+
+  // Resolución de un aviso "Requiere revisión": reserva, motivo y el detalle del último aviso
+  protected readonly revisandoId = signal<string | null>(null);
+  protected readonly datosRevision = signal({ motivo: '' });
+  protected readonly fr = form(this.datosRevision);
+  protected readonly ultimoAviso = signal<string | null>(null);
+  protected readonly revisionValida = computed(() => {
+    const largo = this.datosRevision().motivo.trim().length;
+    return largo >= MIN_MOTIVO && largo <= MAX_MOTIVO;
+  });
+  protected readonly revisionLarga = computed(() => this.datosRevision().motivo.trim().length > MAX_MOTIVO);
+
   private readonly dialogos = inject(Dialogos);
   protected readonly anulandoId = signal<string | null>(null); // reserva cuyo cobro se está anulando
 
@@ -87,6 +107,13 @@ export class GestionReservas {
       .sort((a, b) =>
         (a.fechaCreacion ?? a.fechaInicio).localeCompare(b.fechaCreacion ?? b.fechaInicio),
       ),
+  );
+
+  // Con un aviso sin resolver (pago tardío, cochera cobrada sin carpa); las que empiezan antes, primero
+  protected readonly revisar = computed(() =>
+    (this.reservas() ?? [])
+      .filter((r) => r.requiereRevision)
+      .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio)),
   );
 
   // Confirmadas o terminadas que todavía no se cobraron; las que empiezan antes, primero
@@ -130,6 +157,8 @@ export class GestionReservas {
 
   private readonly lista = computed(() => {
     switch (this.vista()) {
+      case 'REVISAR':
+        return this.revisar();
       case 'PENDIENTES':
         return this.pendientes();
       case 'POR_COBRAR':
@@ -215,7 +244,9 @@ export class GestionReservas {
     return ESTADOS_COBRABLES.includes(r.estadoReserva) && !r.cobro;
   }
 
+  /** Lo que se cobra con el medio elegido: el descuento se aplica solo en efectivo (lo calcula el backend). */
   protected montoACobrar(r: Reserva): number {
+    if (!this.esEfectivo()) return r.montoTotal ?? 0;
     return Math.round((r.montoTotal ?? 0) * (100 - this.descuento())) / 100;
   }
 
@@ -236,35 +267,29 @@ export class GestionReservas {
     return `${r.estadoReserva}|${r.cobro?.fecha ?? ''}`;
   }
 
-protected vencimiento(r: Reserva): { texto: string; urgente: boolean } | null {
-  if (r.estadoReserva !== 'PENDIENTE' || !r.fechaCreacion) return null;
+  /** Plazo de una reserva pendiente: online a los 15 minutos; en el balneario, al terminar el día de inicio. */
+  protected vencimiento(r: Reserva): { texto: string; urgente: boolean } | null {
+    if (r.estadoReserva !== 'PENDIENTE') return null;
 
-  const creada = new Date(r.fechaCreacion).getTime();
-  if (Number.isNaN(creada)) return null;
-
-  const transcurridas = (Date.now() - creada) / 3_600_000;
-  const restantes = HORAS_PARA_CONFIRMAR - transcurridas;
-
-  console.log('CONTROL DE VENCIMIENTO', {
-    fechaCreacionBackend: r.fechaCreacion,
-    fechaInterpretada: new Date(creada).toString(),
-    horaActualNavegador: new Date().toString(),
-    horasTranscurridas: transcurridas,
-    horasRestantes: restantes,
-    horasConfiguradas: HORAS_PARA_CONFIRMAR,
-  });
-
-  const pedida = transcurridas < 1
-    ? 'hace menos de 1 hora'
-    : `hace ${Math.floor(transcurridas)} h`;
-
-  if (restantes <= 0) {
-    return { texto: `Pedida ${pedida} · plazo vencido, se libera en instantes`, urgente: true };
+    if (r.pagoOnline) {
+      return {
+        texto: `Esperando el pago online con Mercado Pago (vence a los ${MINUTOS_PAGO_ONLINE} minutos de creada)`,
+        urgente: false,
+      };
+    }
+    const hoy = hoyIso();
+    if (r.fechaInicio < hoy) {
+      return { texto: 'Paga en el balneario · no se presentó, se libera en instantes', urgente: true };
+    }
+    if (r.fechaInicio === hoy) {
+      return { texto: 'Paga en el balneario · vence hoy a las 24 h si no se presenta', urgente: true };
+    }
+    return {
+      texto: `Paga en el balneario · vence al terminar el ${formatoFecha(r.fechaInicio)} si no se presenta`,
+      urgente: false,
+    };
   }
 
-  const vence = restantes < 1 ? 'menos de 1 hora' : `${Math.ceil(restantes)} h`;
-  return { texto: `Pedida ${pedida} · vence en ${vence}`, urgente: restantes < 6 };
-}
   /** Aviso para las confirmadas o terminadas que siguen sin cobrarse. */
   protected avisoDeCobro(r: Reserva): string | null {
     if (r.cobro || !['CONFIRMADA', 'FINALIZADA'].includes(r.estadoReserva)) return null;
@@ -275,7 +300,9 @@ protected vencimiento(r: Reserva): { texto: string; urgente: boolean } | null {
  /** Lo que ve quien atiende en la entrada: si la reserva puede ingresar hoy. */
   protected veredicto(r: Reserva): { texto: string; clase: string } | null {
     if (r.estadoReserva === 'PENDIENTE') {
-      return { texto: 'Todavía no confirmada', clase: 'estado--pendiente' };
+      return r.pagoOnline
+        ? { texto: 'Esperando el pago online', clase: 'estado--pendiente' }
+        : { texto: 'Paga al llegar: cobrar antes de ingresar', clase: 'estado--pendiente' };
     }
     if (r.estadoReserva !== 'CONFIRMADA') return null;
     if (r.fechaInicio > hoyIso()) {
@@ -362,36 +389,35 @@ protected vencimiento(r: Reserva): { texto: string; urgente: boolean } | null {
     });
   }
 
-  protected async pedirCobro(reserva: Reserva): Promise<void> {
-    const lineas = [`Total: ${formatoPrecio(reserva.montoTotal ?? 0)}`];
-    if (this.hayDescuento()) {
-      lineas.push(`Descuento por efectivo (${this.porcentajeDescuento()} %): −${formatoPrecio(this.descuentoDe(reserva))}`);
-    }
-    lineas.push(`A cobrar en efectivo: ${formatoPrecio(this.montoACobrar(reserva))}`);
+  protected pedirCobro(reserva: Reserva): void {
+    this.anulandoId.set(null);
+    this.revisandoId.set(null);
+    this.datosCobro.set({ metodo: 'EFECTIVO' });
+    this.cobrandoId.set(reserva.publicId);
+  }
 
-    const confirmado = await this.dialogos.confirmar(
-      'Registrar cobro',
-      `${reserva.clienteNombre} · ${this.titulo(reserva)}\n\n${lineas.join('\n')}` +
-        `${reserva.estadoReserva === 'PENDIENTE' ? '\n\nLa reserva también queda confirmada.' : ''}\n\n` +
-        'El monto final lo calcula el sistema. Queda registrado quién cobra.',
-      'Sí, registrar cobro',
-    );
-    if (!confirmado) return;
+  protected descartarCobro(): void {
+    this.cobrandoId.set(null);
+  }
 
+  protected confirmarCobro(reserva: Reserva): void {
+    if (this.cobrandoId() !== reserva.publicId) return;
     this.procesando.set(reserva.publicId);
-    this.reservaService.registrarCobro(reserva.publicId).subscribe({
+    this.reservaService.registrarCobro(reserva.publicId, this.datosCobro().metodo).subscribe({
       next: () => {
         this.procesando.set(null);
+        this.cobrandoId.set(null);
         this.contador.refrescar();
         this.snackBar.open('Cobro registrado', 'Cerrar', { duration: 5000 });
-        this.verComprobante(reserva); 
+        this.verComprobante(reserva);
       },
       error: (e: HttpErrorResponse) => this.fallar(e),
     });
   }
 
-  
   protected pedirAnulacion(reserva: Reserva): void {
+    this.cobrandoId.set(null);
+    this.revisandoId.set(null);
     this.datosMotivo.set({ motivo: '' });
     this.anulandoId.set(reserva.publicId);
   }
@@ -410,6 +436,37 @@ protected vencimiento(r: Reserva): { texto: string; urgente: boolean } | null {
     });
   }
 
+  protected pedirResolucion(reserva: Reserva): void {
+    this.anulandoId.set(null);
+    this.cobrandoId.set(null);
+    this.datosRevision.set({ motivo: '' });
+    this.ultimoAviso.set(null);
+    this.revisandoId.set(reserva.publicId);
+    // El detalle del aviso está en el historial: se muestra el último sin resolver
+    this.reservaService.historial(reserva.publicId).subscribe({
+      next: (eventos) => {
+        if (this.revisandoId() !== reserva.publicId) return;
+        const aviso = [...eventos].reverse().find((e) => e.accion === 'REQUIERE_REVISION');
+        this.ultimoAviso.set(aviso?.detalle ?? null);
+      },
+      error: () => this.ultimoAviso.set(null),
+    });
+  }
+
+  protected descartarResolucion(): void {
+    this.revisandoId.set(null);
+  }
+
+  protected confirmarResolucion(): void {
+    const id = this.revisandoId();
+    if (!id || !this.revisionValida()) return;
+    this.procesando.set(id);
+    this.reservaService.resolverRevision(id, this.datosRevision().motivo.trim()).subscribe({
+      next: (actualizada) => this.terminar(actualizada, 'Aviso marcado como resuelto'),
+      error: (e: HttpErrorResponse) => this.fallar(e),
+    });
+  }
+
   // Una reserva modificada: se reemplaza en la lista con lo que devolvió el backend
   private terminar(actualizada: Reserva, mensaje: string): void {
     this.reservas.update((lista) =>
@@ -418,12 +475,15 @@ protected vencimiento(r: Reserva): { texto: string; urgente: boolean } | null {
     this.contador.fijar(this.pendientes().length);
     this.procesando.set(null);
     this.anulandoId.set(null);
+    this.revisandoId.set(null);
     this.snackBar.open(mensaje, 'Cerrar', { duration: 5000 });
   }
 
   private fallar(e: HttpErrorResponse): void {
     this.procesando.set(null);
     this.anulandoId.set(null);
+    this.cobrandoId.set(null);
+    this.revisandoId.set(null);
     void this.dialogos.avisar('error', 'No se pudo completar la acción', this.mensajeDeError(e));
     this.cargar(); // el estado pudo haber cambiado (por ejemplo, si venció)
   }

@@ -18,6 +18,9 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoMesaEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
+import com.Gestion.MiBalnearioGestion.Reservas.Servicio.ReservaAuditoriaServicio;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
 import com.mercadopago.MercadoPagoConfig;
@@ -58,6 +61,8 @@ public class PagoService implements IPagoService {
     private final IPedidoRepository pedidoRepository;
     private final PagoMapper pagoMapper;
     private final MercadoPagoService mercadoPagoService;
+    private final ReservaAuditoriaServicio auditoria;
+    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
     @Override
@@ -106,60 +111,7 @@ public class PagoService implements IPagoService {
             System.out.println("Estado del pago MP: " + payment.getStatus());
 
             if ("approved".equals(payment.getStatus())) {
-
-                boolean yaExisteTicket = ticketRepository.existsByPagoEntityId(pagoGeneric.getId());
-                if (yaExisteTicket) return;
-
-                pagoGeneric.setEestadoPago(EestadoPago.PAGADO);
-                pagoRepository.save(pagoGeneric);
-
-                TicketEntity ticketGuardado = ticketRepository.save(TicketEntity.builder()
-                        .publicId(UUID.randomUUID())
-                        .fechaTicket(LocalDateTime.now())
-                        .total(payment.getTransactionAmount().doubleValue())
-                        .pagoEntity(pagoGeneric)
-                        .build());
-
-                // El link de pago ya cumplió su función: se invalida para que no se pueda pagar dos veces
-                String preferenceId = null;
-                LocalDateTime creadaEn = LocalDateTime.now();
-                if (pagoGeneric instanceof PagoReservaEntity pr) {
-                    preferenceId = pr.getPreferenceIdMp();
-                    creadaEn = pr.getReserva().getFechaCreacion();
-                } else if (pagoGeneric instanceof PagoPedidoLugarEntity pl) {
-                    preferenceId = pl.getPreferenceIdMp();
-                    creadaEn = pl.getPedido().getFechaCreacion();
-                }
-                mercadoPagoService.invalidarPreferenciaPago(preferenceId, creadaEn);
-
-                if (pagoGeneric instanceof PagoReservaEntity pagoReserva) {
-                    ReservaEntity reserva = pagoReserva.getReserva();
-                    reserva.setEstadoReserva(EReservaEstado.CONFIRMADA);
-                    reserva.setReservado(true);
-                    reservaRepository.save(reserva);
-
-                    DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
-                    DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
-                    notificador.despuesDelCommit("pago de reserva confirmado",
-                            () -> emailService.confirmacionPagoReserva(datosReserva, datosTicket));
-
-                }  else if (pagoGeneric instanceof PagoPedidoLugarEntity pagoPedidoLugar) {
-                PedidoLugarEntity pedido = pagoPedidoLugar.getPedido();
-                pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
-                pedidoRepository.save(pedido);
-
-                    DatosPedidoEmail datosPedido = DatosPedidoEmail.de(pedido);
-                    DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
-                    notificador.despuesDelCommit("pago de pedido confirmado",
-                            () -> emailService.confirmacionPagoPedido(datosPedido, datosTicket));
-
-                } else if (pagoGeneric instanceof PagoPedidoMesaEntity pagoPedidoMesa) {
-
-                    PedidoMesaEntity pedidoMesa = pagoPedidoMesa.getPedidoMesa();
-                    pedidoMesa.setEstadoPedido(EEstadoPedido.CONFIRMADO);
-                    pedidoRepository.save(pedidoMesa);
-
-                }
+                registrarPagoAprobado(pagoGeneric, payment.getTransactionAmount().doubleValue(), paymentIdMP);
             }
 
         } catch (Exception e) {
@@ -167,6 +119,100 @@ public class PagoService implements IPagoService {
             e.printStackTrace();
             throw e;
         }
+    }
+
+    /**
+     * Registra un pago aprobado por Mercado Pago. Separado de la consulta a la API para poder probarlo.
+     * Corre dentro de la transacción de procesarNotificacionPago.
+     */
+    void registrarPagoAprobado(PagoEntity pagoGeneric, double monto, String paymentIdMP) {
+        if (pagoGeneric instanceof PagoReservaEntity pagoReserva) {
+            registrarPagoDeReserva(pagoReserva, monto, paymentIdMP);
+            return;
+        }
+
+        boolean yaExisteTicket = ticketRepository.existsByPagoEntityId(pagoGeneric.getId());
+        if (yaExisteTicket) return;
+
+        pagoGeneric.setEestadoPago(EestadoPago.PAGADO);
+        pagoRepository.save(pagoGeneric);
+        TicketEntity ticketGuardado = guardarTicket(pagoGeneric, monto);
+
+        // El link de pago ya cumplió su función: se invalida para que no se pueda pagar dos veces
+        if (pagoGeneric instanceof PagoPedidoLugarEntity pl) {
+            mercadoPagoService.invalidarPreferenciaPago(pl.getPreferenceIdMp(), pl.getPedido().getFechaCreacion());
+        }
+
+        if (pagoGeneric instanceof PagoPedidoLugarEntity pagoPedidoLugar) {
+            PedidoLugarEntity pedido = pagoPedidoLugar.getPedido();
+            pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
+            pedidoRepository.save(pedido);
+
+            DatosPedidoEmail datosPedido = DatosPedidoEmail.de(pedido);
+            DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
+            notificador.despuesDelCommit("pago de pedido confirmado",
+                    () -> emailService.confirmacionPagoPedido(datosPedido, datosTicket));
+
+        } else if (pagoGeneric instanceof PagoPedidoMesaEntity pagoPedidoMesa) {
+            PedidoMesaEntity pedidoMesa = pagoPedidoMesa.getPedidoMesa();
+            pedidoMesa.setEstadoPedido(EEstadoPedido.CONFIRMADO);
+            pedidoRepository.save(pedidoMesa);
+        }
+    }
+
+    /**
+     * Pago online aprobado de una reserva. La reserva se relee bloqueada (el cobro en el mostrador y el
+     * vencimiento también la bloquean). Solo se confirma si sigue PENDIENTE: una reserva cancelada, vencida o
+     * rechazada no revive, porque su recurso pudo haberse reservado de nuevo. En ese caso el pago queda
+     * registrado (la plata entró) y se marca para devolver desde Mercado Pago.
+     */
+    private void registrarPagoDeReserva(PagoReservaEntity pagoReserva, double monto, String paymentIdMP) {
+        ReservaEntity reserva = pagoReserva.getReserva();
+        entityManager.refresh(reserva, LockModeType.PESSIMISTIC_WRITE);
+        entityManager.refresh(pagoReserva);
+
+        if (pagoReserva.getEestadoPago() == EestadoPago.PAGADO) {
+            // Se cobró en el mostrador mientras el cliente pagaba online: hay dos pagos
+            log.warn("Llegó el pago online {} de la reserva {}, que ya estaba cobrada. Hay que devolverlo desde Mercado Pago.",
+                    paymentIdMP, reserva.getPublicId());
+            auditoria.marcarParaRevisar(reserva,
+                    "Llegó un pago online de $" + monto + " (Mercado Pago " + paymentIdMP
+                            + ") con la reserva ya cobrada: devolverlo desde Mercado Pago");
+            return;
+        }
+        if (ticketRepository.existsByPagoEntityId(pagoReserva.getId())) return;
+
+        pagoReserva.setEestadoPago(EestadoPago.PAGADO);
+        pagoRepository.save(pagoReserva);
+        TicketEntity ticketGuardado = guardarTicket(pagoReserva, monto);
+        mercadoPagoService.invalidarPreferenciaPago(pagoReserva.getPreferenceIdMp(), reserva.getFechaCreacion());
+
+        if (reserva.getEstadoReserva() != EReservaEstado.PENDIENTE) {
+            log.warn("Llegó el pago online {} de la reserva {} en estado {}: no se confirma. Hay que devolverlo desde Mercado Pago.",
+                    paymentIdMP, reserva.getPublicId(), reserva.getEstadoReserva());
+            auditoria.marcarParaRevisar(reserva,
+                    "Llegó un pago online de $" + monto + " (Mercado Pago " + paymentIdMP + ") con la reserva "
+                            + reserva.getEstadoReserva() + ": no se confirma; devolverlo desde Mercado Pago y anular el cobro");
+            return;
+        }
+
+        reserva.setEstadoReserva(EReservaEstado.CONFIRMADA);
+        reserva.setReservado(true);
+        reservaRepository.save(reserva);
+
+        DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
+        DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
+        notificador.despuesDelCommit("pago de reserva confirmado",
+                () -> emailService.confirmacionPagoReserva(datosReserva, datosTicket));
+    }
+
+    private TicketEntity guardarTicket(PagoEntity pago, double monto) {
+        return ticketRepository.save(TicketEntity.builder()
+                .publicId(UUID.randomUUID())
+                .fechaTicket(LocalDateTime.now())
+                .total(monto)
+                .pagoEntity(pago)
+                .build());
     }
 
     @Transactional(readOnly = true)

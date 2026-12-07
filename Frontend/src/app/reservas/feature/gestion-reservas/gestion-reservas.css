@@ -242,3 +242,43 @@
     width: 100%;
   }
 }
+.medios-cobro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.medios-cobro legend {
+  margin-bottom: var(--espacio-2);
+}
+
+.medios-cobro__opcion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  cursor: pointer;
+}
+
+.medios-cobro__opcion input {
+  accent-color: var(--color-turquesa);
+}
+
+.reserva__estados {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+/* Aviso sin resolver: llama la atención en cualquier pestaña */
+.estado--revision {
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+}
+
+.vistas .chip--revisar:not([aria-pressed='true']) {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}

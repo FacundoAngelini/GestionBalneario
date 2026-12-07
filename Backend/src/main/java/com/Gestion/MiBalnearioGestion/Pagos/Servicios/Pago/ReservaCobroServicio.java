@@ -2,7 +2,9 @@ package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago;
 
 import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
+import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.CobroComprobanteDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.ReservaPresencialDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.ReservaPresencialResponseDTO;
@@ -30,6 +32,7 @@ import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -40,6 +43,13 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
     private static final List<EReservaEstado> COBRABLES =
             List.of(EReservaEstado.PENDIENTE, EReservaEstado.CONFIRMADA, EReservaEstado.FINALIZADA);
 
+    // Medios con los que se cobra en el balneario. TARJETA y MERCADO_PAGO pasan por el posnet:
+    // el sistema solo registra el medio. El descuento por efectivo se aplica solo a EFECTIVO.
+    private static final Map<MetodoPago, String> MEDIOS_COBRO = Map.of(
+            MetodoPago.EFECTIVO, "Efectivo",
+            MetodoPago.TARJETA, "Tarjeta (posnet)",
+            MetodoPago.MERCADO_PAGO, "Mercado Pago (posnet)");
+
     private final ReservaRepository reservaRepository;
     private final IPagoRepository pagoRepository;
     private final ITicketRepository ticketRepository;
@@ -49,11 +59,15 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
     private final ConfiguracionPagoService configuracionPago;
     private final EmailService emailService;
     private final Notificador notificador;
+    private final MercadoPagoService mercadoPagoService;
 
     @Transactional
     @Override
     public CobroComprobanteDTO registrarCobro(UUID reservaPublicId, MetodoPago metodo) {
-        return cobrar(buscar(reservaPublicId), metodo);
+        // Bloqueada: el cobro y el vencimiento automático no se pisan
+        ReservaEntity reserva = reservaRepository.bloquearPorPublicId(reservaPublicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("La reserva no existe", reservaPublicId.toString()));
+        return cobrar(reserva, metodo);
     }
 
     @Transactional(readOnly = true)
@@ -102,7 +116,7 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
 
         CobroComprobanteDTO comprobante = null;
         if (dto.cobrarAhora()) {
-            comprobante = cobrar(reserva, MetodoPago.EFECTIVO);
+            comprobante = cobrar(reserva, dto.metodoPago() == null ? MetodoPago.EFECTIVO : dto.metodoPago());
         } else {
             // Quien la carga en el mostrador la confirma en el momento; el cobro queda para después
             reserva.setEstadoReserva(EReservaEstado.CONFIRMADA);
@@ -119,8 +133,8 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
     // ---- Interno ----
 
     private CobroComprobanteDTO cobrar(ReservaEntity reserva, MetodoPago metodo) {
-        if (metodo != MetodoPago.EFECTIVO) {
-            throw new DatosInvalidoException("Por ahora solo se puede cobrar en efectivo", "PagoReservaEntity");
+        if (metodo == null || !MEDIOS_COBRO.containsKey(metodo)) {
+            throw new DatosInvalidoException("En el balneario se cobra en efectivo, con tarjeta o con Mercado Pago (posnet)", "PagoReservaEntity");
         }
         if (!COBRABLES.contains(reserva.getEstadoReserva())) {
             throw new DatosInvalidoException("No se puede cobrar una reserva en estado " + reserva.getEstadoReserva(), "ReservaEntity");
@@ -129,9 +143,19 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
         if (existente != null && existente.getEestadoPago() == EestadoPago.PAGADO) {
             throw new DatosInvalidoException("Esta reserva ya está cobrada", "PagoReservaEntity");
         }
+        if (existente != null && existente.getEestadoPago() == EestadoPago.EN_PROCESO) {
+            throw new EntidadExistenteException("La reserva tiene un pago EN_PROCESO en Mercado Pago. "
+                    + "Esperá a que se resuelva antes de cobrarla", "PagoReservaEntity");
+        }
+        if (existente != null && existente.getPreferenceIdMp() != null) {
+            // Se cobra acá: el cliente ya no tiene que poder pagar el link online.
+            // Si la invalidación falla, MercadoPagoService lo registra y el cobro sigue;
+            // un pago posterior por el link queda marcado para devolver (webhook).
+            mercadoPagoService.invalidarPreferenciaPago(existente.getPreferenceIdMp(), reserva.getFechaCreacion());
+        }
 
         ActorActual.Actor actor = actorActual.obtener();
-        double descuento = configuracionPago.obtener().getDescuentoEfectivo();
+        double descuento = metodo == MetodoPago.EFECTIVO ? configuracionPago.obtener().getDescuentoEfectivo() : 0.0;
         double monto = Math.round(reserva.getMontoTotal() * (1 - descuento / 100.0) * 100.0) / 100.0;
         LocalDateTime ahora = LocalDateTime.now();
 
@@ -167,10 +191,10 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
             auditoria.registrar(reserva, EAccionReserva.CONFIRMADA, null, "Confirmada al registrar el cobro");
         }
         auditoria.registrar(reserva, EAccionReserva.COBRO_REGISTRADO, null,
-                "Efectivo: $" + monto + (descuento > 0 ? " (con " + descuento + " % de descuento)" : ""));
+                MEDIOS_COBRO.get(metodo) + ": $" + monto + (descuento > 0 ? " (con " + descuento + " % de descuento)" : ""));
         DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
         DatosCobroEmail datosCobro = new DatosCobroEmail(
-                ticket.getPublicId(), ahora, reserva.getMontoTotal(), descuento, monto, seConfirma);
+                ticket.getPublicId(), ahora, reserva.getMontoTotal(), descuento, monto, MEDIOS_COBRO.get(metodo), seConfirma);
         notificador.despuesDelCommit("cobro de reserva registrado",
                 () -> emailService.cobroRegistrado(datosReserva, datosCobro));
         return armarComprobante(reserva, guardado, ticket);

@@ -55,6 +55,10 @@ public class ReservaServicio implements IReservaServicio{
     private final ReservaAuditoriaServicio auditoria;
     /** Anticipación mínima para que un cliente cancele (se cuenta desde las 00:00 del primer día). */
     private static final long HORAS_ANTICIPACION_CANCELACION = 48;
+    /** Plazo para pagar online una reserva (ADR 0001): preferencia de Mercado Pago, scheduler y mail. */
+    public static final int MINUTOS_PAGO_ONLINE = 15;
+    /** Pagar en el balneario solo se permite si la reserva empieza dentro de estos días (ADR 0007). */
+    public static final int DIAS_ANTICIPACION_PAGO_EN_BALNEARIO = 2;
     private static final List<EReservaEstado> ESTADOS_ACTIVOS =
             List.of(EReservaEstado.PENDIENTE, EReservaEstado.CONFIRMADA);
     private final Notificador notificador;
@@ -137,7 +141,7 @@ public class ReservaServicio implements IReservaServicio{
                 .monto(reserva.getMontoTotal())
                 .eestadoPago(EestadoPago.PENDIENTE)
                 .fechaPago(LocalDate.now())
-                .metodoPago(MetodoPago.TARJETA)
+                .metodoPago(MetodoPago.MERCADO_PAGO)
                 .descuento(0.0)
                 .reserva(reserva)
                 .build();
@@ -150,7 +154,7 @@ public class ReservaServicio implements IReservaServicio{
                 pagoGuardado.getPublicId(),
                 reserva.getMontoTotal(),
                 "Reserva Balneario - Codigo: " + reserva.getPublicId().toString().substring(0, 8),
-                15, MercadoPagoService.OperacionPago.RESERVA, reserva.getPublicId());
+                MINUTOS_PAGO_ONLINE, MercadoPagoService.OperacionPago.RESERVA, reserva.getPublicId());
         pagoGuardado.setPreferenceIdMp(preferencia.preferenceId());
         ipagoRepository.save(pagoGuardado);
 
@@ -200,10 +204,16 @@ public class ReservaServicio implements IReservaServicio{
     @Transactional
     @Override
     public void cancelarReservaPorExpiracion(UUID publicId) {
-        ReservaEntity reserva = reservaRepository.findByPublicId(publicId)
+        // Se relee bloqueada: si mientras corría el scheduler se cobró o se pagó, no se toca.
+        ReservaEntity reserva = reservaRepository.bloquearPorPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Reserva no encontrada " + publicId.toString(), "ReservaEntity"));
-
         PagoReservaEntity pago = reserva.getPagosReservaaa();
+        if (reserva.getEstadoReserva() != EReservaEstado.PENDIENTE
+                || (pago != null && pago.getEestadoPago() == EestadoPago.PAGADO)) {
+            log.info("La reserva {} ya se cobró o dejó de estar pendiente (estado {}): no se vence", publicId, reserva.getEstadoReserva());
+            return;
+        }
+
         if (pago != null && pago.getPreferenceIdMp() != null) {
             try {
                 mercadoPagoService.invalidarPreferenciaPago(
@@ -214,17 +224,21 @@ public class ReservaServicio implements IReservaServicio{
                 log.error("Fallo al invalidar preferencia en MercadoPago", e);
             }
         }
-        // Sin pago online = reserva manual que nadie confirmó a tiempo: se muestra como VENCIDA.
+        // Sin pago online = se pagaba en el balneario y el cliente no se presentó el día de inicio: VENCIDA.
+        // Con pago online = no pagó dentro del plazo: CANCELADA.
         reserva.setEstadoReserva(pago == null ? EReservaEstado.VENCIDA : EReservaEstado.CANCELADA);
         reserva.setReservado(false);
         if (pago != null) {
-            pago.setEestadoPago(EestadoPago.RECHAZADO); // o CANCELADO si tienes ese Enum
+            pago.setEestadoPago(EestadoPago.RECHAZADO);
             ipagoRepository.save(pago);
         }
 
         reservaRepository.save(reserva);
-        auditoria.registrar(reserva, pago == null ? EAccionReserva.VENCIDA : EAccionReserva.CANCELADA,
-                null, "Venció el plazo sin confirmarse");
+        cancelarCocherasPorVencimiento(reserva);
+        auditoria.registrar(reserva, pago == null ? EAccionReserva.VENCIDA : EAccionReserva.CANCELADA, null,
+                pago == null
+                        ? "Terminó el día de inicio sin que el cliente se presentara a pagar"
+                        : "No se pagó online dentro de los " + MINUTOS_PAGO_ONLINE + " minutos");
         DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
         notificador.despuesDelCommit("reserva vencida",
                 () -> emailService.reservaVencida(datosEmail));
@@ -287,15 +301,7 @@ public class ReservaServicio implements IReservaServicio{
         // 2. Antes de tocar nada (y antes de avisar a Mercado Pago): resolver cocheras
         resolverCocherasDependientes(reserva, Boolean.TRUE.equals(dto.getCancelarCocherasAsociadas()));
 
-        // 3. Invalidar preferencia en Mercado Pago si existe
-        PagoReservaEntity pago = reserva.getPagosReservaaa();
-        if (pago != null && pago.getPreferenceIdMp() != null) {
-            mercadoPagoService.invalidarPreferenciaPago(
-                    pago.getPreferenceIdMp(),
-                    reserva.getFechaCreacion()
-            );
-        }
-
+        // 3. El link de Mercado Pago, si lo hay, se invalida dentro de marcarCancelada
         // 4. Notificar por email
         // 4. Se conserva el historial: la reserva queda CANCELADA en vez de borrarse
         marcarCancelada(reserva, "Cancelada por el cliente");
@@ -351,6 +357,8 @@ public class ReservaServicio implements IReservaServicio{
         dto.setClienteNombre(cliente.getNombre() + " " + cliente.getApellido());
         dto.setClienteDni(cliente.getDni());
         PagoReservaEntity pago = reserva.getPagosReservaaa();
+        dto.setPagoOnline(pago != null && pago.getPreferenceIdMp() != null);
+        dto.setRequiereRevision(reserva.isRequiereRevision());
         if (pago != null && pago.getEestadoPago() == EestadoPago.PAGADO) {
             dto.setCobro(new CobroResumenDTO(pago.getMonto(), pago.getDescuento(),
                     pago.getMetodoPago(), pago.getFechaHoraCobro(), pago.getCobradoPor()));
@@ -383,6 +391,7 @@ public class ReservaServicio implements IReservaServicio{
     }
 
     private void marcarCancelada(ReservaEntity reserva, String detalle) {
+        invalidarLinkPendiente(reserva);
         reserva.setEstadoReserva(EReservaEstado.CANCELADA);
         reserva.setReservado(false);
         PagoReservaEntity pago = reserva.getPagosReservaaa();
@@ -445,6 +454,7 @@ public class ReservaServicio implements IReservaServicio{
     @Transactional
     @Override
     public ReservaDTO reservarSinPago(ReservaDTO dto) {
+        validarAnticipacionPagoEnBalneario(dto.getFechaInicio());
         ReservaEntity reserva = this.crearReservaInicial(dto);
 
         DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
@@ -472,6 +482,7 @@ public class ReservaServicio implements IReservaServicio{
     @Override
     public ReservaDTO rechazarReserva(UUID reservaPublicId) {
         ReservaEntity reserva = buscarPendiente(reservaPublicId);
+        invalidarLinkPendiente(reserva);
         reserva.setEstadoReserva(EReservaEstado.RECHAZADA);
         reserva.setReservado(false);
         ReservaEntity guardada = reservaRepository.save(reserva);
@@ -482,6 +493,71 @@ public class ReservaServicio implements IReservaServicio{
         return aDTO(guardada);
     }
 
+
+    /**
+     * Una reserva que se paga en el balneario bloquea el recurso sin pago hasta que termina su día de inicio.
+     * Para que ese bloqueo sea corto, solo se acepta si empieza dentro de DIAS_ANTICIPACION_PAGO_EN_BALNEARIO
+     * días; más adelante se paga online.
+     */
+    @Override
+    public void validarAnticipacionPagoEnBalneario(LocalDate fechaInicio) {
+        if (fechaInicio != null && fechaInicio.isAfter(LocalDate.now().plusDays(DIAS_ANTICIPACION_PAGO_EN_BALNEARIO))) {
+            throw new ReservaException("Pagar en el balneario solo se puede en reservas que empiezan dentro de los próximos "
+                    + DIAS_ANTICIPACION_PAGO_EN_BALNEARIO + " días. Para fechas posteriores, pagá online con Mercado Pago",
+                    "ReservaEntity");
+        }
+    }
+
+    /**
+     * Una reserva que se cancela o rechaza no debe poder pagarse online después: si tiene un link de
+     * Mercado Pago sin pagar, se hace vencer. Una falla se registra y no corta la cancelación (ADR 0005);
+     * si igual llega un pago, el webhook no revive la reserva y lo marca para devolver.
+     */
+    private void invalidarLinkPendiente(ReservaEntity reserva) {
+        PagoReservaEntity pago = reserva.getPagosReservaaa();
+        if (pago == null || pago.getPreferenceIdMp() == null || pago.getEestadoPago() == EestadoPago.PAGADO) return;
+        try {
+            mercadoPagoService.invalidarPreferenciaPago(pago.getPreferenceIdMp(), reserva.getFechaCreacion());
+        } catch (Exception e) {
+            log.error("No se pudo invalidar el link de Mercado Pago de la reserva {}", reserva.getPublicId(), e);
+        }
+    }
+
+    /**
+     * Al vencer una carpa o sombrilla, sus cocheras dependientes quedan sin alojamiento: se cancelan si no están
+     * cobradas (con mail). Una cochera cobrada no se toca: queda marcada para que el personal la revise.
+     */
+    private void cancelarCocherasPorVencimiento(ReservaEntity reserva) {
+        String codigo = reserva.getPublicId().toString().substring(0, 8);
+        for (ReservaEntity cochera : cocherasQueQuedanSinAlojamiento(reserva)) {
+            PagoReservaEntity pagoCochera = cochera.getPagosReservaaa();
+            if (pagoCochera != null && pagoCochera.getEestadoPago() == EestadoPago.PAGADO) {
+                log.warn("La cochera {} quedó sin carpa ni sombrilla al vencer la reserva {} y está cobrada: revisarla",
+                        cochera.getPublicId(), reserva.getPublicId());
+                auditoria.marcarParaRevisar(cochera,
+                        "Venció la reserva " + codigo + " (su carpa o sombrilla) y la cochera está cobrada: revisarla");
+                continue;
+            }
+            marcarCancelada(cochera, "Cancelada porque venció la reserva " + codigo + " (su carpa o sombrilla)");
+            DatosReservaEmail datosCochera = DatosReservaEmail.de(cochera);
+            notificador.despuesDelCommit("cochera cancelada por vencimiento",
+                    () -> emailService.cancelacionReserva(datosCochera));
+        }
+    }
+
+    @Transactional
+    @Override
+    public ReservaDTO resolverRevision(UUID reservaPublicId, String motivo) {
+        ReservaEntity reserva = reservaRepository.bloquearPorPublicId(reservaPublicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("La reserva no existe", reservaPublicId.toString()));
+        if (!reserva.isRequiereRevision()) {
+            throw new DatosInvalidoException("Esta reserva no tiene avisos para revisar", "ReservaEntity");
+        }
+        reserva.setRequiereRevision(false);
+        reservaRepository.save(reserva);
+        auditoria.registrar(reserva, EAccionReserva.REVISION_RESUELTA, motivo.trim(), null);
+        return aDTO(reserva);
+    }
 
     private ReservaEntity buscarPendiente(UUID publicId) {
         ReservaEntity reserva = reservaRepository.findByPublicId(publicId)

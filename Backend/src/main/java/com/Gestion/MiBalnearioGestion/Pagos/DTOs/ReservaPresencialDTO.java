@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pagos.DTOs;
 
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
 import com.Gestion.MiBalnearioGestion.Recursos.Enum.EModalidad;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -14,5 +15,7 @@ public record ReservaPresencialDTO(
         @NotNull LocalDate fechaFin,
         @NotNull EModalidad modalidad,
         @NotEmpty List<UUID> recursosPublicIds,
-        boolean cobrarAhora
+        boolean cobrarAhora,
+        // Solo con cobrarAhora: EFECTIVO (con descuento), TARJETA o MERCADO_PAGO (posnet). Vacío = EFECTIVO.
+        MetodoPago metodoPago
 ) {}

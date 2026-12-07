@@ -2,7 +2,9 @@ package com.Gestion.MiBalnearioGestion.Reservas.Repositorios;
 
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -72,6 +74,28 @@ public interface ReservaRepository extends JpaRepository<ReservaEntity, Long>, J
             @Param("reservaId") UUID reservaId);
 
     List<ReservaEntity> findByEstadoReservaAndFechaFinBefore(EReservaEstado estado, LocalDate fecha);
+
+    /**
+     * Lee la reserva bloqueando su fila hasta que termine la transacción. Lo usan el cobro y el vencimiento,
+     * para que uno no pise al otro. Usarlo como primera lectura de la reserva en la transacción.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM ReservaEntity r WHERE r.publicId = :publicId")
+    Optional<ReservaEntity> bloquearPorPublicId(@Param("publicId") UUID publicId);
+
+    /** Reservas pendientes con pago online (link de Mercado Pago) creadas antes del límite. */
+    @Query("SELECT r FROM ReservaEntity r WHERE r.estadoReserva = :estado AND r.fechaCreacion < :limite " +
+            "AND EXISTS (SELECT p FROM PagoReservaEntity p WHERE p.reserva = r AND p.preferenceIdMp IS NOT NULL)")
+    List<ReservaEntity> pendientesOnlineCreadasAntesDe(
+            @Param("estado") EReservaEstado estado,
+            @Param("limite") LocalDateTime limite);
+
+    /** Reservas pendientes que se pagan en el balneario (sin registro de pago) cuyo día de inicio ya terminó. */
+    @Query("SELECT r FROM ReservaEntity r WHERE r.estadoReserva = :estado AND r.fechaInicio < :hoy " +
+            "AND NOT EXISTS (SELECT p FROM PagoReservaEntity p WHERE p.reserva = r)")
+    List<ReservaEntity> pendientesEnBalnearioConInicioAntesDe(
+            @Param("estado") EReservaEstado estado,
+            @Param("hoy") LocalDate hoy);
 
     List<ReservaEntity> findByCliente_PublicId(UUID clientePublicId);
     List<ReservaEntity> findByCliente_PublicIdAndEstadoReservaIn(UUID clientePublicId, Collection<EReservaEstado> estados);
