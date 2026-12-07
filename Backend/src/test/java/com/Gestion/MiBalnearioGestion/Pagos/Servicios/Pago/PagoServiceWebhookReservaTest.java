@@ -4,11 +4,14 @@ import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EMotivoDevolucion;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoADevolverEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoReservaEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.TicketEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Mappers.PagoMapper;
+import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoADevolverRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Repository.ITicketRepository;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
@@ -24,9 +27,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,6 +56,7 @@ class PagoServiceWebhookReservaTest {
     @Mock private MercadoPagoService mercadoPagoService;
     @Mock private ReservaAuditoriaServicio auditoria;
     @Mock private EntityManager entityManager;
+    @Mock private IPagoADevolverRepository pagoADevolverRepository;
 
     @InjectMocks private PagoService pagoService;
 
@@ -59,7 +65,7 @@ class PagoServiceWebhookReservaTest {
         PagoReservaEntity pago = pagoDe(EReservaEstado.PENDIENTE, EestadoPago.PENDIENTE);
         when(ticketRepository.save(any(TicketEntity.class))).thenAnswer(t -> t.getArgument(0));
 
-        pagoService.registrarPagoAprobado(pago, 15000.0, "123");
+        procesar(pago);
 
         ReservaEntity reserva = pago.getReserva();
         verify(entityManager).refresh(reserva, LockModeType.PESSIMISTIC_WRITE);
@@ -67,7 +73,9 @@ class PagoServiceWebhookReservaTest {
         assertEquals(EestadoPago.PAGADO, pago.getEestadoPago());
         verify(mercadoPagoService).invalidarPreferenciaPago(eq("pref-1"), any());
         verify(notificador).despuesDelCommit(eq("pago de reserva confirmado"), any());
+        assertEquals("123", pago.getPaymentIdMp());
         verify(auditoria, never()).marcarParaRevisar(any(), any());
+        verify(pagoADevolverRepository, never()).save(any());
     }
 
     @Test
@@ -75,13 +83,14 @@ class PagoServiceWebhookReservaTest {
         PagoReservaEntity pago = pagoDe(EReservaEstado.CANCELADA, EestadoPago.RECHAZADO);
         when(ticketRepository.save(any(TicketEntity.class))).thenAnswer(t -> t.getArgument(0));
 
-        pagoService.registrarPagoAprobado(pago, 15000.0, "123");
+        procesar(pago);
 
         ReservaEntity reserva = pago.getReserva();
         assertEquals(EReservaEstado.CANCELADA, reserva.getEstadoReserva());
         // La plata entró: el pago queda registrado con su ticket, para anularlo al devolverlo
         assertEquals(EestadoPago.PAGADO, pago.getEestadoPago());
         verify(ticketRepository).save(any(TicketEntity.class));
+        assertEquals("123", pago.getPaymentIdMp());
         verify(reservaRepository, never()).save(any());
         verify(auditoria).marcarParaRevisar(eq(reserva), contains("devolver"));
         verifyNoInteractions(notificador);
@@ -92,12 +101,21 @@ class PagoServiceWebhookReservaTest {
         // Al releer bloqueado, el pago ya figura PAGADO (se cobró en el mostrador mientras tanto)
         PagoReservaEntity pago = pagoDe(EReservaEstado.CONFIRMADA, EestadoPago.PAGADO);
 
-        pagoService.registrarPagoAprobado(pago, 15000.0, "123");
+        procesar(pago);
 
         verify(ticketRepository, never()).save(any());
         verify(pagoRepository, never()).save(any());
+        verify(pagoADevolverRepository).save(argThat((PagoADevolverEntity d) ->
+                d.getMotivo() == EMotivoDevolucion.SEGUNDO_PAGO && "123".equals(d.getPaymentIdMp())));
         verify(auditoria).marcarParaRevisar(eq(pago.getReserva()), contains("devolver"));
         verifyNoInteractions(notificador);
+    }
+
+    /** Simula el aviso de Mercado Pago: pago 123 aprobado por $15000 ARS con la referencia de este pago. */
+    private void procesar(PagoReservaEntity pago) {
+        when(pagoRepository.findByPublicId(pago.getPublicId())).thenReturn(Optional.of(pago));
+        pagoService.procesarPagoConsultado(new MercadoPagoService.PagoMP(
+                "123", "approved", pago.getPublicId().toString(), BigDecimal.valueOf(15000.0), "ARS"));
     }
 
     private PagoReservaEntity pagoDe(EReservaEstado estadoReserva, EestadoPago estadoPago) {

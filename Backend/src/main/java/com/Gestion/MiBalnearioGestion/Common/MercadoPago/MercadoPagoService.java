@@ -1,6 +1,8 @@
 package com.Gestion.MiBalnearioGestion.Common.MercadoPago;
 import org.springframework.beans.factory.annotation.Value;
+import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.client.preference.*;
+import com.mercadopago.resources.payment.Payment;
 import com.mercadopago.resources.preference.Preference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -101,6 +103,28 @@ public class MercadoPagoService {
                 .queryParam("tipo", operacion.valorUrl)
                 .queryParam("id", operacionPublicId)
                 .toUriString();
+    }
+
+    /** Lo que el webhook necesita de un pago de Mercado Pago. El monto puede venir null si Mercado Pago no lo informa. */
+    public record PagoMP(String id, String estado, String referenciaExterna, BigDecimal monto, String moneda) {
+        public boolean aprobado() {
+            return "approved".equals(estado);
+        }
+    }
+
+    /** Consulta un pago en la API de Mercado Pago. Si la API falla, lanza una excepción (el webhook no registra nada). */
+    public PagoMP consultarPago(String paymentId) {
+        try {
+            Payment payment = new PaymentClient().get(Long.parseLong(paymentId));
+            return new PagoMP(
+                    payment.getId() == null ? paymentId : payment.getId().toString(),
+                    payment.getStatus(),
+                    payment.getExternalReference(),
+                    payment.getTransactionAmount(),
+                    payment.getCurrencyId());
+        } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
+            throw new RuntimeException("Error de comunicación con la API externa de Mercado Pago", e);
+        }
     }
 
     public void invalidarPreferenciaPago(String preferenceId, LocalDateTime fechaCreacion) {

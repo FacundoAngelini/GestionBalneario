@@ -5,16 +5,17 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.*;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.*;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EMotivoDevolucion;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Mappers.PagoMapper;
 import com.Gestion.MiBalnearioGestion.Pagos.Mappers.PagoReservaMapper;
+import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoADevolverRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Repository.ITicketRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoService;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Specification.PagoSpecification;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
-import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoMesaEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
@@ -23,9 +24,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
-import com.mercadopago.MercadoPagoConfig;
-import com.mercadopago.client.payment.PaymentClient;
-import com.mercadopago.resources.payment.Payment;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
 
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
@@ -34,15 +32,16 @@ import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 
@@ -50,8 +49,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class PagoService implements IPagoService {
-    @Value("${mp.accesstoken}")
-    private String accessToken;
+    private static final String MONEDA = "ARS";
+    private static final BigDecimal TOLERANCIA_MONTO = new BigDecimal("0.01");
 
     private final IPagoRepository pagoRepository;
     private final ITicketRepository ticketRepository;
@@ -63,11 +62,13 @@ public class PagoService implements IPagoService {
     private final MercadoPagoService mercadoPagoService;
     private final ReservaAuditoriaServicio auditoria;
     private final EntityManager entityManager;
+    private final IPagoADevolverRepository pagoADevolverRepository;
 
     @Transactional(readOnly = true)
     @Override
     public PagoDTO obtenerPagoPorPedido(UUID pedidoPublicId) {
-        PagoEntity pago = pagoRepository.findByPedidoPublicId(pedidoPublicId)
+        // Todos los pedidos (mesa incluida) son PedidoLugarEntity: su pago es PagoPedidoLugarEntity
+        PagoEntity pago = pagoRepository.findPagoPorPedidoLugar(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException(
                         "No existe pago para el pedido", pedidoPublicId.toString()));
 
@@ -83,81 +84,65 @@ public class PagoService implements IPagoService {
     @Transactional
     @Override
     public synchronized void procesarNotificacionPago(String paymentIdMP) {
-        try {
-            MercadoPagoConfig.setAccessToken(accessToken);
-
-            PaymentClient client = new PaymentClient();
-
-            Payment payment;
-            try {
-                payment = client.get(Long.parseLong(paymentIdMP));
-            } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException mpEx) {
-                System.err.println("Error al consultar el pago en Mercado Pago: " + mpEx.getMessage());
-                throw new RuntimeException("Error de comunicación con la API externa de Mercado Pago", mpEx);
-            }
-
-            UUID publicIdLocal = UUID.fromString(payment.getExternalReference());
-
-            PagoEntity pagoGeneric = pagoRepository.findByPublicId(publicIdLocal)
-                    .orElseThrow(() -> new RuntimeException("No existe el registro de pago local para ID: " + publicIdLocal));
-
-            if (pagoGeneric.getEestadoPago() == EestadoPago.PAGADO) {
-                log.warn("Mercado Pago avisó otra vez el pago {} (estado {}) de un cobro que ya estaba registrado. Normalmente es un aviso repetido del mismo pago; " +
-                       "si el cliente pagó dos veces, hay que devolver uno desde Mercado Pago.", paymentIdMP, payment.getStatus());
-
-                return;
-            }
-
-            System.out.println("Estado del pago MP: " + payment.getStatus());
-
-            if ("approved".equals(payment.getStatus())) {
-                registrarPagoAprobado(pagoGeneric, payment.getTransactionAmount().doubleValue(), paymentIdMP);
-            }
-
-        } catch (Exception e) {
-            System.err.println("Error general procesando la notificación: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
-        }
+        // El webhook no valida la firma: nunca se confía en su contenido, siempre se consulta el pago a la API
+        procesarPagoConsultado(mercadoPagoService.consultarPago(paymentIdMP));
     }
 
     /**
-     * Registra un pago aprobado por Mercado Pago. Separado de la consulta a la API para poder probarlo.
+     * Procesa un pago ya consultado a Mercado Pago. Separado de la consulta a la API para poder probarlo.
      * Corre dentro de la transacción de procesarNotificacionPago.
+     * <ol>
+     *   <li>Solo se registran pagos aprobados.</li>
+     *   <li>Idempotencia: un id de Mercado Pago ya registrado (en un pago o como "a devolver") se ignora.</li>
+     *   <li>La referencia externa tiene que ser un pago online (con preferencia) de una reserva o de un pedido.</li>
+     *   <li>Un segundo pago distinto, o un monto o moneda que no coinciden, se registra "a devolver"
+     *       sin cambiar el estado de la reserva ni del pedido.</li>
+     * </ol>
      */
-    void registrarPagoAprobado(PagoEntity pagoGeneric, double monto, String paymentIdMP) {
-        if (pagoGeneric instanceof PagoReservaEntity pagoReserva) {
-            registrarPagoDeReserva(pagoReserva, monto, paymentIdMP);
+    void procesarPagoConsultado(MercadoPagoService.PagoMP pagoMP) {
+        String paymentId = pagoMP.id();
+        if (!pagoMP.aprobado()) {
+            log.info("Pago {} de Mercado Pago en estado {}: no se registra.", paymentId, pagoMP.estado());
+            return;
+        }
+        if (yaProcesado(paymentId)) {
+            log.info("Mercado Pago avisó otra vez el pago {}: ya estaba procesado, se ignora.", paymentId);
             return;
         }
 
-        boolean yaExisteTicket = ticketRepository.existsByPagoEntityId(pagoGeneric.getId());
-        if (yaExisteTicket) return;
-
-        pagoGeneric.setEestadoPago(EestadoPago.PAGADO);
-        pagoRepository.save(pagoGeneric);
-        TicketEntity ticketGuardado = guardarTicket(pagoGeneric, monto);
-
-        // El link de pago ya cumplió su función: se invalida para que no se pueda pagar dos veces
-        if (pagoGeneric instanceof PagoPedidoLugarEntity pl) {
-            mercadoPagoService.invalidarPreferenciaPago(pl.getPreferenceIdMp(), pl.getPedido().getFechaCreacion());
+        PagoEntity pago = buscarPagoOnline(pagoMP.referenciaExterna()).orElse(null);
+        if (pago == null) {
+            String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
+                    + ") con la referencia '" + pagoMP.referenciaExterna()
+                    + "', que no corresponde a un pago online de una reserva o de un pedido: devolverlo desde Mercado Pago";
+            log.warn(detalle);
+            registrarADevolver(pagoMP, null, EMotivoDevolucion.REFERENCIA_NO_COINCIDE, detalle);
+            return;
         }
 
-        if (pagoGeneric instanceof PagoPedidoLugarEntity pagoPedidoLugar) {
-            PedidoLugarEntity pedido = pagoPedidoLugar.getPedido();
-            pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
-            pedidoRepository.save(pedido);
-
-            DatosPedidoEmail datosPedido = DatosPedidoEmail.de(pedido);
-            DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
-            notificador.despuesDelCommit("pago de pedido confirmado",
-                    () -> emailService.confirmacionPagoPedido(datosPedido, datosTicket));
-
-        } else if (pagoGeneric instanceof PagoPedidoMesaEntity pagoPedidoMesa) {
-            PedidoMesaEntity pedidoMesa = pagoPedidoMesa.getPedidoMesa();
-            pedidoMesa.setEstadoPedido(EEstadoPedido.CONFIRMADO);
-            pedidoRepository.save(pedidoMesa);
+        if (pago instanceof PagoReservaEntity pagoReserva) {
+            registrarPagoDeReserva(pagoReserva, pagoMP);
+        } else if (pago instanceof PagoPedidoLugarEntity pagoPedido) {
+            registrarPagoDePedido(pagoPedido, pagoMP);
         }
+    }
+
+    private boolean yaProcesado(String paymentId) {
+        return pagoRepository.existsByPaymentIdMp(paymentId) || pagoADevolverRepository.existsByPaymentIdMp(paymentId);
+    }
+
+    /** Pago local de la referencia externa, solo si es el pago online (con preferencia) de una reserva o de un pedido. */
+    private Optional<PagoEntity> buscarPagoOnline(String referenciaExterna) {
+        if (referenciaExterna == null) return Optional.empty();
+        UUID publicId;
+        try {
+            publicId = UUID.fromString(referenciaExterna);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        return pagoRepository.findByPublicId(publicId)
+                .filter(p -> (p instanceof PagoReservaEntity r && r.getPreferenceIdMp() != null)
+                        || (p instanceof PagoPedidoLugarEntity l && l.getPreferenceIdMp() != null));
     }
 
     /**
@@ -165,33 +150,49 @@ public class PagoService implements IPagoService {
      * vencimiento también la bloquean). Solo se confirma si sigue PENDIENTE: una reserva cancelada, vencida o
      * rechazada no revive, porque su recurso pudo haberse reservado de nuevo. En ese caso el pago queda
      * registrado (la plata entró) y se marca para devolver desde Mercado Pago.
+     * Un segundo pago o un monto que no coincide no se aplican: quedan "a devolver" y la reserva para revisar.
      */
-    private void registrarPagoDeReserva(PagoReservaEntity pagoReserva, double monto, String paymentIdMP) {
+    private void registrarPagoDeReserva(PagoReservaEntity pagoReserva, MercadoPagoService.PagoMP pagoMP) {
+        String paymentId = pagoMP.id();
         ReservaEntity reserva = pagoReserva.getReserva();
         entityManager.refresh(reserva, LockModeType.PESSIMISTIC_WRITE);
         entityManager.refresh(pagoReserva);
 
+        // Otro aviso del mismo pago pudo registrarse mientras se esperaba el bloqueo
+        if (paymentId.equals(pagoReserva.getPaymentIdMp())) return;
+
         if (pagoReserva.getEestadoPago() == EestadoPago.PAGADO) {
-            // Se cobró en el mostrador mientras el cliente pagaba online: hay dos pagos
-            log.warn("Llegó el pago online {} de la reserva {}, que ya estaba cobrada. Hay que devolverlo desde Mercado Pago.",
-                    paymentIdMP, reserva.getPublicId());
-            auditoria.marcarParaRevisar(reserva,
-                    "Llegó un pago online de $" + monto + " (Mercado Pago " + paymentIdMP
-                            + ") con la reserva ya cobrada: devolverlo desde Mercado Pago");
+            // Ya estaba pagada: online con otro id, o cobrada en el mostrador mientras el cliente pagaba online
+            String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
+                    + ") con la reserva ya cobrada: devolverlo desde Mercado Pago";
+            log.warn("Segundo pago {} de la reserva {}: queda para devolver.", paymentId, reserva.getPublicId());
+            registrarADevolver(pagoMP, pagoReserva, EMotivoDevolucion.SEGUNDO_PAGO, detalle);
+            auditoria.marcarParaRevisar(reserva, detalle);
+            return;
+        }
+        if (!coincideMonto(pagoMP, reserva.getMontoTotal())) {
+            String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
+                    + ") que no coincide con el total de la reserva ($" + reserva.getMontoTotal() + " " + MONEDA
+                    + "): no se aplica; devolverlo desde Mercado Pago";
+            log.warn("El pago {} no coincide con el total de la reserva {}: queda para devolver.", paymentId, reserva.getPublicId());
+            registrarADevolver(pagoMP, pagoReserva, EMotivoDevolucion.MONTO_NO_COINCIDE, detalle);
+            auditoria.marcarParaRevisar(reserva, detalle);
             return;
         }
         if (ticketRepository.existsByPagoEntityId(pagoReserva.getId())) return;
 
+        double monto = pagoMP.monto().doubleValue();
         pagoReserva.setEestadoPago(EestadoPago.PAGADO);
+        pagoReserva.setPaymentIdMp(paymentId);
         pagoRepository.save(pagoReserva);
         TicketEntity ticketGuardado = guardarTicket(pagoReserva, monto);
         mercadoPagoService.invalidarPreferenciaPago(pagoReserva.getPreferenceIdMp(), reserva.getFechaCreacion());
 
         if (reserva.getEstadoReserva() != EReservaEstado.PENDIENTE) {
             log.warn("Llegó el pago online {} de la reserva {} en estado {}: no se confirma. Hay que devolverlo desde Mercado Pago.",
-                    paymentIdMP, reserva.getPublicId(), reserva.getEstadoReserva());
+                    paymentId, reserva.getPublicId(), reserva.getEstadoReserva());
             auditoria.marcarParaRevisar(reserva,
-                    "Llegó un pago online de $" + monto + " (Mercado Pago " + paymentIdMP + ") con la reserva "
+                    "Llegó un pago online de $" + monto + " (Mercado Pago " + paymentId + ") con la reserva "
                             + reserva.getEstadoReserva() + ": no se confirma; devolverlo desde Mercado Pago y anular el cobro");
             return;
         }
@@ -204,6 +205,74 @@ public class PagoService implements IPagoService {
         DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
         notificador.despuesDelCommit("pago de reserva confirmado",
                 () -> emailService.confirmacionPagoReserva(datosReserva, datosTicket));
+    }
+
+    /**
+     * Pago online aprobado de un pedido. El pedido se relee bloqueado (el cobro en efectivo y el vencimiento
+     * también lo bloquean). Un segundo pago o un monto que no coincide no se aplican: quedan "a devolver".
+     */
+    private void registrarPagoDePedido(PagoPedidoLugarEntity pagoPedido, MercadoPagoService.PagoMP pagoMP) {
+        String paymentId = pagoMP.id();
+        PedidoLugarEntity pedido = pagoPedido.getPedido();
+        entityManager.refresh(pedido, LockModeType.PESSIMISTIC_WRITE);
+        entityManager.refresh(pagoPedido);
+
+        if (paymentId.equals(pagoPedido.getPaymentIdMp())) return;
+
+        if (pagoPedido.getEestadoPago() == EestadoPago.PAGADO) {
+            String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
+                    + ") con el pedido ya cobrado: devolverlo desde Mercado Pago";
+            log.warn("Segundo pago {} del pedido {}: queda para devolver.", paymentId, pedido.getPublicId());
+            registrarADevolver(pagoMP, pagoPedido, EMotivoDevolucion.SEGUNDO_PAGO, detalle);
+            return;
+        }
+        if (!coincideMonto(pagoMP, pagoPedido.getMonto())) {
+            String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
+                    + ") que no coincide con el total del pedido ($" + pagoPedido.getMonto() + " " + MONEDA
+                    + "): no se aplica; devolverlo desde Mercado Pago";
+            log.warn("El pago {} no coincide con el total del pedido {}: queda para devolver.", paymentId, pedido.getPublicId());
+            registrarADevolver(pagoMP, pagoPedido, EMotivoDevolucion.MONTO_NO_COINCIDE, detalle);
+            return;
+        }
+        if (ticketRepository.existsByPagoEntityId(pagoPedido.getId())) return;
+
+        pagoPedido.setEestadoPago(EestadoPago.PAGADO);
+        pagoPedido.setPaymentIdMp(paymentId);
+        pagoRepository.save(pagoPedido);
+        TicketEntity ticketGuardado = guardarTicket(pagoPedido, pagoMP.monto().doubleValue());
+
+        // El link de pago ya cumplió su función: se invalida para que no se pueda pagar dos veces
+        mercadoPagoService.invalidarPreferenciaPago(pagoPedido.getPreferenceIdMp(), pedido.getFechaCreacion());
+
+        pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
+        pedidoRepository.save(pedido);
+
+        DatosPedidoEmail datosPedido = DatosPedidoEmail.de(pedido);
+        DatosTicketEmail datosTicket = DatosTicketEmail.de(ticketGuardado);
+        notificador.despuesDelCommit("pago de pedido confirmado",
+                () -> emailService.confirmacionPagoPedido(datosPedido, datosTicket));
+    }
+
+    /** Monto con margen de un centavo y moneda en pesos. Un monto que Mercado Pago no informa no coincide. */
+    private static boolean coincideMonto(MercadoPagoService.PagoMP pagoMP, double esperado) {
+        if (pagoMP.monto() == null || !MONEDA.equals(pagoMP.moneda())) return false;
+        return pagoMP.monto().subtract(BigDecimal.valueOf(esperado)).abs().compareTo(TOLERANCIA_MONTO) <= 0;
+    }
+
+    private static String importe(MercadoPagoService.PagoMP pagoMP) {
+        return "$" + pagoMP.monto() + " " + pagoMP.moneda();
+    }
+
+    private void registrarADevolver(MercadoPagoService.PagoMP pagoMP, PagoEntity pago, EMotivoDevolucion motivo, String detalle) {
+        pagoADevolverRepository.save(PagoADevolverEntity.builder()
+                .paymentIdMp(pagoMP.id())
+                .pago(pago)
+                .monto(pagoMP.monto())
+                .moneda(pagoMP.moneda())
+                .motivo(motivo)
+                .detalle(detalle.length() > 500 ? detalle.substring(0, 500) : detalle)
+                .fechaRegistro(LocalDateTime.now())
+                .build());
     }
 
     private TicketEntity guardarTicket(PagoEntity pago, double monto) {
