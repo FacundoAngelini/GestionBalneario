@@ -1,0 +1,174 @@
+<section class="devoluciones">
+  <header class="devoluciones__cabecera">
+    <h1>Pagos a devolver</h1>
+    <button type="button" class="btn btn--secundario" [disabled]="cargando()" (click)="cargar()">
+      @if (cargando()) { Actualizando… } @else { Actualizar }
+    </button>
+  </header>
+
+  <p class="devoluciones__ayuda">
+    La devolución se hace a mano: desde el panel de Mercado Pago si el pago fue online, o por el mismo medio
+    (caja o posnet) si se cobró en el mostrador. Acá queda registrada.
+  </p>
+
+  <div class="vistas" role="group" aria-label="Estado de la devolución">
+    <button type="button" class="chip" [attr.aria-pressed]="estado() === 'PENDIENTE'" (click)="verEstado('PENDIENTE')">
+      Pendientes
+    </button>
+    <button type="button" class="chip" [attr.aria-pressed]="estado() === 'DEVUELTO'" (click)="verEstado('DEVUELTO')">
+      Devueltos
+    </button>
+  </div>
+
+  @if (pagos() !== null) {
+    <div class="vistas vistas--origen" role="group" aria-label="Origen del pago">
+      <button type="button" class="chip" [attr.aria-pressed]="origen() === 'TODOS'" (click)="origen.set('TODOS')">
+        Todos ({{ cantidad().TODOS }})
+      </button>
+      <button type="button" class="chip" [attr.aria-pressed]="origen() === 'RESERVA'" (click)="origen.set('RESERVA')">
+        Reservas ({{ cantidad().RESERVA }})
+      </button>
+      <button type="button" class="chip" [attr.aria-pressed]="origen() === 'PEDIDO'" (click)="origen.set('PEDIDO')">
+        Pedidos ({{ cantidad().PEDIDO }})
+      </button>
+    </div>
+  }
+
+  @if (errorCarga()) {
+    <div class="card vacio" role="alert">
+      <p class="field__error">{{ errorCarga() }}</p>
+      <button type="button" class="btn btn--secundario" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else if (pagos() === null) {
+    <p role="status">Cargando pagos…</p>
+  } @else if (visibles().length === 0) {
+    <div class="card vacio" role="status">
+      @if (estado() === 'PENDIENTE') {
+        <p>No hay pagos pendientes de devolver.</p>
+      } @else {
+        <p>Todavía no hay devoluciones registradas.</p>
+      }
+    </div>
+  } @else {
+    <ul class="lista-reservas">
+      @for (p of visibles(); track p.publicId) {
+        <li class="card reserva">
+          <div class="reserva__cabecera">
+            <h2 class="reserva__titulo">{{ titulo(p) }} · {{ montoTexto(p.monto, p.moneda) }}</h2>
+            @if (p.estado === 'DEVUELTO') {
+              <span class="estado estado--confirmada">Devuelto</span>
+            } @else {
+              <span class="estado estado--pendiente">Pendiente</span>
+            }
+          </div>
+
+          <dl class="datos">
+            <dt>Origen</dt>
+            <dd>{{ origenTexto(p) }}</dd>
+            @if (p.clienteNombre) {
+              <dt>Cliente</dt>
+              <dd>
+                {{ p.clienteNombre }}
+                @if (p.clienteEmail) { <span class="secundario">· {{ p.clienteEmail }}</span> }
+              </dd>
+            }
+            <dt>Dónde se devuelve</dt>
+            <dd>{{ dondeSeDevuelve(p) }}</dd>
+            <dt>Registrado</dt>
+            <dd>{{ formatoFechaHora(p.fechaRegistro) }}</dd>
+          </dl>
+
+          @if (p.detalle) {
+            <p class="field__hint detalle">{{ p.detalle }}</p>
+          }
+
+          @if (p.devolucion; as d) {
+            <div class="devuelto">
+              <p><strong>Devolución registrada</strong></p>
+              <dl class="datos">
+                <dt>Fecha</dt>
+                <dd>{{ formatoFecha(d.fecha) }}</dd>
+                <dt>Monto</dt>
+                <dd>{{ montoTexto(d.monto) }}</dd>
+                <dt>Motivo</dt>
+                <dd>{{ d.motivo }}</dd>
+                <dt>Registró</dt>
+                <dd>{{ d.registradaPor }} · {{ formatoFechaHora(d.fechaRegistro) }}</dd>
+              </dl>
+            </div>
+          } @else if (registrandoId() === p.publicId) {
+            <div class="confirmacion confirmacion--devolucion">
+              <p><strong>Registrar devolución</strong></p>
+              <p>Hacé primero la devolución ({{ dondeSeDevuelve(p).toLowerCase() }}) y después registrala acá.</p>
+
+              <div class="campos">
+                <div class="field">
+                  <label class="field__label" for="fecha-{{ p.publicId }}">Fecha de la devolución</label>
+                  <input id="fecha-{{ p.publicId }}" class="field__control control-fecha" readonly
+                         placeholder="dd/mm/aaaa"
+                         [matDatepicker]="calendario" [value]="fechaElegida()"
+                         [min]="fechaMinima()" [max]="fechaMaxima()"
+                         (dateChange)="elegirFecha($event.value)"
+                         (click)="calendario.open()"
+                         (keydown.enter)="$event.preventDefault(); calendario.open()"
+                         [attr.aria-invalid]="!!errorFecha()">
+                  <mat-datepicker #calendario panelClass="calendario-brisa" [touchUi]="esMovil" />
+                  @if (errorFecha(); as error) {
+                    <p class="field__error">{{ error }}</p>
+                  } @else {
+                    <p class="field__hint">{{ rangoFechas() }}</p>
+                  }
+                </div>
+
+                <div class="field">
+                  <label class="field__label" for="monto-{{ p.publicId }}">Monto devuelto</label>
+                  <input id="monto-{{ p.publicId }}" type="number" inputmode="decimal" step="0.01"
+                         class="field__control" [formField]="f.monto" [attr.aria-invalid]="!!errorMonto()">
+                  @if (errorMonto(); as error) {
+                    <p class="field__error">{{ error }}</p>
+                  } @else if (esParcial()) {
+                    <p class="aviso-parcial" role="status">
+                      Devolución parcial: el pago queda cerrado con este monto y no se puede registrar el resto
+                      después. Explicá en el motivo por qué se devuelve menos.
+                    </p>
+                  } @else if (p.monto !== null) {
+                    <p class="field__hint">Hasta {{ formatoPrecio(p.monto) }}.</p>
+                  }
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="motivo-{{ p.publicId }}">Motivo (obligatorio)</label>
+                <textarea id="motivo-{{ p.publicId }}" rows="3" class="field__control motivo"
+                          [formField]="f.motivo" [attr.aria-invalid]="errorMotivo()"
+                          [attr.aria-describedby]="'ayuda-motivo-' + p.publicId"></textarea>
+                <div class="motivo__pie" [id]="'ayuda-motivo-' + p.publicId">
+                  <p [class]="errorMotivo() ? 'field__error' : 'field__hint'">
+                    Entre {{ minMotivo }} y {{ maxMotivo }} caracteres. Queda registrado junto con tu usuario.
+                  </p>
+                  <span [class]="errorMotivo() ? 'contador field__error' : 'contador field__hint'" aria-live="polite">
+                    {{ largoMotivo() }} / {{ maxMotivo }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="acciones-reserva">
+                <button type="button" class="btn btn--secundario" [disabled]="procesando()" (click)="descartar()">
+                  Cancelar
+                </button>
+                <button type="button" class="btn btn--primary" [disabled]="procesando() || !formularioValido()"
+                        (click)="confirmar()">
+                  @if (procesando()) { Registrando… } @else { Confirmar devolución }
+                </button>
+              </div>
+            </div>
+          } @else if (p.estado === 'PENDIENTE') {
+            <div class="acciones-reserva">
+              <button type="button" class="btn btn--primary" (click)="pedirDevolucion(p)">Registrar devolución</button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

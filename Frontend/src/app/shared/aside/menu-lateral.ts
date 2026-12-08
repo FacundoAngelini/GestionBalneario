@@ -66,6 +66,12 @@ export class MenuLateral {
       ruta: `/${ROUTE_SEGMENTS.galeria}`,
       roles: [ROLES.ADMIN, ROLES.GERENTE],
     },
+    {
+      etiqueta: 'Pagos a devolver',
+      icono: 'currency_exchange',
+      ruta: `/${ROUTE_SEGMENTS.pagosADevolver}`,
+      roles: [ROLES.ADMIN, ROLES.GERENTE],
+    },
   ];
 
   // Solo los ítems que el usuario logueado puede ver

@@ -20,4 +20,11 @@ export const pagosRoutes: Routes = [
   ruta(ROUTE_SEGMENTS.pagoExitoso, 'exitoso'),
   ruta(ROUTE_SEGMENTS.pagoFallido, 'fallido'),
   ruta(ROUTE_SEGMENTS.pagoPendiente, 'pendiente'),
+  {
+    path: ROUTE_SEGMENTS.pagosADevolver,
+    canActivate: [roleGuard],
+    data: { roles: [ROLES.ADMIN, ROLES.GERENTE] },
+    loadComponent: () =>
+      import('./feature/pagos-a-devolver/pagos-a-devolver').then((m) => m.PagosADevolver),
+  },
 ];
