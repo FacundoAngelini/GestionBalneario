@@ -51,6 +51,8 @@ import java.util.UUID;
 public class PagoService implements IPagoService {
     private static final String MONEDA = "ARS";
     private static final BigDecimal TOLERANCIA_MONTO = new BigDecimal("0.01");
+    /** Responsable de los cobros online de reservas: no hay empleado, cobra Mercado Pago. */
+    static final String COBRADO_POR_ONLINE = "Mercado Pago (online)";
 
     private final IPagoRepository pagoRepository;
     private final ITicketRepository ticketRepository;
@@ -184,6 +186,9 @@ public class PagoService implements IPagoService {
         double monto = pagoMP.monto().doubleValue();
         pagoReserva.setEestadoPago(EestadoPago.PAGADO);
         pagoReserva.setPaymentIdMp(paymentId);
+        // La plata entró (se confirme la reserva o quede para devolver): hora y responsable del cobro
+        pagoReserva.setFechaHoraCobro(LocalDateTime.now());
+        pagoReserva.setCobradoPor(COBRADO_POR_ONLINE);
         pagoRepository.save(pagoReserva);
         TicketEntity ticketGuardado = guardarTicket(pagoReserva, monto);
         mercadoPagoService.invalidarPreferenciaPago(pagoReserva.getPreferenceIdMp(), reserva.getFechaCreacion());

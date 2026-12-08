@@ -23,8 +23,11 @@ import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Exception.ReservaException;
 import com.Gestion.MiBalnearioGestion.Reservas.Mapper.ReservaMapper;
 import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -57,6 +60,7 @@ class ReservaServicioVencimientoTest {
     @Mock private EmailService emailService;
     @Mock private ReservaAuditoriaServicio auditoria;
     @Mock private Notificador notificador;
+    @Mock private EntityManager entityManager;
 
     @InjectMocks private ReservaServicio reservaServicio;
 
@@ -182,6 +186,79 @@ class ReservaServicioVencimientoTest {
         assertEquals(EReservaEstado.CONFIRMADA, cochera.getEstadoReserva());
         assertEquals(EestadoPago.PAGADO, pagoCochera.getEestadoPago());
         verify(auditoria).marcarParaRevisar(eq(cochera), contains("revisarla"));
+    }
+
+    @Test
+    void alVencerSeBloqueanYRelenLasCocherasEnOrdenDeId() {
+        UUID id = UUID.randomUUID();
+        ReservaEntity carpa = conRecurso(reserva(id, EReservaEstado.PENDIENTE, null), CarpaEntity.builder().build());
+        PagoReservaEntity pagoCochera1 = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).build();
+        ReservaEntity cochera2 = conRecurso(reserva(UUID.randomUUID(), EReservaEstado.CONFIRMADA, null), CocheraEntity.builder().build());
+        ReservaEntity cochera1 = conRecurso(reserva(UUID.randomUUID(), EReservaEstado.CONFIRMADA, pagoCochera1), CocheraEntity.builder().build());
+        cochera2.setId(2L);
+        cochera1.setId(1L);
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(carpa));
+        // La consulta las devuelve desordenadas
+        when(reservaRepository.cocherasDelClienteEnRango(any(), any(), any(), any(), eq(id))).thenReturn(List.of(cochera2, cochera1));
+        when(reservaRepository.clienteTieneAlojamientoQueCubreExcluyendo(any(), any(), any(), any(), eq(id))).thenReturn(false);
+
+        reservaServicio.cancelarReservaPorExpiracion(id);
+
+        InOrder orden = inOrder(entityManager);
+        orden.verify(entityManager).refresh(cochera1, LockModeType.PESSIMISTIC_WRITE);
+        orden.verify(entityManager).refresh(pagoCochera1, LockModeType.PESSIMISTIC_WRITE);
+        orden.verify(entityManager).refresh(cochera2, LockModeType.PESSIMISTIC_WRITE);
+        assertEquals(EReservaEstado.CANCELADA, cochera1.getEstadoReserva());
+        assertEquals(EReservaEstado.CANCELADA, cochera2.getEstadoReserva());
+    }
+
+    @Test
+    void unaCocheraCobradaEnElMostradorMientrasVenceLaCarpaNoSeCancela() {
+        UUID id = UUID.randomUUID();
+        ReservaEntity carpa = conRecurso(reserva(id, EReservaEstado.PENDIENTE, null), CarpaEntity.builder().build());
+        PagoReservaEntity pagoCochera = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).build();
+        ReservaEntity cochera = conRecurso(reserva(UUID.randomUUID(), EReservaEstado.PENDIENTE, pagoCochera), CocheraEntity.builder().build());
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(carpa));
+        when(reservaRepository.cocherasDelClienteEnRango(any(), any(), any(), any(), eq(id))).thenReturn(List.of(cochera));
+        when(reservaRepository.clienteTieneAlojamientoQueCubreExcluyendo(any(), any(), any(), any(), eq(id))).thenReturn(false);
+        // Al releer con bloqueo aparece el cobro que el mostrador terminó mientras tanto
+        doAnswer(inv -> {
+            cochera.setEstadoReserva(EReservaEstado.CONFIRMADA);
+            return null;
+        }).when(entityManager).refresh(cochera, LockModeType.PESSIMISTIC_WRITE);
+        doAnswer(inv -> {
+            pagoCochera.setEestadoPago(EestadoPago.PAGADO);
+            return null;
+        }).when(entityManager).refresh(pagoCochera, LockModeType.PESSIMISTIC_WRITE);
+
+        reservaServicio.cancelarReservaPorExpiracion(id);
+
+        assertEquals(EReservaEstado.CONFIRMADA, cochera.getEstadoReserva());
+        assertEquals(EestadoPago.PAGADO, pagoCochera.getEestadoPago());
+        verify(auditoria).marcarParaRevisar(eq(cochera), contains("revisarla"));
+        verify(auditoria, never()).registrar(eq(cochera), any(), any(), any());
+        verify(notificador, never()).despuesDelCommit(eq("cochera cancelada por vencimiento"), any());
+    }
+
+    @Test
+    void unaCocheraQueYaNoEstaActivaAlReleerlaNoSeToca() {
+        UUID id = UUID.randomUUID();
+        ReservaEntity carpa = conRecurso(reserva(id, EReservaEstado.PENDIENTE, null), CarpaEntity.builder().build());
+        ReservaEntity cochera = conRecurso(reserva(UUID.randomUUID(), EReservaEstado.CONFIRMADA, null), CocheraEntity.builder().build());
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(carpa));
+        when(reservaRepository.cocherasDelClienteEnRango(any(), any(), any(), any(), eq(id))).thenReturn(List.of(cochera));
+        when(reservaRepository.clienteTieneAlojamientoQueCubreExcluyendo(any(), any(), any(), any(), eq(id))).thenReturn(false);
+        doAnswer(inv -> {
+            cochera.setEstadoReserva(EReservaEstado.CANCELADA);
+            return null;
+        }).when(entityManager).refresh(cochera, LockModeType.PESSIMISTIC_WRITE);
+
+        reservaServicio.cancelarReservaPorExpiracion(id);
+
+        assertEquals(EReservaEstado.CANCELADA, cochera.getEstadoReserva());
+        verify(auditoria, never()).registrar(eq(cochera), any(), any(), any());
+        verify(auditoria, never()).marcarParaRevisar(eq(cochera), any());
+        verify(notificador, never()).despuesDelCommit(eq("cochera cancelada por vencimiento"), any());
     }
 
     // ---- Link de Mercado Pago al cancelar o rechazar ----

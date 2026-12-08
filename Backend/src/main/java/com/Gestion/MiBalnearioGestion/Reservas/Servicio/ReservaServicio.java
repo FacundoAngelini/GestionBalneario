@@ -22,6 +22,8 @@ import com.Gestion.MiBalnearioGestion.Reservas.Exception.ReservaException;
 import com.Gestion.MiBalnearioGestion.Reservas.Mapper.ReservaMapper;
 import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
@@ -36,6 +38,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 @Slf4j
@@ -62,6 +65,7 @@ public class ReservaServicio implements IReservaServicio{
     private static final List<EReservaEstado> ESTADOS_ACTIVOS =
             List.of(EReservaEstado.PENDIENTE, EReservaEstado.CONFIRMADA);
     private final Notificador notificador;
+    private final EntityManager entityManager;
 
     @Transactional
     @Override
@@ -526,11 +530,27 @@ public class ReservaServicio implements IReservaServicio{
     /**
      * Al vencer una carpa o sombrilla, sus cocheras dependientes quedan sin alojamiento: se cancelan si no están
      * cobradas (con mail). Una cochera cobrada no se toca: queda marcada para que el personal la revise.
+     *
+     * Cada cochera se bloquea y se relee antes de decidir: el cobro en el mostrador bloquea la misma fila, así que
+     * uno espera al otro y no se cancela una cochera recién cobrada. Se bloquean siempre en orden de id
+     * (carpa → cocheras; el cobro bloquea una sola reserva): no hay bloqueos cruzados.
      */
     private void cancelarCocherasPorVencimiento(ReservaEntity reserva) {
         String codigo = reserva.getPublicId().toString().substring(0, 8);
-        for (ReservaEntity cochera : cocherasQueQuedanSinAlojamiento(reserva)) {
+        List<ReservaEntity> cocheras = cocherasQueQuedanSinAlojamiento(reserva).stream()
+                .sorted(Comparator.comparing(ReservaEntity::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        for (ReservaEntity cochera : cocheras) {
+            entityManager.refresh(cochera, LockModeType.PESSIMISTIC_WRITE);
             PagoReservaEntity pagoCochera = cochera.getPagosReservaaa();
+            if (pagoCochera != null) {
+                // Lectura con bloqueo: trae el último estado confirmado del pago, no el de la foto de la transacción
+                entityManager.refresh(pagoCochera, LockModeType.PESSIMISTIC_WRITE);
+            }
+            if (!ESTADOS_ACTIVOS.contains(cochera.getEstadoReserva())) {
+                // Otra operación la cerró mientras tanto (cancelada, rechazada, vencida): no hay nada que hacer
+                continue;
+            }
             if (pagoCochera != null && pagoCochera.getEestadoPago() == EestadoPago.PAGADO) {
                 log.warn("La cochera {} quedó sin carpa ni sombrilla al vencer la reserva {} y está cobrada: revisarla",
                         cochera.getPublicId(), reserva.getPublicId());

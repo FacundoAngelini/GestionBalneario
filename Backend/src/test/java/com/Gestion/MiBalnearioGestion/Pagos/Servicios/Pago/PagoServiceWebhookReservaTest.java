@@ -35,6 +35,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -74,6 +76,7 @@ class PagoServiceWebhookReservaTest {
         verify(mercadoPagoService).invalidarPreferenciaPago(eq("pref-1"), any());
         verify(notificador).despuesDelCommit(eq("pago de reserva confirmado"), any());
         assertEquals("123", pago.getPaymentIdMp());
+        assertCobroOnlineRegistrado(pago);
         verify(auditoria, never()).marcarParaRevisar(any(), any());
         verify(pagoADevolverRepository, never()).save(any());
     }
@@ -91,6 +94,7 @@ class PagoServiceWebhookReservaTest {
         assertEquals(EestadoPago.PAGADO, pago.getEestadoPago());
         verify(ticketRepository).save(any(TicketEntity.class));
         assertEquals("123", pago.getPaymentIdMp());
+        assertCobroOnlineRegistrado(pago);
         verify(reservaRepository, never()).save(any());
         verify(auditoria).marcarParaRevisar(eq(reserva), contains("devolver"));
         verifyNoInteractions(notificador);
@@ -109,6 +113,18 @@ class PagoServiceWebhookReservaTest {
                 d.getMotivo() == EMotivoDevolucion.SEGUNDO_PAGO && "123".equals(d.getPaymentIdMp())));
         verify(auditoria).marcarParaRevisar(eq(pago.getReserva()), contains("devolver"));
         verifyNoInteractions(notificador);
+        // El segundo pago va a pagos_a_devolver: el cobro de la reserva no cambia
+        assertNull(pago.getFechaHoraCobro());
+        assertNull(pago.getCobradoPor());
+    }
+
+    /** El cobro online queda con hora (la del aviso) y responsable "Mercado Pago (online)". */
+    private static void assertCobroOnlineRegistrado(PagoReservaEntity pago) {
+        assertEquals(PagoService.COBRADO_POR_ONLINE, pago.getCobradoPor());
+        assertEquals("Mercado Pago (online)", pago.getCobradoPor());
+        LocalDateTime cobro = pago.getFechaHoraCobro();
+        assertTrue(cobro != null && !cobro.isBefore(LocalDateTime.now().minusMinutes(1)) && !cobro.isAfter(LocalDateTime.now()),
+                "fechaHoraCobro debe ser el momento del aviso: " + cobro);
     }
 
     /** Simula el aviso de Mercado Pago: pago 123 aprobado por $15000 ARS con la referencia de este pago. */

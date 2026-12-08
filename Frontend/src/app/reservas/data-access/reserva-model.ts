@@ -75,6 +75,7 @@ export type AccionReserva =
   | 'VENCIDA'
   | 'COBRO_REGISTRADO'
   | 'COBRO_ANULADO'
+  | 'FINALIZADA'
   | 'REQUIERE_REVISION'
   | 'REVISION_RESUELTA';
 
@@ -86,6 +87,7 @@ export const ETIQUETA_ACCION: Record<AccionReserva, string> = {
   VENCIDA: 'Venció sin pagarse',
   COBRO_REGISTRADO: 'Cobro registrado',
   COBRO_ANULADO: 'Cobro anulado',
+  FINALIZADA: 'Finalizada',
   REQUIERE_REVISION: 'Requiere revisión',
   REVISION_RESUELTA: 'Revisión resuelta',
 };
