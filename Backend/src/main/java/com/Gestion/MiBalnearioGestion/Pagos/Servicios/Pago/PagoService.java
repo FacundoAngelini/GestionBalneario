@@ -30,6 +30,12 @@ import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPagoADevolverEmail;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EEstadoEmpleado;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EmpleadoEntity;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EtipoRol;
+import com.Gestion.MiBalnearioGestion.Empleados.Repositorio.EmpleadosRepositorio;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.jpa.domain.PredicateSpecification;
@@ -65,6 +71,7 @@ public class PagoService implements IPagoService {
     private final ReservaAuditoriaServicio auditoria;
     private final EntityManager entityManager;
     private final IPagoADevolverRepository pagoADevolverRepository;
+    private final EmpleadosRepositorio empleadosRepositorio;
 
     @Transactional(readOnly = true)
     @Override
@@ -148,11 +155,11 @@ public class PagoService implements IPagoService {
     }
 
     /**
-     * Pago online aprobado de una reserva. La reserva se relee bloqueada (el cobro en el mostrador y el
-     * vencimiento también la bloquean). Solo se confirma si sigue PENDIENTE: una reserva cancelada, vencida o
-     * rechazada no revive, porque su recurso pudo haberse reservado de nuevo. En ese caso el pago queda
-     * registrado (la plata entró) y se marca para devolver desde Mercado Pago.
-     * Un segundo pago o un monto que no coincide no se aplican: quedan "a devolver" y la reserva para revisar.
+     * Pago online aprobado de una reserva. La reserva se relee bloqueada (el cobro en el mostrador, el rechazo y
+     * el vencimiento también la bloquean). Solo se confirma si sigue PENDIENTE: una reserva cancelada, vencida o
+     * rechazada no revive, porque su recurso pudo haberse reservado de nuevo. En ese caso el pago no se aplica
+     * (sin cobro ni ticket): queda "a devolver" (PAGO_TARDIO), la reserva para revisar y se avisa al gerente.
+     * Un segundo pago o un monto que no coincide tampoco se aplican: quedan "a devolver" y la reserva para revisar.
      */
     private void registrarPagoDeReserva(PagoReservaEntity pagoReserva, MercadoPagoService.PagoMP pagoMP) {
         String paymentId = pagoMP.id();
@@ -172,6 +179,17 @@ public class PagoService implements IPagoService {
             auditoria.marcarParaRevisar(reserva, detalle);
             return;
         }
+        if (reserva.getEstadoReserva() != EReservaEstado.PENDIENTE) {
+            String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
+                    + ") con la reserva " + reserva.getEstadoReserva() + ": no se confirma; devolverlo desde Mercado Pago";
+            log.warn("Llegó el pago online {} de la reserva {} en estado {}: no se confirma, queda para devolver.",
+                    paymentId, reserva.getPublicId(), reserva.getEstadoReserva());
+            registrarADevolver(pagoMP, pagoReserva, EMotivoDevolucion.PAGO_TARDIO, detalle);
+            auditoria.marcarParaRevisar(reserva, detalle);
+            avisarPagoTardioAGerentes(pagoMP, "Reserva", reserva.getPublicId(),
+                    String.valueOf(reserva.getEstadoReserva()), reserva.getCliente());
+            return;
+        }
         if (!coincideMonto(pagoMP, reserva.getMontoTotal())) {
             String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
                     + ") que no coincide con el total de la reserva ($" + reserva.getMontoTotal() + " " + MONEDA
@@ -186,21 +204,12 @@ public class PagoService implements IPagoService {
         double monto = pagoMP.monto().doubleValue();
         pagoReserva.setEestadoPago(EestadoPago.PAGADO);
         pagoReserva.setPaymentIdMp(paymentId);
-        // La plata entró (se confirme la reserva o quede para devolver): hora y responsable del cobro
+        // Cobro online aplicado: hora y responsable del cobro
         pagoReserva.setFechaHoraCobro(LocalDateTime.now());
         pagoReserva.setCobradoPor(COBRADO_POR_ONLINE);
         pagoRepository.save(pagoReserva);
         TicketEntity ticketGuardado = guardarTicket(pagoReserva, monto);
         mercadoPagoService.invalidarPreferenciaPago(pagoReserva.getPreferenceIdMp(), reserva.getFechaCreacion());
-
-        if (reserva.getEstadoReserva() != EReservaEstado.PENDIENTE) {
-            log.warn("Llegó el pago online {} de la reserva {} en estado {}: no se confirma. Hay que devolverlo desde Mercado Pago.",
-                    paymentId, reserva.getPublicId(), reserva.getEstadoReserva());
-            auditoria.marcarParaRevisar(reserva,
-                    "Llegó un pago online de $" + monto + " (Mercado Pago " + paymentId + ") con la reserva "
-                            + reserva.getEstadoReserva() + ": no se confirma; devolverlo desde Mercado Pago y anular el cobro");
-            return;
-        }
 
         reserva.setEstadoReserva(EReservaEstado.CONFIRMADA);
         reserva.setReservado(true);
@@ -214,7 +223,9 @@ public class PagoService implements IPagoService {
 
     /**
      * Pago online aprobado de un pedido. El pedido se relee bloqueado (el cobro en efectivo y el vencimiento
-     * también lo bloquean). Un segundo pago o un monto que no coincide no se aplican: quedan "a devolver".
+     * también lo bloquean). Solo se confirma si sigue PENDIENTE_PAGO: un pedido cancelado (por ejemplo, por el
+     * scheduler a los 10 minutos) no revive; el pago queda "a devolver" (PAGO_TARDIO) y se avisa al gerente.
+     * Un segundo pago o un monto que no coincide tampoco se aplican: quedan "a devolver".
      */
     private void registrarPagoDePedido(PagoPedidoLugarEntity pagoPedido, MercadoPagoService.PagoMP pagoMP) {
         String paymentId = pagoMP.id();
@@ -229,6 +240,16 @@ public class PagoService implements IPagoService {
                     + ") con el pedido ya cobrado: devolverlo desde Mercado Pago";
             log.warn("Segundo pago {} del pedido {}: queda para devolver.", paymentId, pedido.getPublicId());
             registrarADevolver(pagoMP, pagoPedido, EMotivoDevolucion.SEGUNDO_PAGO, detalle);
+            return;
+        }
+        if (pedido.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO) {
+            String detalle = "Llegó un pago online de " + importe(pagoMP) + " (Mercado Pago " + paymentId
+                    + ") con el pedido " + pedido.getEstadoPedido() + ": no se confirma; devolverlo desde Mercado Pago";
+            log.warn("Llegó el pago online {} del pedido {} en estado {}: no se confirma, queda para devolver.",
+                    paymentId, pedido.getPublicId(), pedido.getEstadoPedido());
+            registrarADevolver(pagoMP, pagoPedido, EMotivoDevolucion.PAGO_TARDIO, detalle);
+            avisarPagoTardioAGerentes(pagoMP, "Pedido", pedido.getPublicId(),
+                    String.valueOf(pedido.getEstadoPedido()), pedido.getCliente());
             return;
         }
         if (!coincideMonto(pagoMP, pagoPedido.getMonto())) {
@@ -278,6 +299,37 @@ public class PagoService implements IPagoService {
                 .detalle(detalle.length() > 500 ? detalle.substring(0, 500) : detalle)
                 .fechaRegistro(LocalDateTime.now())
                 .build());
+    }
+
+    /**
+     * Mail a los gerentes activos por un pago tardío, después del commit. Los datos se arman acá, dentro de la
+     * transacción. Sin gerentes con email, solo queda el aviso en el log (el pago igual quedó "a devolver").
+     */
+    private void avisarPagoTardioAGerentes(MercadoPagoService.PagoMP pagoMP, String operacion, UUID codigo,
+                                           String estado, ClienteEntity cliente) {
+        List<String> destinatarios = empleadosRepositorio
+                .findByRol_TipoRolAndEstadoEmpleado(EtipoRol.GERENTE, EEstadoEmpleado.ACTIVO).stream()
+                .map(EmpleadoEntity::getEmail)
+                .filter(email -> email != null && !email.isBlank())
+                .distinct()
+                .toList();
+        if (destinatarios.isEmpty()) {
+            log.warn("No hay gerentes activos con email: el pago tardío {} ({} {}) no se avisó por mail.",
+                    pagoMP.id(), operacion, codigo);
+            return;
+        }
+        DatosPagoADevolverEmail datos = new DatosPagoADevolverEmail(
+                operacion,
+                codigo,
+                estado,
+                cliente == null ? "Sin cliente" : cliente.getNombre(),
+                cliente == null ? "-" : cliente.getEmail(),
+                pagoMP.monto(),
+                pagoMP.moneda(),
+                pagoMP.id(),
+                LocalDateTime.now());
+        notificador.despuesDelCommit("pago tardío a devolver",
+                () -> emailService.pagoTardioADevolver(datos, destinatarios));
     }
 
     private TicketEntity guardarTicket(PagoEntity pago, double monto) {

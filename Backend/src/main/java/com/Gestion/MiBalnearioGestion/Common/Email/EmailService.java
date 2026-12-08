@@ -15,6 +15,7 @@ import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCobroEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPagoADevolverEmail;
 
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -1040,5 +1041,61 @@ public class EmailService {
                                 + "Si no solicitaste este cambio, ignorá este mensaje."
                 )
         );
+    }
+
+    // =========================================================
+    // AVISOS AL PERSONAL
+    // =========================================================
+
+    /**
+     * Aviso a los gerentes: entró un pago online con la reserva o el pedido ya cerrado (cancelado, vencido o
+     * rechazado). No se aplicó: hay que devolverlo a mano desde Mercado Pago. Es el único mail que va al
+     * personal y no al cliente. Se manda uno por destinatario: si falla uno, los demás salen igual.
+     */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> pagoTardioADevolver(DatosPagoADevolverEmail d, List<String> destinatarios) {
+        String operacion = d.operacion().toLowerCase();
+        String conArticulo = ("reserva".equals(operacion) ? "la " : "el ") + operacion;
+        String importe = "$" + d.monto() + " " + d.moneda();
+        String cliente = d.clienteNombre() + " (" + d.clienteEmail() + ")";
+        String fecha = d.fechaRegistro() == null ? "" : d.fechaRegistro().withNano(0).toString().replace('T', ' ');
+
+        List<CompletableFuture<Void>> envios = destinatarios.stream()
+                .map(destinatario -> ejecutarEmail(
+                        destinatario,
+                        "de pago tardío a devolver",
+                        () -> enviarPlantilla(
+                                destinatario,
+                                "Pago online a devolver: " + operacion + " " + d.estado().toLowerCase(),
+                                "Entró un pago de Mercado Pago que no se aplicó.",
+                                "Pago online a devolver",
+                                Character.toUpperCase(conArticulo.charAt(0)) + conArticulo.substring(1) + " ya no estaba pendiente cuando llegó el pago.",
+                                "Hola.",
+                                "Mercado Pago aprobó un pago de " + conArticulo + " que llegó cuando ya estaba "
+                                        + d.estado().toLowerCase() + ". No se reactivó nada: el pago quedó registrado "
+                                        + "para devolver y hay que devolverlo desde Mercado Pago.",
+                                List.of(
+                                        new EmailHtml.Dato(d.operacion(), String.valueOf(d.codigo())),
+                                        new EmailHtml.Dato("Estado", d.estado()),
+                                        new EmailHtml.Dato("Cliente", cliente),
+                                        new EmailHtml.Dato("Importe", importe),
+                                        new EmailHtml.Dato("Pago de Mercado Pago", d.paymentIdMp()),
+                                        new EmailHtml.Dato("Registrado", fecha)
+                                ),
+                                null,
+                                null,
+                                "Buscá el pago en Mercado Pago con el número indicado y devolvelo desde ahí.",
+                                "Hola.\n\n"
+                                        + "Entró un pago online que no se aplicó: " + conArticulo + " ya estaba "
+                                        + d.estado().toLowerCase() + ". Hay que devolverlo desde Mercado Pago.\n\n"
+                                        + d.operacion() + ": " + d.codigo() + "\n"
+                                        + "Estado: " + d.estado() + "\n"
+                                        + "Cliente: " + cliente + "\n"
+                                        + "Importe: " + importe + "\n"
+                                        + "Pago de Mercado Pago: " + d.paymentIdMp() + "\n"
+                                        + "Registrado: " + fecha
+                        )))
+                .toList();
+        return CompletableFuture.allOf(envios.toArray(CompletableFuture[]::new));
     }
 }

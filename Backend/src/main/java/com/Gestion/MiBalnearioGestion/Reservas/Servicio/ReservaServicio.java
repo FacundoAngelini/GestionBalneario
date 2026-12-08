@@ -579,8 +579,13 @@ public class ReservaServicio implements IReservaServicio{
         return aDTO(reserva);
     }
 
+    /**
+     * Reserva pendiente leída con bloqueo: el webhook de Mercado Pago, el cobro en el mostrador y el vencimiento
+     * bloquean la misma fila, así que confirmar o rechazar espera a que terminen y ve el estado que dejaron
+     * (no se rechaza una reserva que se acaba de pagar).
+     */
     private ReservaEntity buscarPendiente(UUID publicId) {
-        ReservaEntity reserva = reservaRepository.findByPublicId(publicId)
+        ReservaEntity reserva = reservaRepository.bloquearPorPublicId(publicId)
                 .orElseThrow(() -> new ReservaException("La reserva especificada no existe.", publicId.toString()));
         if (reserva.getEstadoReserva() != EReservaEstado.PENDIENTE) {
             throw new ReservaException("Solo se pueden resolver reservas pendientes. Estado actual: "

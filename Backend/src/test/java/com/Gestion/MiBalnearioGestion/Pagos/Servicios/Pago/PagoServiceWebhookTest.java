@@ -1,7 +1,12 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago;
 
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPagoADevolverEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EEstadoEmpleado;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EmpleadoEntity;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EtipoRol;
+import com.Gestion.MiBalnearioGestion.Empleados.Repositorio.EmpleadosRepositorio;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService.PagoMP;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
@@ -37,6 +42,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -65,6 +71,7 @@ class PagoServiceWebhookTest {
     @Mock private ReservaAuditoriaServicio auditoria;
     @Mock private EntityManager entityManager;
     @Mock private IPagoADevolverRepository pagoADevolverRepository;
+    @Mock private EmpleadosRepositorio empleadosRepositorio;
 
     @InjectMocks private PagoService pagoService;
 
@@ -327,6 +334,55 @@ class PagoServiceWebhookTest {
         assertNull(pago.getPaymentIdMp());
         verify(pagoRepository, never()).save(any());
         verifyNoInteractions(ticketRepository, notificador, auditoria, entityManager);
+    }
+
+    // ---- Pago tardío de un pedido (C.5) ----
+
+    @Test
+    void unPagoTardioDeUnPedidoCanceladoNoLoReviveYQuedaADevolver() {
+        // El scheduler canceló el pedido a los 10 minutos y después llegó el pago aprobado
+        PagoPedidoLugarEntity pago = pagoPedido(EestadoPago.RECHAZADO);
+        pago.getPedido().setEstadoPedido(EEstadoPedido.CANCELADO);
+        when(pagoRepository.findByPublicId(pago.getPublicId())).thenReturn(Optional.of(pago));
+        when(empleadosRepositorio.findByRol_TipoRolAndEstadoEmpleado(EtipoRol.GERENTE, EEstadoEmpleado.ACTIVO))
+                .thenReturn(List.of(EmpleadoEntity.builder().email("gerente@ejemplo.test").build()));
+
+        pagoService.procesarPagoConsultado(aprobado("555", pago.getPublicId(), TOTAL));
+
+        verify(entityManager).refresh(pago.getPedido(), LockModeType.PESSIMISTIC_WRITE);
+        PagoADevolverEntity devolucion = devolucionGuardada();
+        assertEquals(EMotivoDevolucion.PAGO_TARDIO, devolucion.getMotivo());
+        assertEquals("555", devolucion.getPaymentIdMp());
+        assertSame(pago, devolucion.getPago());
+        // Nada se reactiva: pedido cancelado, pago rechazado, sin ticket ni mail al cliente
+        assertEquals(EEstadoPedido.CANCELADO, pago.getPedido().getEstadoPedido());
+        assertEquals(EestadoPago.RECHAZADO, pago.getEestadoPago());
+        assertNull(pago.getPaymentIdMp());
+        verify(pagoRepository, never()).save(any());
+        verifyNoInteractions(ticketRepository, pedidoRepository, mercadoPagoService);
+        verify(notificador, never()).despuesDelCommit(eq("pago de pedido confirmado"), any());
+
+        ArgumentCaptor<Runnable> aviso = ArgumentCaptor.forClass(Runnable.class);
+        verify(notificador).despuesDelCommit(eq("pago tardío a devolver"), aviso.capture());
+        aviso.getValue().run();
+        ArgumentCaptor<DatosPagoADevolverEmail> datos = ArgumentCaptor.forClass(DatosPagoADevolverEmail.class);
+        verify(emailService).pagoTardioADevolver(datos.capture(), eq(List.of("gerente@ejemplo.test")));
+        assertEquals("Pedido", datos.getValue().operacion());
+        assertEquals(pago.getPedido().getPublicId(), datos.getValue().codigo());
+        assertEquals("CANCELADO", datos.getValue().estado());
+    }
+
+    @Test
+    void unPagoTardioDeUnPedidoConMontoDistintoQuedaComoPagoTardio() {
+        PagoPedidoLugarEntity pago = pagoPedido(EestadoPago.RECHAZADO);
+        pago.getPedido().setEstadoPedido(EEstadoPedido.CANCELADO);
+        when(pagoRepository.findByPublicId(pago.getPublicId())).thenReturn(Optional.of(pago));
+
+        pagoService.procesarPagoConsultado(aprobado("555", pago.getPublicId(), TOTAL + 1));
+
+        assertEquals(EMotivoDevolucion.PAGO_TARDIO, devolucionGuardada().getMotivo());
+        assertEquals(EEstadoPedido.CANCELADO, pago.getPedido().getEstadoPedido());
+        verifyNoInteractions(ticketRepository, pedidoRepository);
     }
 
     // ---- Auxiliares ----

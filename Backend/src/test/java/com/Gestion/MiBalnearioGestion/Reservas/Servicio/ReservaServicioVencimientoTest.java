@@ -267,13 +267,75 @@ class ReservaServicioVencimientoTest {
     void rechazarUnaReservaOnlineInvalidaElLink() {
         UUID id = UUID.randomUUID();
         PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).preferenceIdMp("pref-2").build();
-        when(reservaRepository.findByPublicId(id)).thenReturn(Optional.of(reserva(id, EReservaEstado.PENDIENTE, pago)));
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(reserva(id, EReservaEstado.PENDIENTE, pago)));
         when(reservaRepository.save(any())).thenAnswer(guardada -> guardada.getArgument(0));
         when(reservaMapper.convertToDTO(any())).thenReturn(new ReservaDTO());
 
         reservaServicio.rechazarReserva(id);
 
+        // Se lee con bloqueo: espera al webhook y al cobro en el mostrador
+        verify(reservaRepository).bloquearPorPublicId(id);
+        verify(reservaRepository, never()).findByPublicId(any());
         verify(mercadoPagoService).invalidarPreferenciaPago(eq("pref-2"), any());
+    }
+
+    @Test
+    void rechazarUnaReservaQueSePagoMientrasSeEsperabaElBloqueoNoLaToca() {
+        // Al conseguir el bloqueo, el webhook ya la había confirmado con el pago aprobado
+        UUID id = UUID.randomUUID();
+        PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PAGADO).preferenceIdMp("pref-4").build();
+        ReservaEntity reserva = reserva(id, EReservaEstado.CONFIRMADA, pago);
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(reserva));
+
+        assertThrows(ReservaException.class, () -> reservaServicio.rechazarReserva(id));
+
+        assertEquals(EReservaEstado.CONFIRMADA, reserva.getEstadoReserva());
+        verifyNoInteractions(mercadoPagoService, notificador);
+        verify(reservaRepository, never()).save(any());
+    }
+
+    @Test
+    void rechazarUnaReservaOnlineSeHaceAunqueMercadoPagoFalle() {
+        UUID id = UUID.randomUUID();
+        PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).preferenceIdMp("pref-5").build();
+        ReservaEntity reserva = reserva(id, EReservaEstado.PENDIENTE, pago);
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(reserva));
+        when(reservaRepository.save(any())).thenAnswer(guardada -> guardada.getArgument(0));
+        when(reservaMapper.convertToDTO(any())).thenReturn(new ReservaDTO());
+        doThrow(new RuntimeException("Mercado Pago no responde")).when(mercadoPagoService).invalidarPreferenciaPago(any(), any());
+
+        reservaServicio.rechazarReserva(id);
+
+        assertEquals(EReservaEstado.RECHAZADA, reserva.getEstadoReserva());
+        verify(notificador).despuesDelCommit(eq("solicitud rechazada"), any());
+    }
+
+    @Test
+    void rechazarUnaReservaSinLinkNoLlamaAMercadoPago() {
+        // Reserva para pagar en el balneario: no tiene preferencia
+        UUID id = UUID.randomUUID();
+        PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).build();
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(reserva(id, EReservaEstado.PENDIENTE, pago)));
+        when(reservaRepository.save(any())).thenAnswer(guardada -> guardada.getArgument(0));
+        when(reservaMapper.convertToDTO(any())).thenReturn(new ReservaDTO());
+
+        reservaServicio.rechazarReserva(id);
+
+        verifyNoInteractions(mercadoPagoService);
+    }
+
+    @Test
+    void confirmarUnaReservaTambienLaLeeConBloqueo() {
+        UUID id = UUID.randomUUID();
+        ReservaEntity reserva = reserva(id, EReservaEstado.PENDIENTE, PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).build());
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(reserva));
+        when(reservaRepository.save(any())).thenAnswer(guardada -> guardada.getArgument(0));
+        when(reservaMapper.convertToDTO(any())).thenReturn(new ReservaDTO());
+
+        reservaServicio.confirmarReserva(id);
+
+        verify(reservaRepository, never()).findByPublicId(any());
+        assertEquals(EReservaEstado.CONFIRMADA, reserva.getEstadoReserva());
     }
 
     @Test
