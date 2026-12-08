@@ -1,10 +1,30 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Repository;
 
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EEstadoDevolucion;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoADevolverEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface IPagoADevolverRepository extends JpaRepository<PagoADevolverEntity, Long> {
     boolean existsByPaymentIdMp(String paymentIdMp);
+
+    /** Lo pendiente de devolver, del más viejo al más nuevo. */
+    List<PagoADevolverEntity> findByEstadoOrderByFechaRegistroAsc(EEstadoDevolucion estado);
+
+    /** Lo ya devuelto, la devolución más reciente primero. */
+    List<PagoADevolverEntity> findByEstadoOrderByFechaRegistroDevolucionDesc(EEstadoDevolucion estado);
+
+    /** Bloqueado para que dos personas no registren la misma devolución a la vez. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PagoADevolverEntity p WHERE p.publicId = :publicId")
+    Optional<PagoADevolverEntity> bloquearPorPublicId(@Param("publicId") UUID publicId);
 }

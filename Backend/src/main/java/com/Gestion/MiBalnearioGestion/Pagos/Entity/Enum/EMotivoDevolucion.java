@@ -1,6 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum;
 
-/** Por qué un pago aprobado de Mercado Pago quedó registrado para devolver en lugar de aplicarse. */
+/** Por qué un pago quedó registrado para devolver. */
 public enum EMotivoDevolucion {
     /** El pedido o la reserva ya estaba pagado (online con otro id, o cobrado en el mostrador). */
     SEGUNDO_PAGO,
@@ -12,5 +12,10 @@ public enum EMotivoDevolucion {
      * Llegó con la reserva ya cancelada, vencida o rechazada, o con el pedido ya cancelado (por ejemplo, el
      * scheduler venció el plazo mientras el cliente pagaba). No se reactiva nada y se avisa al gerente.
      */
-    PAGO_TARDIO
+    PAGO_TARDIO,
+    /**
+     * Se canceló un pedido ya cobrado (cancelar-pagado), online o en el mostrador. Se devuelve desde Mercado Pago
+     * o en caja, según el método de pago (C.6).
+     */
+    CANCELACION_PEDIDO_PAGADO
 }

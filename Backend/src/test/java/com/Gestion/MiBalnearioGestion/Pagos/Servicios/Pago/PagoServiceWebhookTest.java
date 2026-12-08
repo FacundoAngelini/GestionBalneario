@@ -13,6 +13,7 @@ import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EMotivoDevolucion;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EEstadoDevolucion;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoADevolverEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoPedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoReservaEntity;
@@ -185,6 +186,9 @@ class PagoServiceWebhookTest {
         assertSame(pago, devolucion.getPago());
         assertEquals(0, new BigDecimal("15000.0").compareTo(devolucion.getMonto()));
         assertEquals("ARS", devolucion.getMoneda());
+        // C.6: entra pendiente y marcado como pago de Mercado Pago (se devuelve desde el panel)
+        assertEquals(EEstadoDevolucion.PENDIENTE, devolucion.getEstado());
+        assertEquals(MetodoPago.MERCADO_PAGO, devolucion.getMetodoPago());
         // Nada cambia: el pago conserva el primer id y la reserva su estado
         assertEquals("111", pago.getPaymentIdMp());
         assertEquals(EReservaEstado.CONFIRMADA, pago.getReserva().getEstadoReserva());

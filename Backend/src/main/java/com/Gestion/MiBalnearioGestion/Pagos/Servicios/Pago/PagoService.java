@@ -295,6 +295,7 @@ public class PagoService implements IPagoService {
                 .pago(pago)
                 .monto(pagoMP.monto())
                 .moneda(pagoMP.moneda())
+                .metodoPago(MetodoPago.MERCADO_PAGO)
                 .motivo(motivo)
                 .detalle(detalle.length() > 500 ? detalle.substring(0, 500) : detalle)
                 .fechaRegistro(LocalDateTime.now())
