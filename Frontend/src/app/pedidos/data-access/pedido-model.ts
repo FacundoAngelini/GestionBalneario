@@ -33,8 +33,12 @@ export interface DetallePedido {
 /** Pedido (PedidoResponse). */
 export interface Pedido {
   publicId: string;
-  /** Solo la fecha (AAAA-MM-DD): el backend no manda la hora. */
+  /** Solo la fecha (AAAA-MM-DD). La hora está en fechaCreacion. */
   fechaPedido: string;
+  /** Fecha y hora de creación (AAAA-MM-DDTHH:mm:ss). Desde F.6-B. */
+  fechaCreacion: string | null;
+  /** Solo pedido online sin pagar: hasta cuándo se puede pagar (creación + 10 minutos). null en el resto. */
+  vencimientoPago: string | null;
   tipoPedido: TipoPedido;
   estadoPedido: EstadoPedido;
   detalles: DetallePedido[];
@@ -45,7 +49,7 @@ export interface Pedido {
   total: number;
   /** null en pedidos de mesa o de mostrador. */
   clienteNombre: string | null;
-  /** Link de Mercado Pago del pedido online; null en el resto. */
+  /** Link de Mercado Pago del pedido online: al crearlo y en misPedidos() mientras no venció; null en el resto. */
   linkPago: string | null;
   /** Solo mesas: la cuenta no acepta ni quita productos. */
   cuentaCerrada: boolean;

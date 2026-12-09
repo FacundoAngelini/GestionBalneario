@@ -57,6 +57,7 @@ El JWT lo pone el interceptor. Todos devuelven `Observable`.
 **`PedidoService`**
 ```ts
 obtener(publicId): Observable<Pedido>
+misPedidos(): Observable<Pedido[]>                                   // GET /pedidos/mios (solo CLIENTE, por token; F.6)
 listar(filtros?: FiltrosPedidos): Observable<Pedido[]>              // GET /pedidos?tipoPedido&estadoPedido&fecha
 crearMesa(req: PedidoMesaRequest): Observable<Pedido>               // POST /pedidos/mesa
 crearOnline(req: PedidoOnlineRequest): Observable<Pedido>           // POST /pedidos/lugar/online (linkPago, 10 min)
@@ -110,7 +111,7 @@ actualizacionPeriodica<T>(fuente: () => Observable<T>, { intervaloMs, activa?: S
 - Consulta al entrar y después cada `intervaloMs`.
 - Con la pestaña oculta se pausa, y al volver consulta enseguida.
 - No superpone consultas, un error no corta el ciclo y se limpia sola al destruir el componente.
-- Los intervalos están en `pedidos.constants.ts`: `INTERVALO_COCINA_MS` (10 s), `INTERVALO_REPARTO_MS` (15 s), `INTERVALO_MESAS_MS` y `INTERVALO_CAJA_MS` (20 s).
+- Los intervalos están en `pedidos.constants.ts`: `INTERVALO_COCINA_MS` (10 s), `INTERVALO_REPARTO_MS` (15 s), `INTERVALO_MESAS_MS` y `INTERVALO_CAJA_MS` (20 s), `INTERVALO_MIS_PEDIDOS_MS` (15 s, cliente).
 - Después de una acción, llamá a `refrescar()` para ver el cambio sin esperar.
 
 ## Componentes (`ui/`)
@@ -152,6 +153,14 @@ protected async cobrar(p: Pedido): Promise<void> {
 }
 ```
 
+## Pantalla del cliente (F.6, `feature/mis-pedidos/`)
+
+- Dos pestañas en `/pedidos/mis-pedidos?vista=pedir|seguimiento`. Sin `vista`, abre "Mis pedidos" si hay uno sin pagar dentro del plazo.
+- **Pedir** (`nuevo-pedido/`): menú con fotos (`menu-cliente/`, con `ProductoService.disponibles()`; sin foto o si no carga, un reemplazo color arena), carrito fijo abajo con `ResumenCuenta` y el lugar. Los lugares salen de sus reservas (`lugaresParaPedir`: carpas y sombrillas de reservas `CONFIRMADA` que incluyen hoy, la misma regla del backend). Con un solo lugar queda elegido. Al confirmar, `crearOnline` y redirección a `linkPago` (`irAMercadoPago`, de `reservas/feature/confirmar-solicitud`).
+- **Mis pedidos**: `actualizacionPeriodica(misPedidos)`, "En curso" y "Anteriores", con `tarjeta-mi-pedido/` (la del personal, `TarjetaPedido`, no muestra el plazo ni las devoluciones y siempre muestra cocina). Cuenta regresiva cada segundo con `vencimientoPago`; al vencer se ocultan pagar y cancelar y se vuelve a consultar. Cancelar con confirmación (`PATCH /cancelar`); el estado de cocina se ve solo con el pedido pagado. Devoluciones de pedidos con `GET /pagos/a-devolver/mios`.
+- Reglas sin Angular en `pedido-cliente.ts` (con su spec); datos de prueba en `pedido-de-prueba.ts`.
+- El cliente no paga en efectivo un pedido online (decisión de F.6): solo Mercado Pago.
+
 ## Reglas para recordar
 
 - **Pago y cocina son estados separados.** Un pedido online entra a cocina solo pagado. Sin pagar entran solo las mesas y los pedidos para llevar con `pagaAlEntregar`.
@@ -161,10 +170,10 @@ protected async cobrar(p: Pedido): Promise<void> {
 - **Descuento por efectivo:** lo pone el backend. Ningún cobro manda porcentaje ni monto. Cajero, mozo y repartidor no pueden leerlo (`GET /configuracion/pagos`), así que el diálogo de cobro avisa que el total final sale en el ticket.
 - **Errores y confirmaciones:** van en `shared/mensaje-dialog` (`Dialogos`, `ErroresPedido`). Los avisos cortos de éxito, en snackbar, como en Gestión de reservas.
 
-## Pendientes del backend (detectados en F.0, sin resolver)
+## Pendientes del backend (detectados en F.0)
 
-1. **`PedidoResponse` no trae la hora:** `fechaPedido` es solo la fecha. Cocina y reparto no pueden mostrar cuánto hace que entró un pedido.
-2. **El cliente no tiene un endpoint para listar sus pedidos:** `GET /pedidos` es solo del personal. Lo necesita `feature/mis-pedidos`, también para mostrar sus devoluciones de pedidos.
+1. ~~**`PedidoResponse` no trae la hora**~~ (resuelto en F.6-B): trae `fechaCreacion` (AAAA-MM-DDTHH:mm:ss) y, en un pedido online sin pagar, `vencimientoPago` (creación + 10 minutos). `pedido-model.ts` se actualiza en F.6.
+2. ~~**El cliente no tiene un endpoint para listar sus pedidos**~~ (resuelto en F.6-B): `GET /pedidos/mios` (solo CLIENTE, el cliente sale del token, del más nuevo al más viejo). Un online sin pagar trae `linkPago` mientras no venció. `PedidoService.misPedidos()` se agrega en F.6.
 3. **El cajero no puede listar carpas ni sombrillas:** `GET /recursos-carpas` y `GET /recursos-sombrillas` son solo de ADMIN, GERENTE y ADMINISTRACION. Lo necesita para el pedido para llevar.
-4. **Seguridad:** `POST /pedidos/lugar/online` toma `clienteId` del body y no verifica `esElPropioCliente`. Tampoco valida que el cliente tenga reservada esa carpa o sombrilla.
+4. ~~**Seguridad del pedido online**~~ (resuelto en F.6-B): el cliente solo pide con su propio `clienteId` (si no, 403) y solo a una carpa o sombrilla que tenga en una reserva `CONFIRMADA` que incluya el día de hoy (si no, 422).
 5. **Descuento por efectivo:** falta decidir si cajero, mozo y repartidor pueden leerlo para mostrar el total antes de cobrar.

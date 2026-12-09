@@ -1,0 +1,121 @@
+.nuevo-pedido {
+  display: grid;
+  gap: var(--espacio-4);
+  /* Lugar para la barra del carrito, que queda fija abajo */
+  padding-bottom: 5rem;
+}
+
+.nuevo-pedido__sin-lugar {
+  border-left: 4px solid var(--color-arena);
+}
+
+/* Carrito: barra fija abajo, al alcance del pulgar; el panel se abre encima */
+.carrito {
+  position: sticky;
+  bottom: var(--espacio-3);
+  z-index: 2;
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.carrito__panel {
+  display: grid;
+  gap: var(--espacio-3);
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--espacio-4);
+  border-radius: var(--radio-grande);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra-elevada);
+}
+
+.carrito__titulo {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.6rem;
+  color: var(--color-oceano);
+}
+
+.carrito__lugar {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.carrito__lugar legend {
+  margin-bottom: var(--espacio-2);
+  font-weight: 700;
+}
+
+.carrito__lugar-unico {
+  margin: 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio-sm);
+  background: var(--color-superficie-secundaria);
+  font-weight: 700;
+}
+
+.carrito__opcion {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-height: 2.75rem;
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-sm);
+  cursor: pointer;
+}
+
+.carrito__opcion:has(input:checked) {
+  border-color: var(--color-turquesa);
+  background: var(--color-superficie-secundaria);
+}
+
+.carrito__opcion:has(input:focus-visible) {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+.carrito__tipo {
+  margin-left: auto;
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+
+.carrito__pagar {
+  width: 100%;
+}
+
+.carrito__barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 0;
+  border-radius: var(--radio-grande);
+  background: var(--color-oceano);
+  color: var(--color-texto-sobre-primario);
+  font: inherit;
+  box-shadow: var(--sombra-elevada);
+  cursor: pointer;
+  transition: background var(--transicion);
+}
+
+.carrito__barra:hover {
+  background: var(--color-oceano-oscuro);
+}
+
+.carrito__barra:focus-visible {
+  outline: 3px solid var(--color-arena);
+  outline-offset: 2px;
+}
+
+.carrito__accion {
+  font-weight: 700;
+  color: var(--color-arena);
+}

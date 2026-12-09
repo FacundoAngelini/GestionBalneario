@@ -27,6 +27,11 @@ export class PedidoService {
     return this.http.get<Pedido>(`${this.apiUrl}/${publicId}`);
   }
 
+  /** Pedidos del cliente logueado (solo CLIENTE; el cliente sale del token), del más nuevo al más viejo. */
+  misPedidos() {
+    return this.http.get<Pedido[]>(`${this.apiUrl}/mios`);
+  }
+
   /** ADMIN, GERENTE, CAJERO, MOZO y REPARTIDOR. Solo manda los filtros presentes. */
   listar(filtros: FiltrosPedidos = {}) {
     let params = new HttpParams();
@@ -41,7 +46,10 @@ export class PedidoService {
     return this.http.post<Pedido>(`${this.apiUrl}/mesa`, request);
   }
 
-  /** Pedido online a la carpa o sombrilla (CLIENTE): queda PENDIENTE_PAGO con linkPago de 10 minutos. */
+  /**
+   * Pedido online a la carpa o sombrilla (CLIENTE, con su propio clienteId): queda PENDIENTE_PAGO con linkPago de
+   * 10 minutos. Exige una reserva CONFIRMADA de ese lugar que incluya hoy (si no, 422).
+   */
   crearOnline(request: PedidoOnlineRequest) {
     return this.http.post<Pedido>(`${this.apiUrl}/lugar/online`, request);
   }

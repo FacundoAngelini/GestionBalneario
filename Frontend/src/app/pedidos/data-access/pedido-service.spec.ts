@@ -20,6 +20,13 @@ describe('PedidoService', () => {
 
   afterEach(() => http.verify());
 
+  it('lista los pedidos del cliente en /pedidos/mios', () => {
+    servicio.misPedidos().subscribe((lista) => expect(lista).toEqual([]));
+    const req = http.expectOne(`${URL}/mios`);
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
   it('pide un pedido por su publicId', () => {
     servicio.obtener(ID).subscribe();
     const req = http.expectOne(`${URL}/${ID}`);

@@ -45,6 +45,18 @@ public interface ReservaRepository extends JpaRepository<ReservaEntity, Long>, J
             @Param("fin") LocalDate fin,
             @Param("estados") List<EReservaEstado> estados);
 
+    /** Pedido online: el cliente tiene una reserva en ese estado que incluye el recurso y cubre la fecha. */
+    @Query("SELECT COUNT(r) > 0 FROM ReservaEntity r JOIN r.recursos rec " +
+            "WHERE r.cliente.publicId = :clienteId " +
+            "AND rec.publicId = :recursoId " +
+            "AND r.estadoReserva = :estado " +
+            "AND r.fechaInicio <= :fecha AND r.fechaFin >= :fecha")
+    boolean clienteTieneRecursoReservadoEn(
+            @Param("clienteId") UUID clienteId,
+            @Param("recursoId") UUID recursoId,
+            @Param("estado") EReservaEstado estado,
+            @Param("fecha") LocalDate fecha);
+
     /** Igual que clienteTieneAlojamientoQueCubre, pero ignorando una reserva (la que se está cancelando). */
    @Query("SELECT COUNT(r) > 0 FROM ReservaEntity r JOIN r.recursos rec " +
            "WHERE r.cliente.publicId = :clienteId " +

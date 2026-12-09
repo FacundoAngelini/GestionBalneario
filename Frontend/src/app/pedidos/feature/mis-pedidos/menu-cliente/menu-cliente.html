@@ -1,0 +1,63 @@
+<div class="menu-cliente">
+  @if (categorias().length > 1) {
+    <div class="vistas menu-cliente__categorias" role="group" aria-label="Categorías del menú">
+      <button type="button" class="chip" [attr.aria-pressed]="categoria() === 'TODAS'" (click)="categoria.set('TODAS')">
+        Todo
+      </button>
+      @for (c of categorias(); track c) {
+        <button type="button" class="chip" [attr.aria-pressed]="categoria() === c" (click)="categoria.set(c)">
+          {{ etiquetaCategoria[c] }}
+        </button>
+      }
+    </div>
+  }
+
+  @for (g of grupos(); track g.categoria) {
+    <section class="menu-cliente__grupo" [attr.aria-labelledby]="'categoria-' + g.categoria">
+      <h2 class="menu-cliente__categoria" [id]="'categoria-' + g.categoria">{{ etiquetaCategoria[g.categoria] }}</h2>
+      <ul class="menu-cliente__lista">
+        @for (p of g.productos; track p.publicId) {
+          <li class="menu-cliente__producto" [class.menu-cliente__producto--agotado]="!p.productoDisponible">
+            <div class="menu-cliente__foto">
+              @if (tieneFoto(p)) {
+                <img [src]="p.fotoUrl" [alt]="p.nombre" loading="lazy" (error)="fotoFallida(p)" />
+              } @else {
+                <div class="menu-cliente__reemplazo" data-reemplazo aria-hidden="true">
+                  <mat-icon>restaurant</mat-icon>
+                </div>
+              }
+            </div>
+            <div class="menu-cliente__cuerpo">
+              <h3 class="menu-cliente__nombre">{{ p.nombre }}</h3>
+              @if (p.productoDisponible) {
+                <p class="menu-cliente__precio">{{ formatoPrecio(p.precio) }}</p>
+              } @else {
+                <span class="estado estado--cerrada">Agotado</span>
+              }
+              <div class="menu-cliente__cantidad">
+                @if (cantidadDe(p) === 0) {
+                  <button type="button" class="btn btn--primary menu-cliente__agregar"
+                          [disabled]="deshabilitado() || !p.productoDisponible"
+                          [attr.aria-label]="'Agregar ' + p.nombre"
+                          (click)="sumar(p)">Agregar</button>
+                } @else {
+                  <button type="button" class="btn btn--secundario menu-cliente__boton"
+                          [disabled]="deshabilitado()"
+                          [attr.aria-label]="'Quitar uno de ' + p.nombre"
+                          (click)="restar(p)">−</button>
+                  <span class="menu-cliente__numero" aria-live="polite">{{ cantidadDe(p) }}</span>
+                  <button type="button" class="btn btn--primary menu-cliente__boton"
+                          [disabled]="deshabilitado() || !p.productoDisponible"
+                          [attr.aria-label]="'Agregar uno de ' + p.nombre"
+                          (click)="sumar(p)">+</button>
+                }
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="card vacio">Por ahora no hay productos disponibles.</p>
+  }
+</div>

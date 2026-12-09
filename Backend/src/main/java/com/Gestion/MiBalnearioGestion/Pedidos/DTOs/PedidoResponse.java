@@ -31,6 +31,12 @@ public class PedidoResponse {
     @Schema(description = "Fecha en la que se registró y dio de alta el pedido", example = "2026-06-16")
     private LocalDate fechaPedido;
 
+    @Schema(description = "Fecha y hora en que se creó el pedido", example = "2026-12-09T13:05:12")
+    private LocalDateTime fechaCreacion;
+
+    @Schema(description = "Solo pedido online sin pagar: hasta cuándo se puede pagar (creación + 10 minutos). Null en el resto", example = "2026-12-09T13:15:12")
+    private LocalDateTime vencimientoPago;
+
     @Schema(description = "Modalidad o tipo de pedido registrado", implementation = ETipoPedido.class)
     private ETipoPedido tipoPedido;
 
@@ -55,7 +61,7 @@ public class PedidoResponse {
     @Schema(description = "Nombre del cliente (null en pedidos de mesa o de mostrador)")
     private String clienteNombre;
 
-    @Schema(description = "URL de la pasarela de pagos externa generada para que el cliente pueda abonar el pedido en línea", example = "https://link.mercadopago.com.ar/checkout/v1/payment/123456")
+    @Schema(description = "Link de Mercado Pago del pedido online: al crearlo y en GET /pedidos/mios mientras no venció; null en el resto", example = "https://link.mercadopago.com.ar/checkout/v1/payment/123456")
     private String linkPago;
 
     @Schema(description = "Solo mesas: true si la cuenta está cerrada y no acepta más ítems")
