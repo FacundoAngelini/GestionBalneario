@@ -2,33 +2,21 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../../core/environments/environment';
-import { aIso, hoyIso } from '../../../core/utils/fechas';
+import { hoyIso } from '../../../core/utils/fechas';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import { PagoADevolver } from '../../data-access/pago-a-devolver-model';
 import { PagosADevolver } from './pagos-a-devolver';
 
 const URL = `${environment.apiUrl}/pagos/a-devolver`;
 
-// Acceso a los miembros protegidos que se prueban
+// Acceso a los miembros protegidos que se prueban (el formulario se prueba en formulario-devolucion.spec.ts)
 interface Prueba {
   origen: { set(v: string): void };
   visibles(): PagoADevolver[];
   verEstado(e: string): void;
   pedirDevolucion(p: PagoADevolver): void;
-  datos: { set(v: { fecha: string; monto: number | null; motivo: string }): void };
-  errorFecha(): string | null;
-  errorMonto(): string | null;
-  errorMotivo(): boolean;
-  formularioValido(): boolean;
-  confirmar(): void;
+  registrandoId(): string | null;
   origenTexto(p: PagoADevolver): string;
-  fechaMinima(): Date | null;
-  fechaMaxima(): Date | null;
-  fechaElegida(): Date | null;
-  rangoFechas(): string;
-  elegirFecha(f: Date | null): void;
-  largoMotivo(): number;
-  esParcial(): boolean;
   montoTexto(m: number | null, moneda?: string | null): string;
 }
 
@@ -136,106 +124,53 @@ describe('PagosADevolver', () => {
     expect(texto).not.toContain('Registrar devolución');
   });
 
-  describe('formulario de devolución', () => {
+  describe('formulario de devolución (componente compartido)', () => {
     const p = pago();
 
-    beforeEach(() => {
+    beforeEach(async () => {
       pedidoDeLista().flush([p]);
       prueba.pedirDevolucion(p);
+      fixture.detectChanges();
+      await fixture.whenStable();
     });
 
-    it('arranca con hoy y el monto del pago; sin motivo no se puede confirmar', () => {
-      expect(prueba.errorFecha()).toBeNull();
-      expect(prueba.errorMonto()).toBeNull();
-      expect(prueba.formularioValido()).toBe(false);
-      prueba.datos.set({ fecha: hoyIso(), monto: 1500, motivo: 'Devuelto desde el panel' });
-      expect(prueba.formularioValido()).toBe(true);
+    /** Completa el formulario desde la pantalla, como lo haría el usuario. */
+    const completarYConfirmar = (motivo: string): void => {
+      const el = fixture.nativeElement as HTMLElement;
+      const textarea = el.querySelector<HTMLTextAreaElement>('textarea')!;
+      textarea.value = motivo;
+      textarea.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      const confirmar = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+        b.textContent?.includes('Confirmar devolución'),
+      )!;
+      confirmar.click();
+    };
+
+    it('se abre dentro de la tarjeta del pago', () => {
+      expect(prueba.registrandoId()).toBe('p1');
+      expect(fixture.nativeElement.querySelector('app-formulario-devolucion')).not.toBeNull();
     });
 
-    it('acepta una devolución parcial y la fecha del pago', () => {
-      prueba.datos.set({ fecha: ayer(), monto: 500.5, motivo: 'Parcial acordada' });
-      expect(prueba.formularioValido()).toBe(true);
-    });
-
-    it.each([
-      ['monto mayor al del pago', { monto: 1500.01 }],
-      ['monto 0', { monto: 0 }],
-      ['monto vacío', { monto: null }],
-      ['más de 2 decimales', { monto: 10.123 }],
-    ])('rechaza %s', (_, cambio: { monto: number | null }) => {
-      prueba.datos.set({ fecha: hoyIso(), motivo: 'Motivo válido', ...cambio });
-      expect(prueba.errorMonto()).toBeTruthy();
-      expect(prueba.formularioValido()).toBe(false);
-    });
-
-    it('rechaza una fecha futura o anterior al pago', () => {
-      prueba.datos.set({ fecha: '2999-01-01', monto: 1500, motivo: 'Motivo válido' });
-      expect(prueba.errorFecha()).toContain('futura');
-      prueba.datos.set({ fecha: '2000-01-01', monto: 1500, motivo: 'Motivo válido' });
-      expect(prueba.errorFecha()).toContain('anterior');
-      expect(prueba.formularioValido()).toBe(false);
-    });
-
-    it('el calendario va desde el día en que entró el pago hasta hoy', () => {
-      expect(aIso(prueba.fechaMinima()!)).toBe(ayer());
-      expect(aIso(prueba.fechaMaxima()!)).toBe(hoyIso());
-      expect(prueba.rangoFechas()).toContain('y hoy');
-    });
-
-    it('elegir un día en el calendario actualiza la fecha', () => {
-      const [y, m, d] = ayer().split('-').map(Number);
-      prueba.elegirFecha(new Date(y, m - 1, d));
-      expect(aIso(prueba.fechaElegida()!)).toBe(ayer());
-      expect(prueba.errorFecha()).toBeNull();
-      prueba.datos.set({ fecha: ayer(), monto: 1500, motivo: 'Devuelto desde el panel' });
-      expect(prueba.formularioValido()).toBe(true);
-      prueba.elegirFecha(null);
-      expect(prueba.errorFecha()).toContain('obligatoria');
-    });
-
-    it('cuenta el motivo sin los espacios de los extremos', () => {
-      prueba.datos.set({ fecha: hoyIso(), monto: 1500, motivo: '  hola mundo  ' });
-      expect(prueba.largoMotivo()).toBe(10);
-    });
-
-    it('avisa cuando la devolución es parcial', () => {
-      prueba.datos.set({ fecha: hoyIso(), monto: 1500, motivo: '' });
-      expect(prueba.esParcial()).toBe(false);
-      prueba.datos.set({ fecha: hoyIso(), monto: 500, motivo: '' });
-      expect(prueba.esParcial()).toBe(true);
-    });
-
-    it('rechaza un motivo corto', () => {
-      prueba.datos.set({ fecha: hoyIso(), monto: 1500, motivo: 'ok' });
-      expect(prueba.errorMotivo()).toBe(true);
-      expect(prueba.formularioValido()).toBe(false);
-      prueba.confirmar();
-      expect(http.match(`${URL}/p1/devolucion`)).toEqual([]);
-    });
-
-    it('confirmar manda el PUT con el motivo sin espacios y quita la tarjeta', () => {
-      prueba.datos.set({ fecha: hoyIso(), monto: 1500, motivo: '  Devuelto desde el panel  ' });
-      prueba.confirmar();
-
+    it('al registrarla quita la tarjeta', () => {
+      completarYConfirmar('Devuelto desde el panel');
       const req = http.expectOne(`${URL}/p1/devolucion`);
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual({ fecha: hoyIso(), monto: 1500, motivo: 'Devuelto desde el panel' });
       req.flush(pago({ estado: 'DEVUELTO' }));
+      expect(prueba.registrandoId()).toBeNull();
       expect(prueba.visibles()).toEqual([]);
     });
 
     it('si otra persona ya la registró (409) avisa y recarga la lista', () => {
-      prueba.datos.set({ fecha: hoyIso(), monto: 1500, motivo: 'Devuelto desde el panel' });
-      prueba.confirmar();
-
+      completarYConfirmar('Devuelto desde el panel');
       http.expectOne(`${URL}/p1/devolucion`).flush(
         { message: 'La entidad ya existe: Este pago ya figura como devuelto' },
         { status: 409, statusText: 'Conflict' },
       );
       expect(avisar).toHaveBeenCalledWith('error', 'No se pudo registrar la devolución', expect.stringContaining('ya figura como devuelto'));
+      expect(prueba.registrandoId()).toBeNull();
       pedidoDeLista().flush([]);
       expect(prueba.visibles()).toEqual([]);
     });
   });
 });
-

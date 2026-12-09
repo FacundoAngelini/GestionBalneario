@@ -33,6 +33,8 @@ export const ROUTE_SEGMENTS = {
   clientes: 'clientes',
   //galería del balneario
   galeria: 'galeria',
+  //pagos (C.7: ADMIN, GERENTE, ADMINISTRACION y CAJERO)
+  pagos: 'pagos',
   //pagos a devolver (ADMIN y GERENTE)
   pagosADevolver: 'pagos-a-devolver',
   //vuelta de Mercado Pago (fijas en mp.backurl de application.yaml)

@@ -361,30 +361,6 @@ public class PagoService implements IPagoService {
                 .build();
     }
 
-    @Transactional(readOnly = true)
-    @Override
-    public List<PagoResponseDTO> buscarPagosConFiltros(EestadoPago estado,
-                                                       MetodoPago metodo,
-                                                       Double montoMin,
-                                                       Double montoMax,
-                                                       LocalDate fechaDesde,
-                                                       LocalDate fechaHasta) {
-        PredicateSpecification<PagoEntity> spec =
-                PredicateSpecification.allOf(
-                        PagoSpecification.estadoIgual(estado),
-                        PagoSpecification.metodoPagoIgual(metodo),
-                        PagoSpecification.montoMenorOIgual(montoMax),
-                        PagoSpecification.montoMayorOIgual(montoMin),
-                        PagoSpecification.fechaPagoDesde(fechaDesde),
-                        PagoSpecification.fechaPagoHasta(fechaHasta)
-                );
-
-        return pagoRepository.findAll(spec)
-                .stream()
-                .map(pagoMapper::toDTO)
-                .toList();
-    }
-
     @Transactional
     @Override
     public void cancelarPagoYReserva(UUID reservaPublicId) {

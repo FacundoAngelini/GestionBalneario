@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,4 +39,15 @@ public interface IPagoADevolverRepository extends JpaRepository<PagoADevolverEnt
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM PagoADevolverEntity p WHERE p.publicId = :publicId")
     Optional<PagoADevolverEntity> bloquearPorPublicId(@Param("publicId") UUID publicId);
+
+    /**
+     * Cuántos pagos a devolver tiene cada pago, por estado (C.7). Cada fila: id del pago, estado, cantidad.
+     * Una sola consulta por página del listado.
+     */
+    @Query("SELECT d.pago.id, d.estado, COUNT(d) FROM PagoADevolverEntity d "
+            + "WHERE d.pago.id IN :pagoIds GROUP BY d.pago.id, d.estado")
+    List<Object[]> contarPorPagoYEstado(@Param("pagoIds") Collection<Long> pagoIds);
+
+    /** Pagos a devolver de un pago (detalle de C.7), el más nuevo primero. */
+    List<PagoADevolverEntity> findByPago_IdOrderByFechaRegistroDesc(Long pagoId);
 }

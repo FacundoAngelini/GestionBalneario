@@ -6,6 +6,7 @@ import {
   ROLES,
   ROLES_GESTION_EMPLEADOS,
   ROLES_PERSONAL,
+  ROLES_VER_PAGOS,
   ROLES_VER_RESERVAS,
 } from '../../auth/data-access/roles.constants';
 
@@ -65,6 +66,12 @@ export class MenuLateral {
       icono: 'photo_library',
       ruta: `/${ROUTE_SEGMENTS.galeria}`,
       roles: [ROLES.ADMIN, ROLES.GERENTE],
+    },
+    {
+      etiqueta: 'Pagos',
+      icono: 'payments',
+      ruta: `/${ROUTE_SEGMENTS.pagos}`,
+      roles: ROLES_VER_PAGOS,
     },
     {
       etiqueta: 'Pagos a devolver',
