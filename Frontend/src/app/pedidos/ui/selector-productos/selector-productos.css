@@ -1,0 +1,87 @@
+.selector {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.selector__categorias {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  padding-bottom: var(--espacio-1);
+}
+
+.selector__categorias .chip {
+  flex-shrink: 0;
+}
+
+.selector__grupo {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.selector__categoria {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.selector__lista {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.selector__producto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-sm);
+  background: var(--color-superficie);
+}
+
+.selector__producto--agotado {
+  background: var(--color-superficie-secundaria);
+}
+
+.selector__datos {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.selector__nombre {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.selector__precio {
+  color: var(--color-texto-suave);
+}
+
+.selector__cantidad {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  flex-shrink: 0;
+}
+
+/* Botones grandes: se usan de pie con el celular */
+.selector__boton {
+  min-width: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.selector__numero {
+  min-width: 1.5rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.selector__resumen {
+  margin: 0;
+  font-weight: 600;
+}

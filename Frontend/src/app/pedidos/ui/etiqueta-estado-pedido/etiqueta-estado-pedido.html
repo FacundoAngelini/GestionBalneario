@@ -1,0 +1,10 @@
+@if (pago()) {
+  <span [class]="'estado ' + clasePago()">
+    <span class="solo-lector">Pago: </span>{{ textoPago() }}
+  </span>
+}
+@if (cocina()) {
+  <span [class]="'estado ' + claseCocina()">
+    <span class="solo-lector">Cocina: </span>{{ textoCocina() }}
+  </span>
+}

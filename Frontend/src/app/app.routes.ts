@@ -89,6 +89,11 @@ export const routes: Routes = [
         path: ROUTE_SEGMENTS.configuracion,
         loadChildren: () => import('./configuracion/configuracion.routes').then(m => m.configuracionRoutes)
       },
+      // Pedidos: cada pantalla por rol se completa en pedidos/feature, sin tocar este archivo
+      {
+        path: ROUTE_SEGMENTS.pedidos,
+        loadChildren: () => import('./pedidos/pedidos.routes').then(m => m.pedidosRoutes)
+      },
       ...pagosRoutes
     ]
   },

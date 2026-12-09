@@ -1,0 +1,26 @@
+<div class="dialogo-cabecera">
+  <mat-icon class="dialogo-icono" aria-hidden="true">payments</mat-icon>
+  <h2 mat-dialog-title>Cobrar en efectivo</h2>
+</div>
+
+<mat-dialog-content class="cobro">
+  <p class="cobro__lugar">
+    <strong>{{ lugar }}</strong> · Pedido <span class="codigo">{{ codigo }}</span>
+  </p>
+
+  <app-resumen-cuenta [lineas]="lineas" [total]="data.pedido.total" />
+
+  @if (conDescuento(); as total) {
+    <p class="cobro__a-cobrar">
+      Con el descuento por efectivo ({{ data.descuentoPorcentaje }} %):
+      <strong>{{ formatoPrecio(total) }}</strong>
+    </p>
+  } @else {
+    <p class="aviso">Se aplica el descuento por efectivo configurado. El total final sale en el ticket.</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button matButton="outlined" type="button" (click)="cerrar(false)">Cancelar</button>
+  <button matButton="filled" type="button" (click)="cerrar(true)">Cobrar en efectivo</button>
+</mat-dialog-actions>

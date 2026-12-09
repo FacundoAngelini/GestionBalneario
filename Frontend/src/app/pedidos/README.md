@@ -1,0 +1,170 @@
+# Frontend de pedidos: base compartida (F.0)
+
+Base para que varias personas hagan en paralelo las pantallas de mozo, cocinero, repartidor, cajero y cliente sin tocar los mismos archivos. Antes de empezar, leé `docs/flujos.md` (secciones 2, 3 y 4) y `docs/roles-y-permisos.md`.
+
+## Quién toca qué
+
+| Carpeta | Qué hay | Quién la toca |
+| --- | --- | --- |
+| `feature/mesas/` | Pantalla del mozo (`/pedidos/mesas`) | Quien hace mozo |
+| `feature/cocina/` | Pantalla del cocinero (`/pedidos/cocina`) | Quien hace cocina |
+| `feature/reparto/` | Pantalla del repartidor (`/pedidos/reparto`) | Quien hace reparto |
+| `feature/caja/` | Pantalla del cajero (`/pedidos/caja`) | Quien hace caja |
+| `feature/mis-pedidos/` | Pantalla del cliente (`/pedidos/mis-pedidos`) | Quien hace cliente |
+| `data-access/`, `ui/`, `pedidos.routes.ts` | Lo compartido | Nadie sin acordarlo: cambiar un contrato rompe a los demás |
+
+- No hace falta tocar `app.routes.ts`, `pedidos.routes.ts` ni el menú: las rutas, el `roleGuard` y los ítems del menú ya están.
+- Si una pantalla necesita un componente propio, va dentro de su carpeta (`feature/cocina/columna-cocina/…`). Si después lo quiere usar otra pantalla, se pasa a `ui/` de común acuerdo.
+- Mobile first: mozo, repartidor y cocinero usan la pantalla de pie, con el celular. Las pantallas del personal se ven como panel de control; la del cliente, más cálida.
+
+## Rutas y roles
+
+| Ruta | Roles (`roles.constants.ts`) | Notas |
+| --- | --- | --- |
+| `/pedidos/mesas` | `ROLES_PEDIDOS_MESAS`: MOZO, CAJERO, GERENTE, ADMIN | El cajero tiene las mismas acciones que el mozo |
+| `/pedidos/cocina` | `ROLES_PEDIDOS_COCINA`: COCINERO, GERENTE, ADMIN | |
+| `/pedidos/reparto` | `ROLES_PEDIDOS_REPARTO`: REPARTIDOR, CAJERO, GERENTE, ADMIN | El cajero tiene las mismas acciones que el repartidor |
+| `/pedidos/caja` | `ROLES_PEDIDOS_CAJA`: CAJERO, GERENTE, ADMIN | |
+| `/pedidos/mis-pedidos` | `ROLES_PEDIDOS_CLIENTE`: CLIENTE | |
+
+La única diferencia de acciones dentro de una misma pantalla: en **reparto**, un pedido que paga al entregar y no se cobró lo cancelan solo `ROLES_CANCELAN_PEDIDO_REPARTO` (CAJERO, GERENTE, ADMIN). El repartidor recibe 403 (`PedidoService.cancelarPedido`). Mostrá el botón con `auth.tieneAlgunRol(ROLES_CANCELAN_PEDIDO_REPARTO)`.
+
+## Modelos (`data-access/pedido-model.ts`)
+
+Son copias exactas de los DTO del backend. Si cambia un DTO, se cambia acá y en este README.
+
+| Tipo | Backend |
+| --- | --- |
+| `EstadoPedido`: `PENDIENTE_PAGO \| CONFIRMADO \| PREPARANDO \| ENTREGADO \| CANCELADO` | `EEstadoPedido` (pago) |
+| `EstadoCocina`: `PENDIENTE \| PREPARANDO \| LISTO \| ENTREGADO` | `EEstadoCocina` |
+| `TipoPedido`: `CARPA \| SOMBRILLA \| MESA`; `TipoLugar`: `CARPA \| SOMBRILLA` | `ETipoPedido` |
+| `MetodoCobroPedido`: `EFECTIVO \| MERCADO_PAGO` | `MetodoPago` admitido en pedidos |
+| `Pedido`, `DetallePedido` | `PedidoResponse`, `DetallePedidoResponse` |
+| `DetallePedidoRequest { cantidad, productoId }` | `DetallePedidoRequest` |
+| `PedidoMesaRequest`, `PedidoOnlineRequest`, `PedidoPresencialRequest` | `PedidoLugarDTO` (la mesa va en `recursoPublicId`) |
+| `PedidoPresencialResponse { pedido, ticket \| null }` | `PedidoPresencialResponse` |
+| `TicketPedido`, `LineaTicket` | `TicketPedidoDTO`, `TicketPedidoDTO.Linea` |
+| `CobroMesaRequest`, `CancelarPagadoRequest` (motivo de `MIN_MOTIVO_CANCELACION` a `MAX_MOTIVO_CANCELACION`) | `CobroMesaRequest`, `CancelarPedidoPagadoDTO` |
+| `Mesa` | `MesaDTO` |
+| `PagoPedido` (ojo: el campo se llama `eestadoPago`) | `PagoDTO` |
+
+Etiquetas y clases: `ETIQUETA_ESTADO_PEDIDO`, `CLASE_ESTADO_PEDIDO`, `ETIQUETA_ESTADO_COCINA`, `CLASE_ESTADO_COCINA`, `ETIQUETA_TIPO_PEDIDO`, `ETIQUETA_METODO_COBRO_PEDIDO` y `codigoPedido(publicId)` (8 caracteres). Las clases usan `.estado--*` de `styles.css`.
+
+## Servicios (`data-access/`)
+
+El JWT lo pone el interceptor. Todos devuelven `Observable`.
+
+**`PedidoService`**
+```ts
+obtener(publicId): Observable<Pedido>
+listar(filtros?: FiltrosPedidos): Observable<Pedido[]>              // GET /pedidos?tipoPedido&estadoPedido&fecha
+crearMesa(req: PedidoMesaRequest): Observable<Pedido>               // POST /pedidos/mesa
+crearOnline(req: PedidoOnlineRequest): Observable<Pedido>           // POST /pedidos/lugar/online (linkPago, 10 min)
+crearPresencial(req: PedidoPresencialRequest): Observable<PedidoPresencialResponse>
+agregarDetalle(pedidoId, req: DetallePedidoRequest): Observable<DetallePedido>
+quitarDetalle(detalleId): Observable<void>
+cocina(): Observable<Pedido[]>
+reparto(): Observable<Pedido[]>
+marcarPreparando(id) / marcarListo(id) / marcarEntregado(id): Observable<Pedido>
+cancelar(id): Observable<void>                                      // sin pagar
+cancelarPagado(id, motivo): Observable<void>                        // pagado: queda en pagos a devolver
+```
+
+**`CuentaMesaService`**
+```ts
+listarMesas(): Observable<Mesa[]>                                   // GET /recursos-mesas
+cuentaAbierta(numero): Observable<Pedido>                           // 404 = la mesa no tiene cuenta abierta
+cerrarCuenta(id) / reabrirCuenta(id): Observable<Pedido>
+historial(numero, fecha?): Observable<Pedido[]>
+```
+
+**`CobroPedidoService`**
+```ts
+cobrarMesa(id, metodo: MetodoCobroPedido): Observable<TicketPedido> // exige la cuenta cerrada
+cobrarEfectivo(id): Observable<TicketPedido>                         // 409 si ya está cobrado
+ticket(id): Observable<TicketPedido>                                 // reimprimir
+pagoDelPedido(id): Observable<PagoPedido>                            // GET /pagos/pedido/{id}
+```
+
+## Errores (`data-access/errores-pedido.ts`)
+
+```ts
+mensajeErrorPedido(e: HttpErrorResponse, accion: AccionPedido): string
+ErroresPedido.mostrar(e, accion): Promise<void>   // abre shared/mensaje-dialog con TITULO_ERROR_PEDIDO[accion]
+```
+`AccionPedido`: `cargar`, `crear`, `agregarProducto`, `quitarProducto`, `cambiarEstadoCocina`, `entregar`, `cancelar`, `cancelarPagado`, `cuentaMesa`, `cerrarCuenta`, `reabrirCuenta`, `cobrar`, `ticket`.
+
+- **401:** no muestra nada, porque `errorInterceptor` ya avisa que la sesión venció.
+- **403:** "No tenés permiso para hacer esto con este pedido." (alcance por lugar).
+- **404:** el texto depende de la acción. Por ejemplo, `cuentaMesa` dice "La mesa no tiene una cuenta abierta".
+- **400, 409 y 422:** el mensaje del backend sin el prefijo del handler. Los mensajes técnicos o de validación de campos se reemplazan por un texto de respaldo.
+- **5xx y sin conexión:** un mensaje genérico.
+
+## Actualización automática (`data-access/actualizacion-periodica.ts`)
+
+```ts
+actualizacionPeriodica<T>(fuente: () => Observable<T>, { intervaloMs, activa?: Signal<boolean> })
+  → { datos, cargando, error, ultimaActualizacion, pausada, refrescar() }
+```
+- Se llama en el constructor del componente.
+- Consulta al entrar y después cada `intervaloMs`.
+- Con la pestaña oculta se pausa, y al volver consulta enseguida.
+- No superpone consultas, un error no corta el ciclo y se limpia sola al destruir el componente.
+- Los intervalos están en `pedidos.constants.ts`: `INTERVALO_COCINA_MS` (10 s), `INTERVALO_REPARTO_MS` (15 s), `INTERVALO_MESAS_MS` y `INTERVALO_CAJA_MS` (20 s).
+- Después de una acción, llamá a `refrescar()` para ver el cambio sin esperar.
+
+## Componentes (`ui/`)
+
+| Componente | Uso |
+| --- | --- |
+| `EtiquetaEstadoPedido` | `<app-etiqueta-estado-pedido [pago]="p.estadoPedido" [cocina]="p.estadoCocina" [pagaAlEntregar]="p.pagaAlEntregar" />` |
+| `TarjetaPedido` | `<app-tarjeta-pedido [pedido]="p" [procesando]="id() === p.publicId" [mostrarDetalle]="true"><div acciones>…botones…</div></app-tarjeta-pedido>` |
+| `SelectorProductos` | `<app-selector-productos [productos]="lista" [(seleccion)]="seleccion" [deshabilitado]="false" />`. La lista la elige la pantalla: `ProductoService.disponibles()` para el cliente, `ProductoService.listar()` para el personal. `aDetallesRequest(seleccion)` arma `pedidos` para el backend. |
+| `ResumenCuenta` | `<app-resumen-cuenta [lineas]="lineasDePedido(p)" [total]="p.total" [editable]="!p.cuentaCerrada" [quitando]="clave" (quitar)="quitar($event)" />`. Con una selección: `lineasDeSeleccion(sel)` y sin `total`, que se suma solo (`totalDeLineas`). Al quitar emite el publicId del detalle. |
+| `TicketPedidoVista` | `<app-ticket-pedido [ticket]="t" />`. El botón "Imprimir" usa `window.print()`. Va dentro de la página, nunca en un diálogo, porque la impresión los oculta. Lo que no deba imprimirse lleva `class="no-imprimir"`. |
+| `CobroEfectivo` (servicio) y `ConfirmarCobroEfectivo` (diálogo) | `const ticket = await cobroEfectivo.cobrar(pedido, descuentoPorcentaje?)`. Confirma, cobra, muestra el error si falla y devuelve `TicketPedido \| null`. Con `null`, recargá la lista. |
+
+Ejemplo, lista de cocina:
+```ts
+export class Cocina {
+  private readonly pedidos = inject(PedidoService);
+  private readonly errores = inject(ErroresPedido);
+  protected readonly lista = actualizacionPeriodica(() => this.pedidos.cocina(), { intervaloMs: INTERVALO_COCINA_MS });
+  protected readonly procesando = signal<string | null>(null);
+
+  protected marcarListo(p: Pedido): void {
+    this.procesando.set(p.publicId);
+    this.pedidos.marcarListo(p.publicId).subscribe({
+      next: () => { this.procesando.set(null); this.lista.refrescar(); },
+      error: (e: HttpErrorResponse) => { this.procesando.set(null); void this.errores.mostrar(e, 'cambiarEstadoCocina'); this.lista.refrescar(); },
+    });
+  }
+}
+```
+
+Ejemplo, cobro en efectivo con ticket:
+```ts
+protected readonly ticket = signal<TicketPedido | null>(null);
+protected async cobrar(p: Pedido): Promise<void> {
+  const ticket = await this.cobroEfectivo.cobrar(p);
+  if (ticket) this.ticket.set(ticket);   // y en el template: <app-ticket-pedido [ticket]="t" />
+  this.lista.refrescar();
+}
+```
+
+## Reglas para recordar
+
+- **Pago y cocina son estados separados.** Un pedido online entra a cocina solo pagado. Sin pagar entran solo las mesas y los pedidos para llevar con `pagaAlEntregar`.
+- **Alcance por lugar:** el mozo opera solo mesas y el repartidor solo carpas y sombrillas. Fuera de eso, 403.
+- **Paga al entregar:** se cobra (`cobrarEfectivo`) antes de marcarlo entregado; si no, 400.
+- **Cuenta de mesa:** se agregan o quitan productos solo con la cuenta abierta y sin cobrar. Se cobra solo con la cuenta cerrada. Un pedido de carpa o sombrilla no se edita: se cancela y se carga de nuevo.
+- **Descuento por efectivo:** lo pone el backend. Ningún cobro manda porcentaje ni monto. Cajero, mozo y repartidor no pueden leerlo (`GET /configuracion/pagos`), así que el diálogo de cobro avisa que el total final sale en el ticket.
+- **Errores y confirmaciones:** van en `shared/mensaje-dialog` (`Dialogos`, `ErroresPedido`). Los avisos cortos de éxito, en snackbar, como en Gestión de reservas.
+
+## Pendientes del backend (detectados en F.0, sin resolver)
+
+1. **`PedidoResponse` no trae la hora:** `fechaPedido` es solo la fecha. Cocina y reparto no pueden mostrar cuánto hace que entró un pedido.
+2. **El cliente no tiene un endpoint para listar sus pedidos:** `GET /pedidos` es solo del personal. Lo necesita `feature/mis-pedidos`, también para mostrar sus devoluciones de pedidos.
+3. **El cajero no puede listar carpas ni sombrillas:** `GET /recursos-carpas` y `GET /recursos-sombrillas` son solo de ADMIN, GERENTE y ADMINISTRACION. Lo necesita para el pedido para llevar.
+4. **Seguridad:** `POST /pedidos/lugar/online` toma `clienteId` del body y no verifica `esElPropioCliente`. Tampoco valida que el cliente tenga reservada esa carpa o sombrilla.
+5. **Descuento por efectivo:** falta decidir si cajero, mozo y repartidor pueden leerlo para mostrar el total antes de cobrar.

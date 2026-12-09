@@ -43,6 +43,13 @@ export const ROUTE_SEGMENTS = {
   pagoExitoso: 'pago-exitoso',
   pagoFallido: 'pago-fallido',
   pagoPendiente: 'pago-pendiente',
+  //pedidos (F.0): una pantalla por rol bajo /pedidos
+  pedidos: 'pedidos',
+  mesas: 'mesas',
+  cocina: 'cocina',
+  reparto: 'reparto',
+  caja: 'caja',
+  misPedidos: 'mis-pedidos',
 
 
   unauthorized: 'no-autorizado'

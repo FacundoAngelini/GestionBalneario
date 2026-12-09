@@ -1,0 +1,51 @@
+<div class="selector">
+  @if (categorias().length > 1) {
+    <div class="vistas selector__categorias" role="group" aria-label="Categorías">
+      <button type="button" class="chip" [attr.aria-pressed]="categoria() === 'TODAS'" (click)="categoria.set('TODAS')">
+        Todas
+      </button>
+      @for (c of categorias(); track c) {
+        <button type="button" class="chip" [attr.aria-pressed]="categoria() === c" (click)="categoria.set(c)">
+          {{ etiquetaCategoria[c] }}
+        </button>
+      }
+    </div>
+  }
+
+  @for (g of grupos(); track g.categoria) {
+    <section class="selector__grupo">
+      <h3 class="selector__categoria">{{ etiquetaCategoria[g.categoria] }}</h3>
+      <ul class="selector__lista">
+        @for (p of g.productos; track p.publicId) {
+          <li class="selector__producto" [class.selector__producto--agotado]="!p.productoDisponible">
+            <div class="selector__datos">
+              <span class="selector__nombre">{{ p.nombre }}</span>
+              @if (p.productoDisponible) {
+                <span class="selector__precio">{{ formatoPrecio(p.precio) }}</span>
+              } @else {
+                <span class="estado estado--cerrada">Agotado</span>
+              }
+            </div>
+            <div class="selector__cantidad">
+              <button type="button" class="btn btn--secundario selector__boton"
+                      [disabled]="deshabilitado() || cantidadDe(p) === 0"
+                      [attr.aria-label]="'Quitar uno de ' + p.nombre"
+                      (click)="restar(p)">−</button>
+              <span class="selector__numero" aria-live="polite">{{ cantidadDe(p) }}</span>
+              <button type="button" class="btn btn--primary selector__boton"
+                      [disabled]="deshabilitado() || !p.productoDisponible"
+                      [attr.aria-label]="'Agregar uno de ' + p.nombre"
+                      (click)="sumar(p)">+</button>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="vacio">No hay productos para mostrar.</p>
+  }
+
+  @if (cantidadTotal() > 0) {
+    <p class="selector__resumen" aria-live="polite">{{ cantidadTotal() }} producto(s) elegido(s)</p>
+  }
+</div>
