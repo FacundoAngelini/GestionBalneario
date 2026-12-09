@@ -99,3 +99,46 @@
     width: auto;
   }
 }
+.forma-pago {
+  display: grid;
+  gap: var(--espacio-3);
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.forma-pago__opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  cursor: pointer;
+  transition: border-color var(--transicion);
+}
+
+.forma-pago__opcion > span {
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.forma-pago__opcion:has(input:checked) {
+  border-color: var(--color-turquesa);
+  background: var(--color-info-fondo);
+}
+
+.forma-pago__opcion:has(input:focus-visible) {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+.forma-pago__opcion--deshabilitada {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.forma-pago__opcion input {
+  margin-top: var(--espacio-1);
+  accent-color: var(--color-turquesa);
+}

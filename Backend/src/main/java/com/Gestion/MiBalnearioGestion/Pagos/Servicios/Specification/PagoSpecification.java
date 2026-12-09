@@ -1,9 +1,21 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Specification;
 
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EEstadoDevolucion;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EFiltroEstadoPago;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.ETipoPago;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoADevolverEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoPedidoLugarEntity;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoReservaEntity;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.PredicateSpecification;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
 
@@ -55,5 +67,47 @@ public class PagoSpecification {
         return (root, cb) -> fechaHasta == null
                 ? cb.conjunction()
                 : cb.lessThanOrEqualTo(root.get("fechaPago"), fechaHasta);
+    }
+
+    /** RESERVA o PEDIDO según la subclase del pago (herencia JOINED). Null: sin filtro. */
+    public static Specification<PagoEntity> tipoIgual(ETipoPago tipo) {
+        return (root, query, cb) -> {
+            if (tipo == null) {
+                return cb.conjunction();
+            }
+            Class<? extends PagoEntity> clase = tipo == ETipoPago.RESERVA
+                    ? PagoReservaEntity.class
+                    : PagoPedidoLugarEntity.class;
+            return cb.equal(root.type(), clase);
+        };
+    }
+
+    /** Filtro de estado del listado (C.7): estado del pago o estado de sus pagos a devolver. */
+    public static Specification<PagoEntity> estadoFiltro(EFiltroEstadoPago filtro) {
+        return (root, query, cb) -> {
+            if (filtro == null) {
+                return cb.conjunction();
+            }
+            return switch (filtro) {
+                case APROBADO -> cb.equal(root.get("eestadoPago"), EestadoPago.PAGADO);
+                case PENDIENTE -> root.get("eestadoPago").in(EestadoPago.PENDIENTE, EestadoPago.EN_PROCESO);
+                case ANULADO -> cb.equal(root.get("eestadoPago"), EestadoPago.ANULADO);
+                case RECHAZADO -> cb.equal(root.get("eestadoPago"), EestadoPago.RECHAZADO);
+                case A_DEVOLVER -> cb.exists(devoluciones(root, query, cb, EEstadoDevolucion.PENDIENTE));
+                case DEVUELTO -> cb.and(
+                        cb.exists(devoluciones(root, query, cb, EEstadoDevolucion.DEVUELTO)),
+                        cb.not(cb.exists(devoluciones(root, query, cb, EEstadoDevolucion.PENDIENTE))));
+            };
+        };
+    }
+
+    /** Pagos a devolver de este pago con el estado indicado. */
+    private static Subquery<Long> devoluciones(Root<PagoEntity> root, CriteriaQuery<?> query,
+                                               CriteriaBuilder cb, EEstadoDevolucion estado) {
+        Subquery<Long> sub = query.subquery(Long.class);
+        Root<PagoADevolverEntity> d = sub.from(PagoADevolverEntity.class);
+        Predicate mismoPago = cb.equal(d.get("pago"), root);
+        sub.select(d.get("id")).where(mismoPago, cb.equal(d.get("estado"), estado));
+        return sub;
     }
 }

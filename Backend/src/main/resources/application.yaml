@@ -62,12 +62,15 @@ jwt:
 mp:
   accesstoken: ${MP_ACCESS_TOKEN}
   webhook: "${MP_WEBHOOK_URL}/api/v1/public/webhooks/mercadopago"
+  # Clave secreta de la aplicación (Tus integraciones → Webhooks). Sin ella se rechazan todos los avisos de pago.
+  webhook-secret: ${MP_WEBHOOK_SECRET:}
+  # Validar la firma x-signature del webhook. Poner false SOLO para pruebas locales a mano (queda un aviso en el log).
+  webhook-validar-firma: ${MP_WEBHOOK_VALIDAR_FIRMA:true}
+  # Pantallas del frontend a las que vuelve el cliente; se les agrega ?tipo=reserva|pedido&id=<publicId>
   backurl:
     success: "${MP_REDIRECT_URL}/pago-exitoso"
     failure: "${MP_REDIRECT_URL}/pago-fallido"
-  backurls:
-    success: "${MP_REDIRECT_URL}/pago-exitoso"
-    failure: "${MP_REDIRECT_URL}/pago-fallido"
+    pending: "${MP_REDIRECT_URL}/pago-pendiente"
 
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME}

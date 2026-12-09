@@ -14,7 +14,7 @@ export type ReservaEstado =
 export const ESTADOS_ACTIVOS: ReservaEstado[] = ['PENDIENTE', 'CONFIRMADA'];
 
 export const ETIQUETA_ESTADO_RESERVA: Record<ReservaEstado, string> = {
-  PENDIENTE: 'Pendiente de confirmación',
+  PENDIENTE: 'Pendiente de pago',
   CONFIRMADA: 'Confirmada',
   CANCELADA: 'Cancelada',
   FINALIZADA: 'Finalizada',
@@ -31,13 +31,19 @@ export const CLASE_ESTADO: Record<ReservaEstado, string> = {
   VENCIDA: 'estado--cerrada',
 };
 
-export const HORAS_PARA_CONFIRMAR = 48;
 export const HORAS_PARA_CANCELAR = 48;
+
+//* Plazos de pago (los mismos del backend: ReservaServicio)
+
+/** Minutos para pagar online con Mercado Pago (ADR 0001). */
+export const MINUTOS_PAGO_ONLINE = 15;
+/** Pagar en el balneario solo se puede si la reserva empieza dentro de estos días (ADR 0007). */
+export const DIAS_ANTICIPACION_PAGO_EN_BALNEARIO = 2;
 
 //* Textos
 
 export const TEXTO_PAGO =
-  'El cobro se realiza de manera presencial en administración. Podés abonar hasta el mismo día de inicio de la reserva.';
+  'Se paga al llegar al balneario, en efectivo, con tarjeta o con Mercado Pago. Si no te presentás a pagar el día de inicio, la reserva vence al terminar ese día y los recursos se liberan.';
 
 //* Métodos de pago
 
@@ -50,6 +56,15 @@ export const ETIQUETA_METODO_PAGO: Record<MetodoPago, string> = {
   MERCADO_PAGO: 'Mercado Pago',
 };
 
+/** Medios con los que se cobra en el balneario (tarjeta y Mercado Pago, con el posnet). */
+export type MetodoCobro = Extract<MetodoPago, 'EFECTIVO' | 'TARJETA' | 'MERCADO_PAGO'>;
+
+export const METODOS_COBRO: { valor: MetodoCobro; etiqueta: string }[] = [
+  { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
+  { valor: 'TARJETA', etiqueta: 'Tarjeta (posnet)' },
+  { valor: 'MERCADO_PAGO', etiqueta: 'Mercado Pago (posnet)' },
+];
+
 //* Acciones de reserva
 
 export type AccionReserva =
@@ -59,16 +74,22 @@ export type AccionReserva =
   | 'CANCELADA'
   | 'VENCIDA'
   | 'COBRO_REGISTRADO'
-  | 'COBRO_ANULADO';
+  | 'COBRO_ANULADO'
+  | 'FINALIZADA'
+  | 'REQUIERE_REVISION'
+  | 'REVISION_RESUELTA';
 
 export const ETIQUETA_ACCION: Record<AccionReserva, string> = {
   CREADA: 'Solicitud creada',
   CONFIRMADA: 'Confirmada',
   RECHAZADA: 'Rechazada',
   CANCELADA: 'Cancelada',
-  VENCIDA: 'Venció sin confirmarse',
+  VENCIDA: 'Venció sin pagarse',
   COBRO_REGISTRADO: 'Cobro registrado',
   COBRO_ANULADO: 'Cobro anulado',
+  FINALIZADA: 'Finalizada',
+  REQUIERE_REVISION: 'Requiere revisión',
+  REVISION_RESUELTA: 'Revisión resuelta',
 };
 
 //* Interfaces de solicitudes 
@@ -99,6 +120,8 @@ export interface CancelarReserva {
 
 export interface ReservaPresencialRequest extends ReservaRequest {
   cobrarAhora: boolean;
+  /** Solo con cobrarAhora. Sin valor, el backend cobra en efectivo. */
+  metodoPago?: MetodoCobro;
 }
 
 
@@ -124,6 +147,10 @@ export interface Reserva {
   clienteDni: number;
   fechaCreacion?: string | null;
   cobro?: CobroResumen | null;
+  /** true: se eligió pagar online (Mercado Pago); false: se paga en el balneario. */
+  pagoOnline?: boolean | null;
+  /** Hay un aviso para revisar sin resolver (pago tardío, cochera cobrada sin alojamiento). */
+  requiereRevision?: boolean | null;
 }
 
 

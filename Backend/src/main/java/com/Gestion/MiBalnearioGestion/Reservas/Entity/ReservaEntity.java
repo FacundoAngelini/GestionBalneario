@@ -56,6 +56,10 @@ public class ReservaEntity {
     @Column(name = "disponible_hasta")
     private LocalDate disponibleHasta;
 
+    /** Hay un aviso (REQUIERE_REVISION) que el personal todavía no resolvió. */
+    @Column(name = "requiere_revision", nullable = false, columnDefinition = "bit not null default 0")
+    private boolean requiereRevision;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 

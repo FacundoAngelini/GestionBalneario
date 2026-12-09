@@ -23,6 +23,8 @@ public interface IReservaServicio {
     List<ReservaDTO> listarCocherasDependientes(UUID reservaPublicId);
     void cancelarReservaPorExpiracion(UUID publicId);
     ReservaDTO reservarSinPago(ReservaDTO dto);
+    void validarAnticipacionPagoEnBalneario(LocalDate fechaInicio);
+    ReservaDTO resolverRevision(UUID reservaPublicId, String motivo);
     ReservaDTO confirmarReserva(UUID reservaPublicId);
     ReservaDTO rechazarReserva(UUID reservaPublicId);
 }

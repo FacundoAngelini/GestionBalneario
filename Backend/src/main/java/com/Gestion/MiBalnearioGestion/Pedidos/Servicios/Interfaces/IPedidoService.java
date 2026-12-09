@@ -21,7 +21,7 @@ public interface IPedidoService {
     PedidoResponse crearPedidoMesa(PedidoLugarDTO dto);
     DetallePedidoResponse agregarDetalleAMesa(UUID pedidoPublicId, DetallePedidoRequest request);
     void cancelarPedido(UUID publicId);
-    void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId);
+    void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId, String motivo);
     PedidoResponse crearPedidoLugarOnline(PedidoLugarDTO dto);
     // Pedido para llevar del cajero: paga ahora o paga al entregar (6C.4)
     PedidoPresencialResponse crearPedidoLugarPresencial(PedidoLugarDTO dto);

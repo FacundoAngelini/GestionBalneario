@@ -13,12 +13,9 @@ import java.util.UUID;
 @Repository
 public interface IPagoRepository extends JpaRepository<PagoEntity, Long>, JpaSpecificationExecutor<PagoEntity> {
     Optional<PagoEntity>findByPublicId(UUID publicId);
+    boolean existsByPaymentIdMp(String paymentIdMp);
     @Query("SELECT p FROM PagoReservaEntity p WHERE p.reserva.publicId = :reservaPublicId")
     Optional<PagoEntity> findByReservaPublicId(@Param("reservaPublicId") UUID reservaPublicId);
-    @Query("SELECT p FROM PagoEntity p WHERE " +
-            "(TYPE(p) = PagoPedidoLugarEntity AND TREAT(p AS PagoPedidoLugarEntity).pedido.publicId = :publicId) OR " +
-            "(TYPE(p) = PagoPedidoMesaEntity AND TREAT(p AS PagoPedidoMesaEntity).pedidoMesa.publicId = :publicId)")
-    Optional<PagoEntity> findByPedidoPublicId(@Param("publicId") UUID publicId);
     @Query("SELECT p FROM PagoEntity p WHERE TYPE(p) = PagoPedidoLugarEntity " +
             "AND TREAT(p AS PagoPedidoLugarEntity).pedido.publicId = :publicId")
     Optional<PagoEntity> findPagoPorPedidoLugar(@Param("publicId") UUID publicId);

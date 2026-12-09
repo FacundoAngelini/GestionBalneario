@@ -1,8 +1,11 @@
 package com.Gestion.MiBalnearioGestion.Common.MercadoPago;
 import org.springframework.beans.factory.annotation.Value;
+import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.client.preference.*;
+import com.mercadopago.resources.payment.Payment;
 import com.mercadopago.resources.preference.Preference;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.UriComponentsBuilder;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -21,6 +24,9 @@ public class MercadoPagoService {
     @Value("${mp.backurl.failure}")
     private String backUrlFailure;
 
+    @Value("${mp.backurl.pending}")
+    private String backUrlPending;
+
     @Value("${mp.webhook}")
     private String notificationUrl;
 
@@ -31,7 +37,20 @@ public class MercadoPagoService {
 
     public record PreferenciaMP(String preferenceId, String initPoint) {}
 
-    public PreferenciaMP crearPreferenciaPago(UUID publicIdPago, double monto, String descripcionItem, int minutosVigencia) {
+    /** Qué se paga: viaja en la URL de vuelta para que el frontend sepa qué consultar (nunca para dar el pago por hecho). */
+    public enum OperacionPago {
+        RESERVA("reserva"),
+        PEDIDO("pedido");
+
+        private final String valorUrl;
+
+        OperacionPago(String valorUrl) {
+            this.valorUrl = valorUrl;
+        }
+    }
+
+    public PreferenciaMP crearPreferenciaPago(UUID publicIdPago, double monto, String descripcionItem, int minutosVigencia,
+                                              OperacionPago operacion, UUID operacionPublicId) {
         try {
 
             PreferenceItemRequest item = PreferenceItemRequest.builder()
@@ -45,9 +64,9 @@ public class MercadoPagoService {
             List<PreferenceItemRequest> items = List.of(item);
 
             PreferenceBackUrlsRequest backUrls = PreferenceBackUrlsRequest.builder()
-                    .success(backUrlSuccess)
-                    .failure(backUrlFailure)
-                    .pending(backUrlFailure)
+                    .success(urlDeVuelta(backUrlSuccess, operacion, operacionPublicId))
+                    .failure(urlDeVuelta(backUrlFailure, operacion, operacionPublicId))
+                    .pending(urlDeVuelta(backUrlPending, operacion, operacionPublicId))
                     .build();
 
             OffsetDateTime ahora = OffsetDateTime.now();
@@ -76,6 +95,35 @@ public class MercadoPagoService {
             System.err.println("ERROR EN LA GENERACIÓN DE PREFERENCIA MERCADO PAGO:");
             e.printStackTrace();
             throw new RuntimeException("Error al conectar con Mercado Pago mediante SDK: " + e.getMessage(), e);
+        }
+    }
+
+    static String urlDeVuelta(String base, OperacionPago operacion, UUID operacionPublicId) {
+        return UriComponentsBuilder.fromUriString(base)
+                .queryParam("tipo", operacion.valorUrl)
+                .queryParam("id", operacionPublicId)
+                .toUriString();
+    }
+
+    /** Lo que el webhook necesita de un pago de Mercado Pago. El monto puede venir null si Mercado Pago no lo informa. */
+    public record PagoMP(String id, String estado, String referenciaExterna, BigDecimal monto, String moneda) {
+        public boolean aprobado() {
+            return "approved".equals(estado);
+        }
+    }
+
+    /** Consulta un pago en la API de Mercado Pago. Si la API falla, lanza una excepción (el webhook no registra nada). */
+    public PagoMP consultarPago(String paymentId) {
+        try {
+            Payment payment = new PaymentClient().get(Long.parseLong(paymentId));
+            return new PagoMP(
+                    payment.getId() == null ? paymentId : payment.getId().toString(),
+                    payment.getStatus(),
+                    payment.getExternalReference(),
+                    payment.getTransactionAmount(),
+                    payment.getCurrencyId());
+        } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
+            throw new RuntimeException("Error de comunicación con la API externa de Mercado Pago", e);
         }
     }
 

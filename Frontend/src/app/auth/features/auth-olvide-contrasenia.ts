@@ -29,6 +29,7 @@ export class OlvideContrasenia {
   protected readonly errorMsg = signal('');
   protected readonly enviado = signal('');
   protected readonly rutaLogin = `/${ROUTE_SEGMENTS.auth}/${ROUTE_SEGMENTS.login}`;
+  protected readonly rutaOlvideUsuario = `/${ROUTE_SEGMENTS.auth}/${ROUTE_SEGMENTS.olvideUsuario}`;
 
   private readonly modelo = signal({ nombreUsuario: '' });
 

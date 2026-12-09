@@ -64,6 +64,11 @@ export class AuthClient {
     return this.http.post<{ mensaje: string }>(`${this.apiUrl}/contrasenia-olvidada`, { nombreUsuario });
   }
 
+  /** Pide el mail con el nombre de usuario. El backend responde lo mismo exista o no el email. Público (sin JWT). */
+  usuarioOlvidado(email: string) {
+    return this.http.post<{ mensaje: string }>(`${this.apiUrl}/usuario-olvidado`, { email });
+  }
+
   /** Paso final de la recuperación: token del mail y contraseña nueva. Público (sin JWT). */
   resetearContrasenia(token: string, nuevaContrasenia: string) {
     return this.http.post<{ mensaje: string }>(`${this.apiUrl}/resetear-contrasenia`, { token, nuevaContrasenia });

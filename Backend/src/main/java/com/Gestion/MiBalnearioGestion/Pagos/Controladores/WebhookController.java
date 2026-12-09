@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Controladores;
 
+import com.Gestion.MiBalnearioGestion.Common.MercadoPago.WebhookFirmaValidador;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago.PagoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -9,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,15 +22,17 @@ import java.util.Map;
 public class WebhookController {
 
     private final PagoService pagoService;
+    private final WebhookFirmaValidador firmaValidador;
 
     @PostMapping("/mercadopago")
     @Operation(
             summary = "Recibir notificación asincrónica de Mercado Pago (Webhook / IPN)",
-            description = "Endpoint público que actúa como listener para Mercado Pago. Procesa tanto eventos Webhook modernos (vía JSON body) como eventos IPN tradicionales (vía Query Params). Filtra automáticamente los eventos que no pertenezcan a la categoría 'payment'."
+            description = "Endpoint público que actúa como listener para Mercado Pago. Procesa tanto eventos Webhook modernos (vía JSON body) como eventos IPN tradicionales (vía Query Params). Filtra automáticamente los eventos que no pertenezcan a la categoría 'payment'. Los avisos 'payment' deben venir firmados (x-signature) con la clave secreta de la aplicación y con 'data.id' en la URL; si no, 401."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Notificación recibida y aceptada correctamente (Mercado Pago requiere un estado 200/OK para no reintentar el envío)", content = @Content),
-            @ApiResponse(responseCode = "400", description = "Estructura de petición malformada", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Estructura de petición malformada", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Aviso de pago sin firma, con firma inválida o fuera de tiempo", content = @Content)
     })
     public ResponseEntity<Void> recibirNotificacionMP(
             @Parameter(description = "Tipo de evento enviado por las IPN clásicas de MP. Ejemplo: 'payment'", example = "payment")
@@ -39,6 +43,15 @@ public class WebhookController {
 
             @Parameter(description = "ID del recurso transaccionado enviado por la URL (IPN)", example = "9988776655")
             @RequestParam(value = "id", required = false) String idQueryParam,
+
+            @Parameter(description = "ID del recurso en los avisos Webhook (es el que firma Mercado Pago)", example = "9988776655")
+            @RequestParam(value = "data.id", required = false) String dataIdQueryParam,
+
+            @Parameter(description = "Firma del aviso: ts=<timestamp>,v1=<HMAC-SHA256 en hex>")
+            @RequestHeader(value = "x-signature", required = false) String xSignature,
+
+            @Parameter(description = "Identificador del envío; forma parte del manifiesto firmado")
+            @RequestHeader(value = "x-request-id", required = false) String xRequestId,
 
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Cuerpo de la notificación Webhook en formato JSON. Estructura dinámica de Mercado Pago que contiene la acción y el mapa de datos internos ('data.id').",
@@ -51,21 +64,42 @@ public class WebhookController {
                 + " idQueryParam=" + idQueryParam
                 + " body=" + data);
 
-        String paymentId = null;
-
         boolean esPagoPorBody = data != null
                 && ("payment".equals(data.get("type"))
                 || (data.get("action") != null && data.get("action").toString().startsWith("payment")));
 
         boolean esPagoPorQuery = "payment".equals(type) || "payment".equals(topic);
 
-        if (esPagoPorBody) {
-            Object dataObj = data.get("data");
-            if (dataObj instanceof Map<?, ?> dataMap && dataMap.get("id") != null) {
-                paymentId = dataMap.get("id").toString();
+        // Lo que no es un aviso de pago se ignora sin validar: no se procesa nada y el 200 evita reintentos.
+        if (!esPagoPorBody && !esPagoPorQuery) {
+            return ResponseEntity.ok().build();
+        }
+
+        String idDelBody = null;
+        if (data != null && data.get("data") instanceof Map<?, ?> dataMap && dataMap.get("id") != null) {
+            idDelBody = dataMap.get("id").toString();
+        }
+
+        String paymentId;
+        if (firmaValidador.activa()) {
+            // Solo se procesa el data.id de la URL, que es el que firma Mercado Pago.
+            if (dataIdQueryParam == null || dataIdQueryParam.isBlank()) {
+                System.err.println("Webhook MP rechazado: aviso de pago sin data.id en la URL (no se puede validar la firma)");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             }
-        } else if (esPagoPorQuery && idQueryParam != null) {
-            paymentId = idQueryParam;
+            if (idDelBody != null && !idDelBody.equals(dataIdQueryParam.trim())) {
+                System.err.println("Webhook MP rechazado: el data.id del body no coincide con el de la URL");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
+            WebhookFirmaValidador.Resultado resultado = firmaValidador.validar(xSignature, xRequestId, dataIdQueryParam);
+            if (resultado != WebhookFirmaValidador.Resultado.VALIDA) {
+                System.err.println("Webhook MP rechazado: firma " + resultado + " (data.id=" + dataIdQueryParam + ")");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
+            paymentId = dataIdQueryParam.trim();
+        } else {
+            System.err.println("ATENCIÓN: aviso de Mercado Pago procesado SIN validar la firma (MP_WEBHOOK_VALIDAR_FIRMA=false)");
+            paymentId = esPagoPorBody ? idDelBody : (esPagoPorQuery ? idQueryParam : null);
         }
 
         if (paymentId != null) {

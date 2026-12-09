@@ -8,7 +8,11 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EmpleadoEntity;
 import com.Gestion.MiBalnearioGestion.Empleados.Repositorio.EmpleadosRepositorio;
+import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EMotivoDevolucion;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoADevolverEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoPedidoLugarEntity;
+import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoADevolverRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.TicketEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
@@ -49,6 +53,7 @@ import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGast
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -75,6 +80,8 @@ public class PedidoService implements IPedidoService {
     private final DetallePedidoMapper detallePedidoMapper;
     private final AlcancePedidos alcancePedidos; // 6C.1
     private final IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
+    private final IPagoADevolverRepository pagoADevolverRepository; // C.6
+    private final ActorActual actorActual;
 
     // Medios con los que se cobra una mesa: efectivo o el posnet de Mercado Pago
     private static final Set<MetodoPago> MEDIOS_COBRO_MESA = Set.of(MetodoPago.EFECTIVO, MetodoPago.MERCADO_PAGO);
@@ -226,11 +233,19 @@ public class PedidoService implements IPedidoService {
     }
 
 
-    //esto si esta pagado
+    /**
+     * Cancela un pedido ya cobrado (online o en el mostrador). No hay reembolso por la API de Mercado Pago (C.6):
+     * el pago pasa a ANULADO y queda en pagos_a_devolver (CANCELACION_PEDIDO_PAGADO) con el monto, el método y
+     * quién canceló, para devolverlo a mano (panel de Mercado Pago o caja). Se permite aunque ya esté ENTREGADO
+     * (por ejemplo, un reclamo). El pedido se lee bloqueado, igual que al cobrar o cancelar.
+     */
     @Transactional
     @Override
-    public void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId) {
-        PedidoEntity pedido = pedidoRepository.findByPublicId(pedidoPublicId)
+    public void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId, String motivo) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new DatosInvalidoException("El motivo es obligatorio", "PedidoEntity");
+        }
+        PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
 
         if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
@@ -244,12 +259,24 @@ public class PedidoService implements IPedidoService {
         pedido.setEstadoPedido(EEstadoPedido.CANCELADO);
         pedidoRepository.save(pedido);
 
-        pagoRepository.findPagoPorPedidoLugar(pedido.getPublicId()).ifPresent(pago -> {
-            if (pago instanceof PagoPedidoLugarEntity pagoLugar) {
-                pagoLugar.setEestadoPago(EestadoPago.RECHAZADO);
-                pagoRepository.save(pagoLugar);
+        ActorActual.Actor actor = actorActual.obtener();
+        String motivoLimpio = motivo.trim();
+        pagoRepository.findPagoPorPedidoLugar(pedido.getPublicId()).ifPresentOrElse(pago -> {
+            if (!(pago instanceof PagoPedidoLugarEntity pagoLugar)) return;
+            EestadoPago estadoAnterior = pagoLugar.getEestadoPago();
+            boolean cobrado = estadoAnterior == EestadoPago.PAGADO;
+            pagoLugar.setEestadoPago(EestadoPago.ANULADO);
+            pagoRepository.save(pagoLugar);
+            if (cobrado) {
+                registrarCobroADevolver(pagoLugar, actor.usuario(), motivoLimpio);
+            } else {
+                log.warn("Pedido {} cancelado como pagado, pero su pago estaba {}: no queda nada a devolver.",
+                        pedido.getPublicId(), estadoAnterior);
             }
-        });
+        }, () -> log.warn("Pedido {} cancelado como pagado sin pago registrado: no queda nada a devolver.",
+                pedido.getPublicId()));
+
+        log.info("Pedido pagado {} cancelado por {}. Motivo: {}", pedido.getPublicId(), actor.usuario(), motivoLimpio);
 
         if (pedido instanceof PedidoLugarEntity lugar && lugar.getCliente() != null) {
             DatosPedidoEmail datosEmail = DatosPedidoEmail.de(lugar);
@@ -258,6 +285,28 @@ public class PedidoService implements IPedidoService {
         } else {
             log.info("Pedido {} cancelado sin aviso por mail (sin cliente asociado)", pedido.getPublicId());
         }
+    }
+
+    /**
+     * El cobro del pedido cancelado queda para devolver a mano. Online = tiene id de pago de Mercado Pago (lo pone
+     * solo el webhook); el posnet también figura como MERCADO_PAGO pero sin id, y se devuelve por el mismo medio.
+     */
+    private void registrarCobroADevolver(PagoPedidoLugarEntity pago, String usuario, String motivo) {
+        boolean online = pago.getPaymentIdMp() != null;
+        String detalle = "Pedido cobrado cancelado por " + usuario + ". Motivo: " + motivo
+                + ". Cobrado con " + pago.getMetodoPago() + (online ? " online" : " en el mostrador")
+                + " ($" + pago.getMonto() + "): "
+                + (online ? "devolverlo desde Mercado Pago" : "devolverlo por el mismo medio (caja o posnet)");
+        pagoADevolverRepository.save(PagoADevolverEntity.builder()
+                .paymentIdMp(pago.getPaymentIdMp())
+                .pago(pago)
+                .monto(BigDecimal.valueOf(pago.getMonto()))
+                .moneda("ARS")
+                .metodoPago(pago.getMetodoPago())
+                .motivo(EMotivoDevolucion.CANCELACION_PEDIDO_PAGADO)
+                .detalle(detalle.length() > 500 ? detalle.substring(0, 500) : detalle)
+                .fechaRegistro(LocalDateTime.now())
+                .build());
     }
 
     private RecursoEntity resolverRecurso(PedidoLugarDTO dto) {
@@ -320,7 +369,7 @@ public class PedidoService implements IPedidoService {
         MercadoPagoService.PreferenciaMP preferencia = mercadoPagoService
                 .crearPreferenciaPago(pago.getPublicId(), monto,
                         "Balneario - Pedido #" + pedido.getPublicId().toString().substring(0, 8),
-                        10);
+                        10, MercadoPagoService.OperacionPago.PEDIDO, pedido.getPublicId());
 
         pago.setPreferenceIdMp(preferencia.preferenceId());
         pagoRepository.save(pago);

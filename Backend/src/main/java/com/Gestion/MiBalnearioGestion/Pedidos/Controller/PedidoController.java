@@ -151,17 +151,19 @@ public class PedidoController {
 
     @PatchMapping("/{pedidoPublicId}/cancelar-pagado")
     @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN')")
-    @Operation(summary = "Cancelar pedido pagado (Con reembolso)", description = "Operación crítica para cancelar un pedido abonado. Dispara la lógica interna para el proceso de reembolso de dinero al cliente. Requiere rol de supervisión.")
+    @Operation(summary = "Cancelar un pedido pagado", description = "Cancela un pedido ya cobrado (online o en el mostrador), también si ya fue entregado. No hay reembolso automático: el pago pasa a ANULADO y queda en pagos a devolver con el motivo y quién canceló, para devolverlo a mano (Mercado Pago o caja).")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Pedido cancelado y flujo de reembolso iniciado con éxito", content = @Content),
-            @ApiResponse(responseCode = "400", description = "El pedido no registra pagos o ya fue entregado", content = @Content),
+            @ApiResponse(responseCode = "204", description = "Pedido cancelado; el pago quedó para devolver", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Motivo vacío o pedido ya cancelado", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - Requiere rol de administración/caja", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "422", description = "El pedido no está pagado", content = @Content)
     })
     public ResponseEntity<Void> cancelarPedidoPagado(
             @Parameter(description = "UUID público del pedido pagado a cancelar", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
-            @PathVariable UUID pedidoPublicId) {
-        pedidoService.cancelarPedidoPagadoConReembolso(pedidoPublicId);
+            @PathVariable UUID pedidoPublicId,
+            @Valid @RequestBody CancelarPedidoPagadoDTO body) {
+        pedidoService.cancelarPedidoPagadoConReembolso(pedidoPublicId, body.motivo());
         return ResponseEntity.noContent().build();
     }
 
