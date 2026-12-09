@@ -28,7 +28,7 @@ public class PedidoPendienteScheduler {
     // así no se cancela un pedido que se cobró en efectivo mientras corría esta tarea.
     @Scheduled(fixedDelay = 60_000)
     public void cancelarPedidosVencidos() {
-        LocalDateTime limite = LocalDateTime.now().minusMinutes(10);
+        LocalDateTime limite = LocalDateTime.now().minusMinutes(PedidoLugarEntity.MINUTOS_PARA_PAGAR_ONLINE);
 
         List<PedidoEntity> vencidos = pedidoRepository
                 .findByEstadoPedidoAndFechaCreacionBefore(EEstadoPedido.PENDIENTE_PAGO, limite);

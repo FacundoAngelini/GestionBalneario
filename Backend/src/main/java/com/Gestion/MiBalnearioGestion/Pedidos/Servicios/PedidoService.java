@@ -38,6 +38,8 @@ import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
+import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
+import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -82,6 +84,7 @@ public class PedidoService implements IPedidoService {
     private final IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
     private final IPagoADevolverRepository pagoADevolverRepository; // C.6
     private final ActorActual actorActual;
+    private final ReservaRepository reservaRepository; // F.6-B: el pedido online exige la reserva del lugar
 
     // Medios con los que se cobra una mesa: efectivo o el posnet de Mercado Pago
     private static final Set<MetodoPago> MEDIOS_COBRO_MESA = Set.of(MetodoPago.EFECTIVO, MetodoPago.MERCADO_PAGO);
@@ -95,6 +98,38 @@ public class PedidoService implements IPedidoService {
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado" + publicId.toString(), "PedidoEntity"));
         alcancePedidos.verificar(pedido);
         return pedidoMapper.convertToResponseDTO(pedido);
+    }
+
+    /**
+     * Pedidos del cliente logueado (sale del token), del más nuevo al más viejo. El link de pago va solo
+     * en un pedido online sin pagar que todavía no venció; en el resto queda null.
+     */
+    @Transactional(readOnly = true)
+    @Override
+    public List<PedidoResponse> listarDelCliente() {
+        String usuario = actorActual.obtener().usuario();
+        ClienteEntity cliente = clienteRepository.findByUsuario_Credencial_NombreUsuario(usuario).orElse(null);
+        if (cliente == null) {
+            log.warn("El usuario {} pidió sus pedidos pero no tiene un cliente asociado.", usuario);
+            return List.of();
+        }
+        LocalDateTime ahora = LocalDateTime.now();
+        return pedidoRepository.findByCliente_PublicIdOrderByFechaCreacionDesc(cliente.getPublicId()).stream()
+                .map(pedido -> {
+                    PedidoResponse response = pedidoMapper.convertToResponseDTO(pedido);
+                    if (response.getVencimientoPago() != null && response.getVencimientoPago().isAfter(ahora)) {
+                        response.setLinkPago(linkPagoVigente(pedido.getPublicId()));
+                    }
+                    return response;
+                })
+                .toList();
+    }
+
+    private String linkPagoVigente(UUID pedidoPublicId) {
+        return pagoRepository.findPagoPorPedidoLugar(pedidoPublicId)
+                .filter(pago -> pago instanceof PagoPedidoLugarEntity pl && pl.getEestadoPago() == EestadoPago.PENDIENTE)
+                .map(pago -> ((PagoPedidoLugarEntity) pago).getLinkPagoMp())
+                .orElse(null);
     }
 
     @Transactional(readOnly = true)
@@ -340,6 +375,13 @@ public class PedidoService implements IPedidoService {
 
         RecursoEntity recurso = resolverRecurso(dto);
 
+        // Se pide solo a la carpa o sombrilla que el cliente tiene reservada (confirmada) para hoy
+        if (!reservaRepository.clienteTieneRecursoReservadoEn(
+                cliente.getPublicId(), recurso.getPublicId(), EReservaEstado.CONFIRMADA, LocalDate.now())) {
+            throw new AccionInvalidaException(
+                    "Para pedir a esta carpa o sombrilla necesitás una reserva confirmada que incluya el día de hoy", "PedidoEntity");
+        }
+
         PedidoLugarEntity pedido = PedidoLugarEntity.builder()
                 .publicId(UUID.randomUUID())
                 .pedido(recurso)
@@ -369,9 +411,10 @@ public class PedidoService implements IPedidoService {
         MercadoPagoService.PreferenciaMP preferencia = mercadoPagoService
                 .crearPreferenciaPago(pago.getPublicId(), monto,
                         "Balneario - Pedido #" + pedido.getPublicId().toString().substring(0, 8),
-                        10, MercadoPagoService.OperacionPago.PEDIDO, pedido.getPublicId());
+                        PedidoLugarEntity.MINUTOS_PARA_PAGAR_ONLINE, MercadoPagoService.OperacionPago.PEDIDO, pedido.getPublicId());
 
         pago.setPreferenceIdMp(preferencia.preferenceId());
+        pago.setLinkPagoMp(preferencia.initPoint()); // F.6-B: para retomar el pago desde "mis pedidos"
         pagoRepository.save(pago);
 
 

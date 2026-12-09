@@ -31,6 +31,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
@@ -194,6 +195,81 @@ class PedidoControllerSeguridadTest {
         assertThrows(AccessDeniedException.class, () -> controller.eliminarDetalle(ID));
         // Verifica: nada llegó a los servicios
         verifyNoInteractions(pedidoService, detallePedidoService);
+    }
+
+    // ---------- F.6-B: mis pedidos y pedido online del cliente ----------
+
+    @Test
+    void clienteVeSusPedidos() {
+        // Prepara: usuario CLIENTE
+        loguearComo("ROLE_CLIENTE");
+        // Ejecuta y verifica: GET /pedidos/mios pasa la seguridad y llega al servicio
+        assertDoesNotThrow(() -> controller.misPedidos());
+        verify(pedidoService).listarDelCliente();
+    }
+
+    @ParameterizedTest(name = "{0} no usa GET /pedidos/mios")
+    @ValueSource(strings = {"ROLE_ADMIN", "ROLE_GERENTE", "ROLE_CAJERO", "ROLE_MOZO", "ROLE_REPARTIDOR", "ROLE_COCINERO"})
+    void personalNoUsaMisPedidos(String rol) {
+        loguearComo(rol);
+        assertThrows(AccessDeniedException.class, () -> controller.misPedidos());
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    void clienteCreaUnPedidoOnlineASuNombre() {
+        // Prepara: CLIENTE y el chequeo (falso) responde que el clienteId es el suyo
+        loguearComo("ROLE_CLIENTE");
+        PedidoLugarDTO dto = dtoOnline(UUID.randomUUID());
+        when(securityService.esElPropioCliente(dto.getClienteId())).thenReturn(true);
+        // Ejecuta y verifica: llega al servicio
+        assertDoesNotThrow(() -> controller.crearPedidoLugarOnline(dto));
+        verify(pedidoService).crearPedidoLugarOnline(dto);
+    }
+
+    @Test
+    void clienteNoCreaUnPedidoOnlineANombreDeOtro() {
+        // Prepara: CLIENTE con un clienteId ajeno
+        loguearComo("ROLE_CLIENTE");
+        PedidoLugarDTO dto = dtoOnline(UUID.randomUUID());
+        when(securityService.esElPropioCliente(dto.getClienteId())).thenReturn(false);
+        // Ejecuta y verifica: 403 y nada llega al servicio
+        assertThrows(AccessDeniedException.class, () -> controller.crearPedidoLugarOnline(dto));
+        verifyNoInteractions(pedidoService);
+    }
+
+    @Test
+    void clienteSinClienteIdNoCreaUnPedidoOnline() {
+        // Prepara: CLIENTE sin clienteId en el body
+        loguearComo("ROLE_CLIENTE");
+        // Ejecuta y verifica: 403 sin consultar el dueño ni llegar al servicio
+        assertThrows(AccessDeniedException.class, () -> controller.crearPedidoLugarOnline(dtoOnline(null)));
+        verify(securityService, never()).esElPropioCliente(any());
+        verifyNoInteractions(pedidoService);
+    }
+
+    @ParameterizedTest(name = "{0} carga un pedido online para un cliente")
+    @ValueSource(strings = {"ROLE_ADMIN", "ROLE_GERENTE"})
+    void adminYGerenteCreanPedidosOnline(String rol) {
+        loguearComo(rol);
+        PedidoLugarDTO dto = dtoOnline(UUID.randomUUID());
+        assertDoesNotThrow(() -> controller.crearPedidoLugarOnline(dto));
+        verify(pedidoService).crearPedidoLugarOnline(dto);
+    }
+
+    @ParameterizedTest(name = "{0} no carga pedidos online")
+    @ValueSource(strings = {"ROLE_CAJERO", "ROLE_MOZO", "ROLE_REPARTIDOR", "ROLE_COCINERO"})
+    void elRestoDelPersonalNoCreaPedidosOnline(String rol) {
+        loguearComo(rol);
+        assertThrows(AccessDeniedException.class, () -> controller.crearPedidoLugarOnline(dtoOnline(UUID.randomUUID())));
+        verifyNoInteractions(pedidoService);
+    }
+
+    private static PedidoLugarDTO dtoOnline(UUID clienteId) {
+        PedidoLugarDTO dto = new PedidoLugarDTO();
+        dto.setClienteId(clienteId);
+        dto.setRecursoPublicId(UUID.randomUUID());
+        return dto;
     }
 
     private static void loguearComo(String rol) {

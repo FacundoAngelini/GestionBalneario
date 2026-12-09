@@ -23,7 +23,10 @@ import java.util.UUID;
 public interface IPedidoRepository extends JpaRepository<PedidoEntity, Long>, JpaSpecificationExecutor<PedidoEntity> {
     Optional<PedidoEntity> findByPublicId(UUID publicId);
 
-    // Lee y bloquea la fila del pedido hasta el fin de la transacción (6C.3).
+    // Pedidos de un cliente, del más nuevo al más viejo (GET /pedidos/mios)
+    List<PedidoEntity> findByCliente_PublicIdOrderByFechaCreacionDesc(UUID clientePublicId);
+
+    // Lee y bloquea la fila del pedido hasta el fin de la transacción
     // Usarlo como primera lectura del pedido en la transacción: si ya estaba cargado, se devuelve la copia en memoria.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM PedidoEntity p WHERE p.publicId = :publicId")

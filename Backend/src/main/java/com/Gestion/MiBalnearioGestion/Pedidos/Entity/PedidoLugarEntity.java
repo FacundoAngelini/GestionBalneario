@@ -11,6 +11,14 @@ import java.time.LocalDateTime;
 @Table(name = "pedido_lugar")
 @Getter @Setter @NoArgsConstructor @SuperBuilder
 public class PedidoLugarEntity extends PedidoEntity {
+
+    /**
+     * Plazo para pagar un pedido online (decisión firme: 10 minutos). Lo usan la preferencia de Mercado Pago,
+     * el scheduler que cancela los vencidos y el vencimiento que ve el cliente (PedidoResponse.vencimientoPago).
+     * El texto del mail (EmailService) dice lo mismo.
+     */
+    public static final int MINUTOS_PARA_PAGAR_ONLINE = 10;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recurso_id", nullable = false)
     private RecursoEntity pedido;
@@ -23,7 +31,7 @@ public class PedidoLugarEntity extends PedidoEntity {
         return fechaCierreCuenta != null;
     }
 
-    // Solo pedidos para llevar del cajero (6C.4): entra a cocina sin pagar y lo cobra el repartidor al entregar.
+    // Solo pedidos para llevar del cajero: entra a cocina sin pagar y lo cobra el repartidor al entregar.
     // Puede ser null en pedidos anteriores a la columna: se toma como false.
     @Column(name = "paga_al_entregar")
     private Boolean pagaAlEntregar;
