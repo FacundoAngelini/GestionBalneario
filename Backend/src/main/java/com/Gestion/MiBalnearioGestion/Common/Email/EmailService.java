@@ -15,6 +15,7 @@ import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCobroEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosDevolucionEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPagoADevolverEmail;
 
 import jakarta.mail.internet.MimeMessage;
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Service;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -1097,5 +1099,60 @@ public class EmailService {
                         )))
                 .toList();
         return CompletableFuture.allOf(envios.toArray(CompletableFuture[]::new));
+    }
+
+    // =========================================================
+    // DEVOLUCIÓN REGISTRADA (C.6c): aviso al cliente
+    // =========================================================
+
+    /**
+     * La devolución se hizo a mano (panel de Mercado Pago o caja) y el personal la registró.
+     * No incluye el motivo interno ni quién la registró.
+     */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> devolucionRegistrada(DatosDevolucionEmail d) {
+        String operacion = d.operacion().toLowerCase();
+        String deTu = "de tu " + operacion;
+        String devuelto = "$" + d.montoDevuelto();
+        String fecha = d.fecha() == null ? "" : d.fecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String resumen = d.parcial()
+                ? "Te devolvimos " + devuelto + " de un pago de $" + d.montoPago() + " " + deTu + "."
+                : "Te devolvimos " + devuelto + " " + deTu + ".";
+        String aclaracion = d.online()
+                ? "Según tu medio de pago, la devolución puede tardar unos días en verse en tu cuenta de Mercado Pago o en el resumen de tu tarjeta."
+                : "Si tenés dudas sobre la devolución, acercate a la caja del balneario.";
+
+        List<EmailHtml.Dato> datos = new ArrayList<>(List.of(
+                new EmailHtml.Dato(d.operacion(), String.valueOf(d.codigo())),
+                new EmailHtml.Dato("Monto devuelto", devuelto)));
+        if (d.parcial()) datos.add(new EmailHtml.Dato("Pago original", "$" + d.montoPago()));
+        datos.add(new EmailHtml.Dato("Fecha", fecha));
+        datos.add(new EmailHtml.Dato("Medio", d.medio()));
+
+        return ejecutarEmail(
+                d.clienteEmail(),
+                "de devolución registrada",
+                () -> enviarPlantilla(
+                        d.clienteEmail(),
+                        "Te devolvimos el pago " + deTu,
+                        resumen,
+                        "Registramos tu devolución",
+                        resumen,
+                        "Hola, " + d.clienteNombre() + ".",
+                        resumen + " La devolución se hizo por " + d.medio() + ".",
+                        datos,
+                        null,
+                        null,
+                        aclaracion,
+                        "Hola, " + d.clienteNombre() + ".\n\n"
+                                + resumen + "\n\n"
+                                + d.operacion() + ": " + d.codigo() + "\n"
+                                + "Monto devuelto: " + devuelto + "\n"
+                                + (d.parcial() ? "Pago original: $" + d.montoPago() + "\n" : "")
+                                + "Fecha: " + fecha + "\n"
+                                + "Medio: " + d.medio() + "\n\n"
+                                + aclaracion
+                )
+        );
     }
 }

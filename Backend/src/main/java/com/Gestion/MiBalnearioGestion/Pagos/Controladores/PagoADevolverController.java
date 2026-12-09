@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Controladores;
 
+import com.Gestion.MiBalnearioGestion.Pagos.DTOs.DevolucionClienteDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.PagoADevolverDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.RegistrarDevolucionDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EEstadoDevolucion;
@@ -33,6 +34,14 @@ public class PagoADevolverController {
     public ResponseEntity<List<PagoADevolverDTO>> listar(
             @RequestParam(defaultValue = "PENDIENTE") EEstadoDevolucion estado) {
         return ResponseEntity.ok(servicio.listar(estado));
+    }
+
+    @GetMapping("/mios")
+    @PreAuthorize("hasRole('CLIENTE')")
+    @Operation(summary = "Mis devoluciones",
+            description = "Pagos a devolver de las reservas y pedidos del cliente logueado (se toma del token), pendientes y devueltos, el más nuevo primero. Sin datos internos.")
+    public ResponseEntity<List<DevolucionClienteDTO>> mios() {
+        return ResponseEntity.ok(servicio.listarDelCliente());
     }
 
     @PutMapping("/{publicId}/devolucion")

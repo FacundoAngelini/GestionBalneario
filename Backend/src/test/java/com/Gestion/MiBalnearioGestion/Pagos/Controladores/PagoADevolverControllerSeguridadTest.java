@@ -83,7 +83,24 @@ class PagoADevolverControllerSeguridadTest {
     }
 
     @Test
+    void elClienteVeSusDevoluciones() {
+        loguearComo("ROLE_CLIENTE");
+        assertDoesNotThrow(() -> controller.mios());
+        verify(servicio).listarDelCliente();
+    }
+
+    @ParameterizedTest(name = "{0} no usa el listado del cliente")
+    @ValueSource(strings = {"ROLE_ADMIN", "ROLE_GERENTE", "ROLE_ADMINISTRACION", "ROLE_CAJERO", "ROLE_MOZO",
+            "ROLE_REPARTIDOR", "ROLE_COCINERO", "ROLE_CARPERO"})
+    void elPersonalNoUsaElListadoDelCliente(String rol) {
+        loguearComo(rol);
+        assertThrows(AccessDeniedException.class, () -> controller.mios());
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
     void sinSesionNoPasa() {
+        assertThrows(AuthenticationCredentialsNotFoundException.class, () -> controller.mios());
         assertThrows(AuthenticationCredentialsNotFoundException.class, () -> controller.listar(EEstadoDevolucion.PENDIENTE));
         assertThrows(AuthenticationCredentialsNotFoundException.class, () -> controller.registrarDevolucion(ID, devolucion));
         verifyNoInteractions(servicio);

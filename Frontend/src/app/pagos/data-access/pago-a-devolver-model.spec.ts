@@ -1,4 +1,10 @@
-import { dondeSeDevuelve, ETIQUETA_MOTIVO_DEVOLUCION, MotivoDevolucion } from './pago-a-devolver-model';
+import {
+  dondeSeDevuelve,
+  ETIQUETA_MOTIVO_CLIENTE,
+  ETIQUETA_MOTIVO_DEVOLUCION,
+  medioDevolucionCliente,
+  MotivoDevolucion,
+} from './pago-a-devolver-model';
 
 /**
  * Copia a mano de EMotivoDevolucion del backend (Pagos/Entity/Enum/EMotivoDevolucion.java).
@@ -40,5 +46,16 @@ describe('dondeSeDevuelve', () => {
 
   it('sin medio conocido', () => {
     expect(dondeSeDevuelve({ paymentIdMp: null, metodoPago: null })).toBe('Por el mismo medio con que se cobró');
+  });
+});
+
+describe('textos para el cliente (C.6c)', () => {
+  it('cada motivo del backend tiene su etiqueta para el cliente', () => {
+    for (const m of MOTIVOS_DEL_BACKEND) expect(ETIQUETA_MOTIVO_CLIENTE[m]).toBeTruthy();
+  });
+
+  it('online vuelve por Mercado Pago; el resto, en el balneario', () => {
+    expect(medioDevolucionCliente({ online: true })).toBe('por Mercado Pago');
+    expect(medioDevolucionCliente({ online: false })).toBe('en el balneario');
   });
 });

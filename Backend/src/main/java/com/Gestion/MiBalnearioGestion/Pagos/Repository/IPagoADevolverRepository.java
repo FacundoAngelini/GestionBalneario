@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Repository;
 
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EEstadoDevolucion;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoADevolverEntity;
 import jakarta.persistence.LockModeType;
@@ -22,6 +23,16 @@ public interface IPagoADevolverRepository extends JpaRepository<PagoADevolverEnt
 
     /** Lo ya devuelto, la devolución más reciente primero. */
     List<PagoADevolverEntity> findByEstadoOrderByFechaRegistroDevolucionDesc(EEstadoDevolucion estado);
+
+    /** Pagos a devolver de las reservas del cliente (C.6c), el más nuevo primero. */
+    @Query("SELECT d FROM PagoADevolverEntity d, PagoReservaEntity p "
+            + "WHERE d.pago = p AND p.reserva.cliente = :cliente ORDER BY d.fechaRegistro DESC")
+    List<PagoADevolverEntity> deReservasDelCliente(@Param("cliente") ClienteEntity cliente);
+
+    /** Pagos a devolver de los pedidos del cliente (C.6c), el más nuevo primero. */
+    @Query("SELECT d FROM PagoADevolverEntity d, PagoPedidoLugarEntity p "
+            + "WHERE d.pago = p AND p.pedido.cliente = :cliente ORDER BY d.fechaRegistro DESC")
+    List<PagoADevolverEntity> dePedidosDelCliente(@Param("cliente") ClienteEntity cliente);
 
     /** Bloqueado para que dos personas no registren la misma devolución a la vez. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

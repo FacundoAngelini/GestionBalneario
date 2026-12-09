@@ -72,3 +72,33 @@ export function dondeSeDevuelve(p: Pick<PagoADevolver, 'paymentIdMp' | 'metodoPa
   const medio = p.metodoPago === 'MERCADO_PAGO' ? 'Posnet' : p.metodoPago ? ETIQUETA_METODO_PAGO[p.metodoPago] : null;
   return medio ? `Por el mismo medio: ${medio}` : 'Por el mismo medio con que se cobró';
 }
+
+/** DevolucionClienteDTO del backend (C.6c): lo que el cliente ve de sus pagos a devolver, sin datos internos. */
+export interface DevolucionCliente {
+  origen: OrigenDevolucion | null;
+  origenPublicId: string | null;
+  motivo: MotivoDevolucion;
+  estado: EstadoDevolucion;
+  monto: number | null;
+  moneda: string | null;
+  metodoPago: MetodoPago | null;
+  online: boolean;
+  fechaRegistro: string;
+  fechaDevolucion: string | null; // YYYY-MM-DD; null mientras está PENDIENTE
+  montoDevuelto: number | null; // null mientras está PENDIENTE
+}
+
+/** Motivo en palabras del cliente. */
+export const ETIQUETA_MOTIVO_CLIENTE: Record<MotivoDevolucion, string> = {
+  SEGUNDO_PAGO: 'Pago duplicado',
+  MONTO_NO_COINCIDE: 'El monto no coincidía',
+  REFERENCIA_NO_COINCIDE: 'Pago no reconocido',
+  PAGO_TARDIO: 'El pago llegó fuera de plazo',
+  CANCELACION_PEDIDO_PAGADO: 'Pedido cancelado',
+};
+
+/** Por dónde vuelve la plata, contado al cliente. */
+export function medioDevolucionCliente(d: Pick<DevolucionCliente, 'online'>): string {
+  if (d.online) return 'por Mercado Pago';
+  return 'en el balneario';
+}

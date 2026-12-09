@@ -34,4 +34,12 @@ describe('PagoADevolverService', () => {
     expect(req.request.body).toEqual(datos);
     req.flush({});
   });
+
+  it('el cliente pide las suyas a /mios, sin parámetros (el backend lo toma del token)', () => {
+    servicio.misDevoluciones().subscribe();
+    const req = http.expectOne(`${URL}/mios`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys()).toEqual([]);
+    req.flush([]);
+  });
 });

@@ -64,6 +64,24 @@
               <dd class="codigo">{{ codigo(r) }}</dd>
             </dl>
 
+            @for (d of devolucionesDe(r); track d.fechaRegistro) {
+              <div class="devolucion" [class.devolucion--hecha]="d.estado === 'DEVUELTO'" role="status">
+                <mat-icon aria-hidden="true">{{ d.estado === 'DEVUELTO' ? 'task_alt' : 'currency_exchange' }}</mat-icon>
+                <p>
+                  @if (d.estado === 'DEVUELTO') {
+                    <strong>Te devolvimos {{ formatoPrecio(d.montoDevuelto ?? 0) }}</strong>
+                    @if (d.fechaDevolucion) { el {{ formatoFecha(d.fechaDevolucion) }} }
+                    {{ medioDevolucion(d) }}.
+                  } @else {
+                    <strong>Devolución en proceso</strong>:
+                    @if (d.monto != null) { {{ formatoPrecio(d.monto) }} }
+                    {{ medioDevolucion(d) }}.
+                  }
+                  <span class="devolucion__motivo">{{ etiquetaMotivoDevolucion[d.motivo] }}</span>
+                </p>
+              </div>
+            }
+
             @if (r.estadoReserva === 'PENDIENTE') {
               @if (r.pagoOnline) {
                 <p class="field__hint">Esperando el pago online con Mercado Pago.</p>
