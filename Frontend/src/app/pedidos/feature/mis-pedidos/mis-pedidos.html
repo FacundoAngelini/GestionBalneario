@@ -1,4 +1,77 @@
-<section class="pantalla-pedidos">
-  <h1>Mis pedidos</h1>
-  <p class="card vacio">Pantalla en construcción.</p>
+<section class="mis-pedidos">
+  <header class="mis-pedidos__cabecera">
+    <h1>Pedidos a tu carpa</h1>
+    <p class="field__hint">Elegí del menú, pagá con Mercado Pago y te lo llevamos a tu carpa o sombrilla.</p>
+  </header>
+
+  @if (!clienteId()) {
+    <p class="field__error" role="alert">No pudimos identificar tu cuenta. Cerrá sesión y volvé a ingresar.</p>
+  } @else {
+    <div class="vistas" role="group" aria-label="Pedir o ver tus pedidos">
+      <button type="button" class="chip" [attr.aria-pressed]="vista() === 'pedir'" (click)="cambiarVista('pedir')">
+        Pedir
+      </button>
+      <button type="button" class="chip" [attr.aria-pressed]="vista() === 'seguimiento'"
+              (click)="cambiarVista('seguimiento')">
+        Mis pedidos
+        @if (enCurso().length > 0) { ({{ enCurso().length }} en curso) }
+      </button>
+    </div>
+
+    @if (vista() === 'pedir') {
+      @if (errorReservas()) {
+        <p class="field__error" role="alert">No pudimos consultar tus reservas.</p>
+        <button type="button" class="btn btn--secundario" (click)="cargarReservas()">Reintentar</button>
+      }
+      @if (errorProductos()) {
+        <p class="field__error" role="alert">No se pudo cargar el menú.</p>
+        <button type="button" class="btn btn--secundario" (click)="cargarMenu()">Reintentar</button>
+      } @else if (productos() === null) {
+        <p role="status">Cargando el menú…</p>
+      } @else {
+        <app-nuevo-pedido
+          [productos]="productos()!"
+          [lugares]="lugares()"
+          [clienteId]="clienteId()"
+          (creadoSinLink)="alCrearSinLink()" />
+      }
+    } @else {
+      @if (lista.datos() === null) {
+        @if (lista.error()) {
+          <p class="field__error" role="alert">No se pudieron cargar tus pedidos.</p>
+          <button type="button" class="btn btn--secundario" (click)="lista.refrescar()">Reintentar</button>
+        } @else {
+          <p role="status">Cargando tus pedidos…</p>
+        }
+      } @else if (lista.datos()!.length === 0) {
+        <div class="card vacio" role="status">
+          <p>Todavía no hiciste pedidos.</p>
+          <button type="button" class="btn btn--primary" (click)="cambiarVista('pedir')">Ver el menú</button>
+        </div>
+      } @else {
+        @if (enCurso().length > 0) {
+          <h2 class="mis-pedidos__seccion">En curso</h2>
+          <ul class="mis-pedidos__lista">
+            @for (p of enCurso(); track p.publicId) {
+              <li>
+                <app-tarjeta-mi-pedido [pedido]="p" [ahora]="ahora()" [procesando]="procesando() === p.publicId"
+                                       [devoluciones]="devolucionesDe(p)"
+                                       (pagar)="pagar($event)" (cancelar)="cancelar($event)" />
+              </li>
+            }
+          </ul>
+        }
+        @if (anteriores().length > 0) {
+          <h2 class="mis-pedidos__seccion">Anteriores</h2>
+          <ul class="mis-pedidos__lista">
+            @for (p of anteriores(); track p.publicId) {
+              <li>
+                <app-tarjeta-mi-pedido [pedido]="p" [ahora]="ahora()" [devoluciones]="devolucionesDe(p)" />
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  }
 </section>

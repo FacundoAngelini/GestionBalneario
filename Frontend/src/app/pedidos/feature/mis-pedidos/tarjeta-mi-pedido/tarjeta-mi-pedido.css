@@ -1,0 +1,125 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.mi-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  height: 100%;
+  padding: var(--espacio-4);
+  transition: opacity var(--transicion);
+}
+
+/* Los botones quedan abajo, alineados entre tarjetas de la misma fila */
+.mi-pedido .acciones-reserva {
+  margin-top: auto;
+}
+
+.mi-pedido--procesando {
+  opacity: 0.6;
+}
+
+.mi-pedido__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.mi-pedido__titulo {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.5rem;
+  color: var(--color-oceano);
+  overflow-wrap: anywhere;
+}
+
+.mi-pedido__meta {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+
+.mi-pedido__plazo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-2);
+  padding: var(--espacio-2) var(--espacio-3);
+  border-left: 3px solid var(--color-info);
+  border-radius: var(--radio-sm);
+  background: var(--color-info-fondo);
+  line-height: 1.5;
+}
+
+.mi-pedido__plazo mat-icon {
+  flex: none;
+  color: var(--color-info);
+}
+
+.mi-pedido__plazo p {
+  margin: 0;
+}
+
+.mi-pedido__nota {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--color-texto-suave);
+}
+
+.mi-pedido__vencido {
+  margin: 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-left: 3px solid var(--color-advertencia);
+  border-radius: var(--radio-sm);
+  background: var(--color-advertencia-fondo);
+}
+
+/* Devolución de un pago del pedido (mismo aspecto que en Mis reservas) */
+.devolucion {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-2);
+  padding: var(--espacio-2) var(--espacio-3);
+  border-left: 3px solid var(--color-advertencia);
+  border-radius: var(--radio-sm);
+  background: var(--color-advertencia-fondo);
+  line-height: 1.5;
+}
+
+.devolucion--hecha {
+  border-left-color: var(--color-exito);
+  background: var(--color-exito-fondo);
+}
+
+.devolucion mat-icon {
+  flex: none;
+  color: var(--color-advertencia);
+}
+
+.devolucion--hecha mat-icon {
+  color: var(--color-exito);
+}
+
+.devolucion p {
+  margin: 0;
+}
+
+.devolucion__motivo {
+  display: block;
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+
+@media (min-width: 40rem) {
+  .acciones-reserva {
+    grid-auto-flow: column;
+    justify-content: end;
+  }
+
+  .acciones-reserva .btn {
+    width: auto;
+  }
+}

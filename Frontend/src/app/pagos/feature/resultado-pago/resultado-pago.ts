@@ -59,15 +59,17 @@ export class ResultadoPago {
   protected readonly nombreOperacion = computed(() => (this.tipo === 'pedido' ? 'pedido' : 'reserva'));
   /** Terminación según el género: "la reserva" / "el pedido". */
   protected readonly letra = computed(() => (this.tipo === 'pedido' ? 'o' : 'a'));
-  // El frontend de pedidos todavía no existe: los pedidos vuelven al panel
-  protected readonly destino = computed(() =>
-    this.tipo === 'reserva'
-      ? `/${ROUTE_SEGMENTS.reservas}/${ROUTE_SEGMENTS.misReservas}`
-      : `/${ROUTE_SEGMENTS.panel}`,
-  );
-  protected readonly textoDestino = computed(() =>
-    this.tipo === 'reserva' ? 'Ver mis reservas' : 'Ir al inicio',
-  );
+  // Cada operación vuelve a su lista; sin tipo reconocido, al panel
+  protected readonly destino = computed(() => {
+    if (this.tipo === 'reserva') return `/${ROUTE_SEGMENTS.reservas}/${ROUTE_SEGMENTS.misReservas}`;
+    if (this.tipo === 'pedido') return `/${ROUTE_SEGMENTS.pedidos}/${ROUTE_SEGMENTS.misPedidos}`;
+    return `/${ROUTE_SEGMENTS.panel}`;
+  });
+  protected readonly textoDestino = computed(() => {
+    if (this.tipo === 'reserva') return 'Ver mis reservas';
+    if (this.tipo === 'pedido') return 'Ver mis pedidos';
+    return 'Ir al inicio';
+  });
 
   private temporizador: ReturnType<typeof setTimeout> | null = null;
   private consulta: Subscription | null = null;

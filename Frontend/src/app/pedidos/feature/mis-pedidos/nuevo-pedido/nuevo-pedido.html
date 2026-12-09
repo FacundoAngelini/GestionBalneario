@@ -1,0 +1,66 @@
+<div class="nuevo-pedido">
+  @if (lugares().length === 0) {
+    <div class="card vacio nuevo-pedido__sin-lugar" role="status">
+      <p>
+        Para pedir a tu carpa o sombrilla necesitás una reserva <strong>confirmada</strong> que incluya el día de hoy.
+        Mientras tanto, podés mirar el menú.
+      </p>
+      <a class="btn btn--secundario" routerLink="/catalogo">Ver disponibilidad</a>
+    </div>
+  }
+
+  <app-menu-cliente
+    [productos]="productos()"
+    [(seleccion)]="seleccion"
+    [deshabilitado]="enviando() || lugares().length === 0" />
+
+  @if (cantidad() > 0) {
+    <aside class="carrito" aria-label="Tu pedido">
+      @if (carritoAbierto()) {
+        <div class="carrito__panel" id="panel-carrito">
+          <h2 class="carrito__titulo">Tu pedido</h2>
+
+          <app-resumen-cuenta [lineas]="lineas()" [editable]="!enviando()" (quitar)="quitarLinea($event)" />
+
+          <fieldset class="carrito__lugar" [disabled]="enviando()">
+            <legend>¿A dónde te lo llevamos?</legend>
+            @if (lugares().length === 1) {
+              <p class="carrito__lugar-unico">{{ lugares()[0].nombre }}</p>
+            } @else {
+              @for (l of lugares(); track l.publicId) {
+                <label class="carrito__opcion">
+                  <input type="radio" name="lugar" [value]="l.publicId"
+                         [checked]="lugarId() === l.publicId"
+                         (change)="lugarId.set(l.publicId)" />
+                  <span>{{ l.nombre }}</span>
+                  <span class="carrito__tipo">{{ etiquetaTipo[l.tipo] }}</span>
+                </label>
+              }
+              @if (!lugarElegido()) {
+                <p class="field__error">Elegí tu carpa o sombrilla.</p>
+              }
+            }
+          </fieldset>
+
+          <p class="field__hint">
+            Pagás con Mercado Pago y tenés 10 minutos para hacerlo. Cuando se acredita, el pedido pasa a la cocina.
+          </p>
+
+          <button type="button" class="btn btn--primary carrito__pagar"
+                  [disabled]="!puedeEnviar()"
+                  (click)="confirmar()">
+            @if (enviando()) { Abriendo Mercado Pago… } @else { Pagar {{ formatoPrecio(total()) }} con Mercado Pago }
+          </button>
+        </div>
+      }
+
+      <button type="button" class="carrito__barra"
+              [attr.aria-expanded]="carritoAbierto()"
+              aria-controls="panel-carrito"
+              (click)="carritoAbierto.set(!carritoAbierto())">
+        <span>{{ cantidad() }} {{ cantidad() === 1 ? 'producto' : 'productos' }} · <strong>{{ formatoPrecio(total()) }}</strong></span>
+        <span class="carrito__accion">{{ carritoAbierto() ? 'Seguir eligiendo' : 'Ver pedido' }}</span>
+      </button>
+    </aside>
+  }
+</div>
