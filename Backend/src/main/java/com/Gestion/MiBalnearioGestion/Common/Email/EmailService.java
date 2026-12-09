@@ -718,8 +718,20 @@ public class EmailService {
         );
     }
 
+    /**
+     * @param medioDevolucion null si no hay devolución (se corrigió un cobro); si no, cómo se devuelve
+     *                        ("por Mercado Pago" o "en el balneario"). C.6d.
+     */
     @Async("emailExecutor")
-    public CompletableFuture<Void> cobroAnulado(DatosReservaEmail r, double montoAnulado) {
+    public CompletableFuture<Void> cobroAnulado(DatosReservaEmail r, double montoAnulado, String medioDevolucion) {
+        boolean conDevolucion = medioDevolucion != null;
+        String introduccion = conDevolucion
+                ? "El personal del balneario anuló el cobro de tu reserva. Te vamos a devolver $" + montoAnulado + " "
+                        + medioDevolucion + " y te avisamos por mail cuando esté hecho."
+                : "El personal del balneario anuló el cobro registrado para tu reserva. Si ya habías abonado, consultá en administración.";
+        String advertencia = conDevolucion
+                ? "La reserva figura ahora sin cobrar. Podés seguir la devolución en \"Mis reservas\"."
+                : "La reserva figura ahora sin cobrar: el pago se vuelve a registrar en el balneario.";
 
         return ejecutarEmail(
                 r.clienteEmail(),
@@ -731,7 +743,7 @@ public class EmailService {
                         "Anulamos el cobro de tu reserva",
                         "Tu reserva sigue vigente.",
                         "Hola, " + r.clienteNombre() + ".",
-                        "El personal del balneario anuló el cobro registrado para tu reserva. Si ya habías abonado, consultá en administración.",
+                        introduccion,
                         List.of(
                                 new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
                                 new EmailHtml.Dato("Estado de la reserva", r.estado()),
@@ -741,13 +753,13 @@ public class EmailService {
                         ),
                         null,
                         null,
-                        "La reserva figura ahora sin cobrar: el pago se vuelve a registrar en el balneario.",
+                        advertencia,
                         "Hola, " + r.clienteNombre() + ".\n\n"
-                                + "Se anuló el cobro registrado para tu reserva.\n\n"
+                                + introduccion + "\n\n"
                                 + "Reserva: " + r.codigo() + "\n"
                                 + "Estado: " + r.estado() + "\n"
                                 + "Monto anulado: $" + montoAnulado + "\n\n"
-                                + "La reserva figura ahora sin cobrar."
+                                + advertencia
                 )
         );
     }

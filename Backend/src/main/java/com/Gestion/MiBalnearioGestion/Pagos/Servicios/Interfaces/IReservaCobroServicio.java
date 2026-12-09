@@ -11,6 +11,7 @@ import java.util.UUID;
 public interface IReservaCobroServicio {
     CobroComprobanteDTO registrarCobro(UUID reservaPublicId, MetodoPago metodo);
     CobroComprobanteDTO obtenerComprobante(UUID reservaPublicId);
-    ReservaDTO anularCobro(UUID reservaPublicId, String motivo);
+    /** Con devolverDinero, el cobro anulado queda en pagos a devolver (C.6d). */
+    ReservaDTO anularCobro(UUID reservaPublicId, String motivo, boolean devolverDinero);
     ReservaPresencialResponseDTO crearPresencial(ReservaPresencialDTO dto);
 }

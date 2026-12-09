@@ -24,6 +24,11 @@ interface GestionReservasPrueba {
   pedirResolucion(r: Reserva): void;
   datosRevision: { set(v: { motivo: string }): void };
   confirmarResolucion(): void;
+  pedirAnulacion(r: Reserva): void;
+  datosMotivo: { set(v: { motivo: string }): void };
+  devolverDinero: { set(v: boolean): void; (): boolean };
+  confirmarAnulacion(): void;
+  dondeSeDevolveria(r: Reserva): string;
 }
 
 const reserva = (cambios: Partial<Reserva> = {}): Reserva =>
@@ -123,5 +128,53 @@ describe('GestionReservas', () => {
     prueba.datosRevision.set({ motivo: 'ok' });
     prueba.confirmarResolucion();
     expect(http.match(`${URL_RESERVAS}/r1/revision/resolver`)).toEqual([]);
+  });
+
+  describe('anular cobro (C.6d)', () => {
+    const cobrada = (cambios: Partial<Reserva> = {}) =>
+      reserva({
+        estadoReserva: 'CONFIRMADA',
+        cobro: { monto: 18000, descuento: 10, metodoPago: 'EFECTIVO', fecha: null, cobradoPor: 'cajero' },
+        ...cambios,
+      });
+
+    it('por defecto no pide devolver el dinero', () => {
+      const r = cobrada();
+      prueba.pedirAnulacion(r);
+      expect(prueba.devolverDinero()).toBe(false);
+      prueba.datosMotivo.set({ motivo: '  Cobrado por error  ' });
+      prueba.confirmarAnulacion();
+
+      const req = http.expectOne(`${URL_RESERVAS}/r1/cobro/anular`);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ motivo: 'Cobrado por error', devolverDinero: false });
+    });
+
+    it('con el checkbox tildado manda devolverDinero', () => {
+      const r = cobrada();
+      prueba.pedirAnulacion(r);
+      prueba.datosMotivo.set({ motivo: 'El cliente pidió el reembolso' });
+      prueba.devolverDinero.set(true);
+      prueba.confirmarAnulacion();
+
+      const req = http.expectOne(`${URL_RESERVAS}/r1/cobro/anular`);
+      expect(req.request.body).toEqual({ motivo: 'El cliente pidió el reembolso', devolverDinero: true });
+    });
+
+    it('al abrir otra anulación el checkbox vuelve a destildarse', () => {
+      prueba.pedirAnulacion(cobrada());
+      prueba.devolverDinero.set(true);
+      prueba.pedirAnulacion(cobrada({ publicId: 'r2' }));
+      expect(prueba.devolverDinero()).toBe(false);
+    });
+
+    it('la ayuda dice por dónde se devuelve', () => {
+      expect(prueba.dondeSeDevolveria(cobrada())).toContain('mismo medio');
+      const online = cobrada({
+        pagoOnline: true,
+        cobro: { monto: 20000, descuento: 0, metodoPago: 'MERCADO_PAGO', fecha: null, cobradoPor: null },
+      });
+      expect(prueba.dondeSeDevolveria(online)).toContain('panel de Mercado Pago');
+    });
   });
 });

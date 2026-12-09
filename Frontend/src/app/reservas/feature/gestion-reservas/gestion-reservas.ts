@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ROUTE_SEGMENTS } from '../../../core/constants/route-segments.constants';
@@ -23,6 +24,7 @@ import { mensajeAmigable } from '../../../core/utils/errores';
 import { AuthClient } from '../../../auth/data-access/auth-client';
 import { firstValueFrom } from 'rxjs';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
+import { ROLES } from '../../../auth/data-access/roles.constants';
 
 const POR_PAGINA = 20;
 const MIN_MOTIVO = 5;
@@ -35,7 +37,7 @@ type FiltroEstado = 'TODOS' | ReservaEstado;
 
 @Component({
   selector: 'app-gestion-reservas',
-  imports: [FormField, RouterLink, HistorialReserva],
+  imports: [FormField, RouterLink, HistorialReserva, MatCheckboxModule],
   templateUrl: './gestion-reservas.html',
   styleUrl: './gestion-reservas.css',
 })
@@ -78,6 +80,11 @@ export class GestionReservas {
     const largo = this.datosMotivo().motivo.trim().length;
     return largo >= MIN_MOTIVO && largo <= MAX_MOTIVO;
   });
+  /** C.6d: al anular, si hay que devolverle el dinero al cliente. Destildado por defecto. */
+  protected readonly devolverDinero = signal(false);
+  /** Solo ADMIN y GERENTE ven la pantalla de pagos a devolver. */
+  protected readonly puedeVerPagosADevolver = computed(() => this.auth.tieneAlgunRol([ROLES.ADMIN, ROLES.GERENTE]));
+  protected readonly rutaPagosADevolver = `/${ROUTE_SEGMENTS.pagosADevolver}`;
   protected readonly motivoLargo = computed(() => this.datosMotivo().motivo.trim().length > MAX_MOTIVO);
 
   // Cobro en curso: reserva y medio elegido (tarjeta y Mercado Pago, con el posnet)
@@ -419,6 +426,7 @@ export class GestionReservas {
     this.cobrandoId.set(null);
     this.revisandoId.set(null);
     this.datosMotivo.set({ motivo: '' });
+    this.devolverDinero.set(false);
     this.anulandoId.set(reserva.publicId);
   }
 
@@ -430,10 +438,22 @@ export class GestionReservas {
     const id = this.anulandoId();
     if (!id || !this.motivoValido()) return;
     this.procesando.set(id);
-    this.reservaService.anularCobro(id, this.datosMotivo().motivo.trim()).subscribe({
-      next: (actualizada) => this.terminar(actualizada, 'Cobro anulado'),
+    const devolver = this.devolverDinero();
+    this.reservaService.anularCobro(id, this.datosMotivo().motivo.trim(), devolver).subscribe({
+      next: (actualizada) =>
+        this.terminar(actualizada, devolver ? 'Cobro anulado: quedó en Pagos a devolver' : 'Cobro anulado'),
       error: (e: HttpErrorResponse) => this.fallar(e),
     });
+  }
+
+  /**
+   * Por dónde se devolvería, como aproximación para la ayuda: el backend decide con el id del pago de Mercado
+   * Pago, que el frontend no tiene. Pago online elegido y cobrado con Mercado Pago = online.
+   */
+  protected dondeSeDevolveria(r: Reserva): string {
+    return r.pagoOnline && r.cobro?.metodoPago === 'MERCADO_PAGO'
+      ? 'Se devuelve desde el panel de Mercado Pago.'
+      : 'Se devuelve por el mismo medio con que se cobró (caja o posnet).';
   }
 
   protected pedirResolucion(reserva: Reserva): void {

@@ -282,3 +282,14 @@
   border-color: var(--color-error);
   color: var(--color-error);
 }
+
+/* Anular cobro con devolución (C.6d) */
+.devolver {
+  display: grid;
+  gap: var(--espacio-1);
+  margin-block: var(--espacio-2);
+}
+
+.devolver .field__hint {
+  margin: 0;
+}

@@ -17,5 +17,10 @@ public enum EMotivoDevolucion {
      * Se canceló un pedido ya cobrado (cancelar-pagado), online o en el mostrador. Se devuelve desde Mercado Pago
      * o en caja, según el método de pago (C.6).
      */
-    CANCELACION_PEDIDO_PAGADO
+    CANCELACION_PEDIDO_PAGADO,
+    /**
+     * Se anuló el cobro de una reserva indicando que hay que devolver el dinero (anular cobro con devolverDinero,
+     * C.6d). Ojo: la columna es ENUM nativo de MySQL; ver el SQL en el ADR 0008.
+     */
+    COBRO_RESERVA_ANULADO
 }

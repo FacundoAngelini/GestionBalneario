@@ -9,7 +9,8 @@ export type MotivoDevolucion =
   | 'MONTO_NO_COINCIDE'
   | 'REFERENCIA_NO_COINCIDE'
   | 'PAGO_TARDIO'
-  | 'CANCELACION_PEDIDO_PAGADO';
+  | 'CANCELACION_PEDIDO_PAGADO'
+  | 'COBRO_RESERVA_ANULADO';
 
 export type OrigenDevolucion = 'RESERVA' | 'PEDIDO';
 
@@ -52,6 +53,7 @@ export const ETIQUETA_MOTIVO_DEVOLUCION: Record<MotivoDevolucion, string> = {
   REFERENCIA_NO_COINCIDE: 'Referencia desconocida',
   PAGO_TARDIO: 'Pago tardío',
   CANCELACION_PEDIDO_PAGADO: 'Cancelación de pedido pagado',
+  COBRO_RESERVA_ANULADO: 'Cobro de reserva anulado',
 };
 
 export const ETIQUETA_ORIGEN: Record<OrigenDevolucion, string> = {
@@ -95,6 +97,7 @@ export const ETIQUETA_MOTIVO_CLIENTE: Record<MotivoDevolucion, string> = {
   REFERENCIA_NO_COINCIDE: 'Pago no reconocido',
   PAGO_TARDIO: 'El pago llegó fuera de plazo',
   CANCELACION_PEDIDO_PAGADO: 'Pedido cancelado',
+  COBRO_RESERVA_ANULADO: 'Cobro anulado',
 };
 
 /** Por dónde vuelve la plata, contado al cliente. */

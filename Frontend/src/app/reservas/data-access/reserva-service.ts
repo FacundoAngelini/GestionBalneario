@@ -79,8 +79,9 @@ export class ReservaService {
     return this.http.post<Comprobante>(`${this.apiUrl}/${publicId}/cobro`, { metodoPago });
   }
 
-  anularCobro(publicId: string, motivo: string) {
-    return this.http.put<Reserva>(`${this.apiUrl}/${publicId}/cobro/anular`, { motivo });
+  /** Con devolverDinero, el cobro queda en "Pagos a devolver" (C.6d). */
+  anularCobro(publicId: string, motivo: string, devolverDinero = false) {
+    return this.http.put<Reserva>(`${this.apiUrl}/${publicId}/cobro/anular`, { motivo, devolverDinero });
   }
 
   /** Da por resuelto el aviso "Requiere revisión" (solo admin, gerente y administración). */

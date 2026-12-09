@@ -189,6 +189,20 @@
                     Entre {{ minMotivo }} y 300 caracteres. Queda registrado junto con tu usuario.
                   </p>
                 </div>
+                <div class="devolver">
+                  <mat-checkbox [checked]="devolverDinero()" (change)="devolverDinero.set($event.checked)"
+                                [disabled]="procesando() === r.publicId">
+                    Hay que devolverle el dinero al cliente ({{ formatoPrecio(r.cobro?.monto ?? 0) }})
+                  </mat-checkbox>
+                  @if (devolverDinero()) {
+                    <p class="field__hint">
+                      {{ dondeSeDevolveria(r) }} Queda pendiente en "Pagos a devolver" y el cliente lo ve en sus reservas.
+                      @if (puedeVerPagosADevolver()) {
+                        <a [routerLink]="rutaPagosADevolver">Ver pagos a devolver</a>
+                      }
+                    </p>
+                  }
+                </div>
                 <div class="acciones-reserva">
                   <button type="button" class="btn btn--secundario"
                           [disabled]="procesando() === r.publicId" (click)="descartarAnulacion()">
