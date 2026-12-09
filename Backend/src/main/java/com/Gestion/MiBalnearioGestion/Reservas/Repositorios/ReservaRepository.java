@@ -75,6 +75,14 @@ public interface ReservaRepository extends JpaRepository<ReservaEntity, Long>, J
 
     List<ReservaEntity> findByEstadoReservaAndFechaFinBefore(EReservaEstado estado, LocalDate fecha);
 
+    /** Reservas en esos estados que empiezan antes del inicio o terminan después del fin (quedarían fuera de una temporada). */
+    @Query("SELECT COUNT(r) FROM ReservaEntity r WHERE r.estadoReserva IN :estados " +
+            "AND (r.fechaInicio < :inicio OR r.fechaFin > :fin)")
+    long contarFueraDeRango(
+            @Param("inicio") LocalDate inicio,
+            @Param("fin") LocalDate fin,
+            @Param("estados") List<EReservaEstado> estados);
+
     /**
      * Lee la reserva bloqueando su fila hasta que termine la transacción. Lo usan el cobro y el vencimiento,
      * para que uno no pise al otro. Usarlo como primera lectura de la reserva en la transacción.

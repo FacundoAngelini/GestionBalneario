@@ -20,7 +20,7 @@ export const ROUTE_SEGMENTS = {
   gestionReservas: 'gestion',
   recursos: 'recursos',
   cargaMasiva: 'carga-masiva',
-  precios: 'precios', 
+  precios: 'precios',
   presencial: 'presencial',
   confirmar: 'confirmar',
   comprobante: 'comprobante',
@@ -33,10 +33,12 @@ export const ROUTE_SEGMENTS = {
   clientes: 'clientes',
   //galería del balneario
   galeria: 'galeria',
-  //pagos (C.7: ADMIN, GERENTE, ADMINISTRACION y CAJERO)
+  //pagos (ADMIN, GERENTE, ADMINISTRACION y CAJERO)
   pagos: 'pagos',
   //pagos a devolver (ADMIN y GERENTE)
   pagosADevolver: 'pagos-a-devolver',
+  //configuración: temporada y descuento por efectivo (solo ADMIN)
+  configuracion: 'configuracion',
   //vuelta de Mercado Pago (fijas en mp.backurl de application.yaml)
   pagoExitoso: 'pago-exitoso',
   pagoFallido: 'pago-fallido',

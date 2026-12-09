@@ -15,7 +15,7 @@ export interface ItemMenu {
   icono: string;
   ruta: string;
   roles: readonly string[];
-  insignia?: Signal<number>; 
+  insignia?: Signal<number>;
 }
 
 @Service()
@@ -79,11 +79,17 @@ export class MenuLateral {
       ruta: `/${ROUTE_SEGMENTS.pagosADevolver}`,
       roles: [ROLES.ADMIN, ROLES.GERENTE],
     },
+    {
+      etiqueta: 'Configuración',
+      icono: 'settings',
+      ruta: `/${ROUTE_SEGMENTS.configuracion}`,
+      roles: [ROLES.ADMIN], // temporada y descuento por efectivo
+    },
   ];
 
   // Solo los ítems que el usuario logueado puede ver
   readonly items = computed(() => this.todos.filter((item) => this.auth.tieneAlgunRol(item.roles)));
   readonly hayItems = computed(() => this.items().length > 0);
-  
+
 }
 

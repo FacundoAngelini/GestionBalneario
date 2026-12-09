@@ -85,6 +85,10 @@ export const routes: Routes = [
         path: ROUTE_SEGMENTS.galeria,
         loadChildren: () => import('./galeria/galeria.routes').then(m => m.galeriaRoutes)
       },
+      {
+        path: ROUTE_SEGMENTS.configuracion,
+        loadChildren: () => import('./configuracion/configuracion.routes').then(m => m.configuracionRoutes)
+      },
       ...pagosRoutes
     ]
   },
