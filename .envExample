@@ -24,6 +24,15 @@ FRONTEND_URL=http://localhost:4200
 MP_ACCESS_TOKEN=mercadopago_developer_generated_key
 MP_REDIRECT_URL=servicio_test_webhook
 MP_WEBHOOK_URL=servicio_test_webhook
+# Clave secreta de la aplicación (Tus integraciones > Webhooks > Configurar notificaciones). Sin ella se rechazan los avisos de pago.
+MP_WEBHOOK_SECRET=
+# Vacío = true (se valida la firma). false SOLO para probar a mano con Postman: cualquiera podría mandar avisos.
+MP_WEBHOOK_VALIDAR_FIRMA=
+
+# Cloudinary (imágenes)
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 
 #Contraseñas de las cuentas de admin y gerente
 SEED_ADMIN_PASSWORD =

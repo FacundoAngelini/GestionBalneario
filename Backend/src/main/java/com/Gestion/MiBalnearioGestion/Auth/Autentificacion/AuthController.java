@@ -4,6 +4,7 @@ import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.DTO.AuthRequest;
 import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.DTO.AuthResponse;
 import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.Service.IAuthService;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.*;
+import com.Gestion.MiBalnearioGestion.Common.Seguridad.LimitadorSolicitudes;
 import com.Gestion.MiBalnearioGestion.Usuarios.DTO.UsuarioDTO;
 import com.Gestion.MiBalnearioGestion.Usuarios.Service.IUsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,12 +13,16 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -26,6 +31,7 @@ public class AuthController {
 
     private final IAuthService authService;
     private final IUsuarioService usuarioService;
+    private final LimitadorSolicitudes limitador;
 
     @PostMapping("/login")
     @Operation(summary = "Inicio de sesión de usuarios", description = "Autentica las credenciales del usuario (username/password) y retorna un par de tokens criptográficos (Access Token y Refresh Token) si el acceso es válido.")
@@ -65,13 +71,44 @@ public class AuthController {
     @PostMapping("/contrasenia-olvidada")
     @Operation(summary = "Solicitar restablecimiento de contraseña", description = "Gatilla el proceso de recuperación por olvido. Si el identificador coincide con un usuario activo, se despacha un correo electrónico con un token de verificación seguro de un solo uso.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Solicitud procesada (Por motivos de seguridad y enumeración de usuarios, la respuesta siempre es genérica)")
+            @ApiResponse(responseCode = "200", description = "Solicitud procesada (Por motivos de seguridad y enumeración de usuarios, la respuesta siempre es genérica)"),
+            @ApiResponse(responseCode = "429", description = "Demasiadas solicitudes desde la misma IP o para el mismo usuario", content = @Content)
     })
     public ResponseEntity<ContraseniaResponseDTO> solicitarReset(
-            @Valid @RequestBody ContraseniaOlvidadaDTO request) {
-        usuarioService.solicitarResetContrasenia(request.nombreUsuario());
+            @Valid @RequestBody ContraseniaOlvidadaDTO request, HttpServletRequest http) {
+        limitador.verificarRecuperacion(http.getRemoteAddr(), request.nombreUsuario());
+        try {
+            usuarioService.solicitarResetContrasenia(request.nombreUsuario());
+        } catch (RuntimeException e) {
+            // Un error (p. ej. de base) solo puede ocurrir si la cuenta existe: responder lo mismo
+            // para no revelarla. Se captura acá, fuera de la transacción, para cubrir también el rollback.
+            log.error("Reset de contraseña: error al procesar la solicitud", e);
+        }
         return ResponseEntity.ok(ContraseniaResponseDTO.builder()
-                .mensaje("Si el usuario existe, recibirás un email con las instrucciones.")
+                .mensaje(MENSAJE_CONTRASENIA_OLVIDADA)
+                .build());
+    }
+
+    static final String MENSAJE_CONTRASENIA_OLVIDADA =
+            "Si el usuario existe, recibirás un email con las instrucciones.";
+
+    static final String MENSAJE_USUARIO_OLVIDADO =
+            "Si el email está registrado, recibirás un correo con tu nombre de usuario.";
+
+    @PostMapping("/usuario-olvidado")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Recordar el nombre de usuario", description = "Si el email pertenece a una cuenta activa (cliente o empleado), se envía por correo el nombre de usuario. La respuesta es siempre la misma, exista o no el email, para no revelar qué cuentas están registradas.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Solicitud procesada (respuesta genérica, exista o no el email)"),
+            @ApiResponse(responseCode = "400", description = "Email vacío o con formato inválido", content = @Content),
+            @ApiResponse(responseCode = "429", description = "Demasiadas solicitudes desde la misma IP o para el mismo email", content = @Content)
+    })
+    public ResponseEntity<ContraseniaResponseDTO> usuarioOlvidado(
+            @Valid @RequestBody UsuarioOlvidadoDTO request, HttpServletRequest http) {
+        limitador.verificarRecuperacion(http.getRemoteAddr(), request.email());
+        usuarioService.enviarUsuarioOlvidado(request.email());
+        return ResponseEntity.ok(ContraseniaResponseDTO.builder()
+                .mensaje(MENSAJE_USUARIO_OLVIDADO)
                 .build());
     }
 

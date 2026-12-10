@@ -1,0 +1,50 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { environment } from '../../core/environments/environment';
+import { CobroPedidoService } from './cobro-pedido-service';
+
+const URL = `${environment.apiUrl}/pedidos`;
+
+describe('CobroPedidoService', () => {
+  let servicio: CobroPedidoService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    servicio = TestBed.inject(CobroPedidoService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('cobra una mesa con el medio elegido', () => {
+    servicio.cobrarMesa('p1', 'MERCADO_PAGO').subscribe();
+    const req = http.expectOne(`${URL}/p1/cobrar-mesa`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ metodoPago: 'MERCADO_PAGO' });
+    req.flush({});
+  });
+
+  it('cobra en efectivo sin mandar porcentaje ni monto', () => {
+    servicio.cobrarEfectivo('p1').subscribe();
+    const req = http.expectOne(`${URL}/p1/cobrar-efectivo`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    req.flush({});
+  });
+
+  it('pide el ticket para reimprimir', () => {
+    servicio.ticket('p1').subscribe();
+    const req = http.expectOne(`${URL}/p1/ticket`);
+    expect(req.request.method).toBe('GET');
+    req.flush({});
+  });
+
+  it('pide el pago del pedido', () => {
+    servicio.pagoDelPedido('p1').subscribe();
+    const req = http.expectOne(`${environment.apiUrl}/pagos/pedido/p1`);
+    expect(req.request.method).toBe('GET');
+    req.flush({});
+  });
+});

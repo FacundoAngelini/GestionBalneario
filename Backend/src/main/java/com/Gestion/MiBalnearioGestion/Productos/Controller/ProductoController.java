@@ -12,9 +12,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +30,7 @@ public class ProductoController {
 
     @GetMapping("/disponibles")
     @PreAuthorize("permitAll()")
-    @Operation(summary = "Listar productos disponibles (Público)", description = "Retorna de forma abierta el catálogo de productos que cuentan con stock activo para la venta. No requiere autenticación.")
+    @Operation(summary = "Listar productos disponibles (Público)", description = "Retorna de forma abierta el catálogo de productos disponibles para la venta (los agotados no aparecen), ordenado por categoría y nombre. No requiere autenticación.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Catálogo disponible obtenido con éxito")
     })
@@ -72,7 +74,8 @@ public class ProductoController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Producto creado con éxito"),
             @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos o JSON mal estructurado", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Ya existe un producto con ese nombre (sin distinguir mayúsculas)", content = @Content)
     })
     public ResponseEntity<ProductoDTO> crear(@Valid @RequestBody ProductoDTO productoNuevo) {
         return ResponseEntity.status(HttpStatus.CREATED).body(productoService.crear(productoNuevo));
@@ -80,12 +83,13 @@ public class ProductoController {
 
     @PutMapping("/{publicId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Actualizar un producto existente", description = "Modifica integralmente los datos comerciales de un producto mediante su UUID público. Requiere rol ADMIN o GERENTE.")
+    @Operation(summary = "Actualizar un producto existente", description = "Modifica nombre, precio y categoría de un producto mediante su UUID público. La disponibilidad no se cambia acá: se usa dar de baja y reactivar. Requiere rol ADMIN o GERENTE.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Producto actualizado con éxito"),
             @ApiResponse(responseCode = "400", description = "ID erróneo o cuerpo de la solicitud inválido", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Ya existe otro producto con ese nombre (sin distinguir mayúsculas)", content = @Content)
     })
     public ResponseEntity<ProductoDTO> actualizar(
             @Parameter(description = "UUID público del producto a modificar", example = "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e")
@@ -96,7 +100,7 @@ public class ProductoController {
 
     @DeleteMapping("/{publicId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Dar de baja un producto", description = "Realiza la baja o deshabilitación del producto del sistema mediante su UUID público. Devuelve una respuesta vacía.")
+    @Operation(summary = "Dar de baja un producto", description = "Marca el producto como agotado mediante su UUID público: deja de aparecer en el catálogo y no se puede pedir. No lo borra de la base. Devuelve una respuesta vacía.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Producto dado de baja con éxito (Sin contenido de respuesta)", content = @Content),
             @ApiResponse(responseCode = "400", description = "Formato de ID inválido", content = @Content),
@@ -112,7 +116,7 @@ public class ProductoController {
 
     @PatchMapping("/{publicId}/reactivar")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Reactivar un producto", description = "Vuelve a habilitar un producto previamente borrado o dado de baja para reintegrarlo al stock disponible.")
+    @Operation(summary = "Reactivar un producto", description = "Vuelve a marcar como disponible un producto agotado (dado de baja), para que aparezca en el catálogo y se pueda pedir.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Producto reactivado con éxito"),
             @ApiResponse(responseCode = "400", description = "Formato de ID inválido", content = @Content),
@@ -124,5 +128,40 @@ public class ProductoController {
             @PathVariable UUID publicId) {
         productoService.reactivar(publicId);
         return ResponseEntity.ok().build();
+    }
+    @PutMapping(value = "/{publicId}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    @Operation(summary = "Subir o reemplazar la foto de un producto", description = "Recibe una imagen JPG, PNG o WEBP de hasta 5 MB en la parte 'imagen' (multipart/form-data). Si el producto ya tenía foto, la anterior se borra de Cloudinary. Requiere rol ADMIN o GERENTE.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Foto guardada; devuelve el producto con su fotoUrl"),
+            @ApiResponse(responseCode = "400", description = "Falta la imagen, no es JPG, PNG o WEBP, o el ID es inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content),
+            @ApiResponse(responseCode = "413", description = "La imagen supera los 5 MB", content = @Content),
+            @ApiResponse(responseCode = "502", description = "Cloudinary no pudo procesar la imagen", content = @Content)
+    })
+    public ResponseEntity<ProductoDTO> cambiarFoto(
+            @Parameter(description = "UUID público del producto", example = "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e")
+            @PathVariable UUID publicId,
+            @Parameter(description = "Imagen JPG, PNG o WEBP de hasta 5 MB")
+            // Opcional acá para que, si falta, ImagenService responda 400 ("no se recibió ninguna imagen") y no 500
+            @RequestPart(value = "imagen", required = false) MultipartFile imagen) {
+        return ResponseEntity.ok(productoService.cambiarFoto(publicId, imagen));
+    }
+
+    @DeleteMapping("/{publicId}/foto")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    @Operation(summary = "Quitar la foto de un producto", description = "Deja el producto sin foto y borra la imagen de Cloudinary. Requiere rol ADMIN o GERENTE.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Foto quitada (Sin contenido de respuesta)", content = @Content),
+            @ApiResponse(responseCode = "400", description = "El producto no tiene foto o el ID es inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Producto no encontrado", content = @Content)
+    })
+    public ResponseEntity<Void> quitarFoto(
+            @Parameter(description = "UUID público del producto", example = "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e")
+            @PathVariable UUID publicId) {
+        productoService.quitarFoto(publicId);
+        return ResponseEntity.noContent().build();
     }
 }

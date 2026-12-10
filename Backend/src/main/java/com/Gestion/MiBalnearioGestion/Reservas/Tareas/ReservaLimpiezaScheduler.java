@@ -4,15 +4,22 @@ import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
 import com.Gestion.MiBalnearioGestion.Reservas.Servicio.IReservaServicio;
+import com.Gestion.MiBalnearioGestion.Reservas.Servicio.ReservaServicio;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * Vence las reservas pendientes que no se pagaron a tiempo:
+ * - pago online: a los 15 minutos de creadas (ADR 0001);
+ * - pago en el balneario: al terminar el día de inicio, si el cliente no se presentó (ADR 0007).
+ */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ReservaLimpiezaScheduler {
@@ -20,32 +27,26 @@ public class ReservaLimpiezaScheduler {
     private final ReservaRepository reservaRepositorio;
     private final IReservaServicio reservaServicio;
 
+    // Sin transacción propia: cada vencimiento corre en la suya y relee la reserva bloqueada,
+    // así no se vence una reserva que se cobró mientras corría esta tarea.
     @Scheduled(fixedDelay = 60000)
-    @Transactional
     public void limpiarReservasExpiradas() {
-        // 1. Buscamos TODAS las reservas pendientes que tengan más de 15 minutos
-        LocalDateTime limiteTolerancia = LocalDateTime.now().minusMinutes(15);
-        List<ReservaEntity> expiradas = reservaRepositorio
-                .findByEstadoReservaAndFechaCreacionBefore(EReservaEstado.PENDIENTE, limiteTolerancia);
+        LocalDateTime limiteOnline = LocalDateTime.now().minusMinutes(ReservaServicio.MINUTOS_PAGO_ONLINE);
+        List<ReservaEntity> online = reservaRepositorio
+                .pendientesOnlineCreadasAntesDe(EReservaEstado.PENDIENTE, limiteOnline);
+        List<ReservaEntity> enBalneario = reservaRepositorio
+                .pendientesEnBalnearioConInicioAntesDe(EReservaEstado.PENDIENTE, LocalDate.now());
 
-        if (!expiradas.isEmpty()) {
-            for (ReservaEntity reserva : expiradas) {
+        online.forEach(this::vencer);
+        enBalneario.forEach(this::vencer);
+    }
 
-                boolean esManual = reserva.getPagosReservaaa() == null;
-
-                // 2. REGLA DE 48 HS PARA RESERVAS MANUALES
-                if (esManual && reserva.getFechaCreacion().isAfter(LocalDateTime.now().minusHours(48))) {
-                    continue; // Todavía está en el periodo de gracia de 48hs. Se saltea.
-                }
-
-                // 3. REGLA DE 15 MIN (Mercado Pago) o MANUAL VENCIDA (> 48hs)
-                try {
-                    reservaServicio.cancelarReservaPorExpiracion(reserva.getPublicId());
-                    System.out.println("Limpieza automática: Reserva " + reserva.getPublicId() + " CANCELADA por vencimiento.");
-                } catch (Exception e) {
-                    System.err.println("Error al procesar la expiración de la reserva " + reserva.getPublicId() + ": " + e.getMessage());
-                }
-            }
+    private void vencer(ReservaEntity reserva) {
+        try {
+            reservaServicio.cancelarReservaPorExpiracion(reserva.getPublicId());
+            log.info("Reserva {} vencida por falta de pago", reserva.getPublicId());
+        } catch (Exception e) {
+            log.error("Error al vencer la reserva {}: {}", reserva.getPublicId(), e.getMessage());
         }
     }
 }

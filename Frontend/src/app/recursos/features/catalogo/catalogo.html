@@ -118,6 +118,11 @@
   <span class="catalogo__etiqueta">DISPONIBILIDAD</span>
   <h2 id="titulo-resultados">Disponible para {{ periodoTexto() }}</h2>
 </div>
+      @if (mapa()) {
+        <button type="button" class="btn btn--secundario resultados__mapa" (click)="abrirMapa()">
+          Ver mapa del balneario
+        </button>
+      }
       @if (!puedeElegir()) {
         <p class="aviso" role="note">
           Estás viendo el catálogo como {{ rol() }}. Para reservar en el mostrador, empezá desde
@@ -152,7 +157,12 @@
             @let elegido = seleccion.idsElegidos().has(t.recurso.publicId);
             <li class="card recurso" [class.recurso--elegido]="elegido">
               <div class="recurso__cabecera">
-                <h3 class="recurso__nombre">{{ t.recurso.nombre }}</h3>
+                <div class="recurso__titulo">
+                  <h3 class="recurso__nombre">{{ t.recurso.nombre }}</h3>
+                  @if (t.recurso.pasillo) {
+                    <span class="recurso__pasillo">Pasillo {{ t.recurso.pasillo }}</span>
+                  }
+                </div>
                 <span class="etiqueta">{{ etiquetaTipo[t.recurso.tipo] }}</span>
               </div>
 
@@ -190,7 +200,7 @@
         <ul class="seleccion__lista">
           @for (r of seleccion.elegidos(); track r.publicId) {
             <li>
-              <span>{{ r.nombre }}</span>
+              <span>{{ r.nombre }}@if (r.pasillo) { · Pasillo {{ r.pasillo }}}</span>
               <button type="button" class="btn btn--secundario"
                       [attr.aria-label]="'Quitar ' + r.nombre"
                       (click)="seleccion.quitar(r.publicId)">Quitar</button>

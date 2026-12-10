@@ -1,0 +1,120 @@
+<form
+  class="producto-form card"
+  novalidate
+  [formRoot]="formulario"
+  [attr.aria-busy]="formulario().submitting()"
+>
+  <ng-content />
+
+  <section class="producto-form__seccion">
+    @if (nivelTitulos() === 2) {
+      <h2>Información del producto</h2>
+    } @else {
+      <h3>Información del producto</h3>
+    }
+
+    <div class="field">
+      <label class="field__label" for="nombre">Nombre del producto</label>
+      <input
+        id="nombre"
+        class="field__control"
+        type="text"
+        autocomplete="off"
+        placeholder="Ej. Café con leche"
+        [formField]="formulario.nombre"
+      />
+      <!-- Error a la izquierda y contador a la derecha, en la misma línea -->
+      <div class="producto-form__pie">
+        @if (formulario.nombre().touched() && formulario.nombre().invalid()) {
+          <div class="producto-form__errores">
+            @for (error of formulario.nombre().errors(); track error.kind) {
+              <small class="field__error">{{ error.message }}</small>
+            }
+          </div>
+        }
+        <small
+          class="field__hint producto-form__contador"
+          [class.producto-form__contador--lleno]="formulario.nombre().value().length >= largoMaximoNombre"
+        >
+          {{ formulario.nombre().value().length }}/{{ largoMaximoNombre }}
+        </small>
+      </div>
+    </div>
+
+    <div class="producto-form__fila">
+      <div class="field">
+        <label class="field__label" for="precio">Precio</label>
+        <input
+          id="precio"
+          class="field__control"
+          type="number"
+          step="0.01"
+          placeholder="0,00"
+          [formField]="formulario.precio"
+        />
+        @if (precioFormateado(); as precio) {
+          <small class="field__hint">Se verá como {{ precio }}</small>
+        }
+        @if (formulario.precio().touched() && formulario.precio().invalid()) {
+          @for (error of formulario.precio().errors(); track error.kind) {
+            <small class="field__error">{{ error.message }}</small>
+          }
+        }
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="categoria">Categoría</label>
+        <select id="categoria" class="field__control" [formField]="formulario.categoria">
+          <option value="" disabled>Seleccionar...</option>
+          @for (c of categorias; track c.valor) {
+            <option [value]="c.valor">{{ c.etiqueta }}</option>
+          }
+        </select>
+        @if (formulario.categoria().touched() && formulario.categoria().invalid()) {
+          @for (error of formulario.categoria().errors(); track error.kind) {
+            <small class="field__error">{{ error.message }}</small>
+          }
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (conDisponibilidad()) {
+    <section class="producto-form__seccion">
+      @if (nivelTitulos() === 2) {
+        <h2>Disponibilidad</h2>
+      } @else {
+        <h3>Disponibilidad</h3>
+      }
+
+      <label class="producto-form__disponibilidad">
+        <input type="checkbox" [formField]="formulario.productoDisponible" />
+        <span>
+          <strong>Disponible para la venta</strong>
+          <small>El producto aparecerá como disponible en el menú.</small>
+        </span>
+      </label>
+    </section>
+  }
+
+  <div class="producto-form__acciones">
+    @if (cancelable()) {
+      <button
+        type="button"
+        class="btn btn--secundario"
+        [disabled]="formulario().submitting()"
+        (click)="cancelado.emit()"
+      >
+        Cancelar
+      </button>
+    }
+
+    <button
+      type="submit"
+      class="btn btn--primary"
+      [disabled]="formulario().invalid() || formulario().submitting()"
+    >
+      {{ formulario().submitting() ? 'Guardando…' : textoBoton() }}
+    </button>
+  </div>
+</form>

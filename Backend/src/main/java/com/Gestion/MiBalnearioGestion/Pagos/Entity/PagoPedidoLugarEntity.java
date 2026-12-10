@@ -19,4 +19,9 @@ public class PagoPedidoLugarEntity extends PagoEntity {
     private PedidoLugarEntity pedido;
     @Column(name = "preference_id_mp")
     private String preferenceIdMp;
+
+    // Link de pago (init_point) del pedido online (F.6-B): el cliente lo ve en "mis pedidos" mientras no vence.
+    // Null en pedidos anteriores a la columna y en los cobrados en el mostrador.
+    @Column(name = "link_pago_mp", length = 500)
+    private String linkPagoMp;
 }

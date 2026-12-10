@@ -14,6 +14,8 @@ import { totalRecurso } from '../../data-access/periodo-reserva';
 import {
   ClienteBusqueda,
   ETIQUETA_ESTADO_RESERVA,
+  METODOS_COBRO,
+  MetodoCobro,
   ReservaPresencialResponse,
 } from '../../data-access/reserva-model';
 import { ReservaService } from '../../data-access/reserva-service';
@@ -50,7 +52,11 @@ export class ConfirmarPresencial {
   protected readonly cliente = this.seleccion.clienteMostrador;
 
   // Cobrar ahora viene tildado: es lo habitual en el mostrador
-  protected readonly modelo = signal({ cobrarAhora: true });
+  protected readonly modelo = signal<{ cobrarAhora: boolean; metodo: MetodoCobro }>({
+    cobrarAhora: true,
+    metodo: 'EFECTIVO',
+  });
+  protected readonly metodosCobro = METODOS_COBRO;
   protected readonly f = form(this.modelo);
 
   protected readonly descuento = signal(0); // para un futuro el admin onga descuento 
@@ -80,9 +86,11 @@ export class ConfirmarPresencial {
     }));
   });
 
-  // Vista previa; el monto final lo calcula el backend
+  // Vista previa; el monto final lo calcula el backend. El descuento es solo para efectivo.
   protected readonly descuentoMonto = computed(() =>
-    this.modelo().cobrarAhora ? Math.round(this.seleccion.total() * this.descuento()) / 100 : 0,
+    this.modelo().cobrarAhora && this.modelo().metodo === 'EFECTIVO'
+      ? Math.round(this.seleccion.total() * this.descuento()) / 100
+      : 0,
   );
   protected readonly aCobrar = computed(() => this.seleccion.total() - this.descuentoMonto());
 
@@ -120,6 +128,7 @@ export class ConfirmarPresencial {
         modalidad: periodo.modalidad,
         recursosPublicIds: recursos.map((r) => r.publicId),
         cobrarAhora: this.modelo().cobrarAhora,
+        ...(this.modelo().cobrarAhora ? { metodoPago: this.modelo().metodo } : {}),
       }),
     );
 

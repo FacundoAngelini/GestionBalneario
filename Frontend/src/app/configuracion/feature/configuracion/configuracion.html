@@ -1,0 +1,132 @@
+<section class="configuracion">
+  <header class="configuracion__cabecera">
+    <h1>Configuración</h1>
+    <p class="field__hint">Temporada y descuento por efectivo. Solo el administrador puede cambiarlos.</p>
+  </header>
+
+  <!-- ===== Temporada ===== -->
+  <section class="card configuracion__tarjeta" aria-labelledby="titulo-temporada">
+    <h2 id="titulo-temporada">Temporada</h2>
+
+    @if (cargandoTemporada()) {
+      <div class="configuracion__cargando" role="status">
+        <mat-spinner diameter="28" aria-hidden="true" />
+        <span>Cargando la temporada…</span>
+      </div>
+    } @else if (errorCargaTemporada()) {
+      <p class="field__error" role="alert">{{ errorCargaTemporada() }}</p>
+      <button type="button" class="btn btn--secundario" (click)="cargarTemporada()">Reintentar</button>
+    } @else {
+      @if (temporada(); as t) {
+        <p class="configuracion__vigente">
+          Vigente: <strong>{{ formatoFecha(t.inicioTemporada) }} al {{ formatoFecha(t.finTemporada) }}</strong>
+        </p>
+      } @else {
+        <p class="aviso" role="status">Todavía no hay una temporada cargada: sin ella no se puede reservar.</p>
+      }
+
+      <div class="configuracion__campos">
+        <div class="field">
+          <label class="field__label" for="inicio-temporada">Inicio</label>
+          <input id="inicio-temporada" class="field__control control-fecha" readonly placeholder="dd/mm/aaaa"
+                 [matDatepicker]="calInicio" [value]="inicioElegido()"
+                 (dateChange)="elegirInicio($event.value)"
+                 (click)="calInicio.open()"
+                 (keydown.enter)="$event.preventDefault(); calInicio.open()"
+                 [attr.aria-invalid]="!!errorInicio()"
+                 aria-describedby="error-inicio-temporada">
+          <mat-datepicker #calInicio panelClass="calendario-brisa" [touchUi]="esMovil" />
+          @if (errorInicio(); as error) {
+            <p id="error-inicio-temporada" class="field__error">{{ error }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="fin-temporada">Fin</label>
+          <input id="fin-temporada" class="field__control control-fecha" readonly placeholder="dd/mm/aaaa"
+                 [matDatepicker]="calFin" [value]="finElegido()" [min]="inicioElegido()"
+                 (dateChange)="elegirFin($event.value)"
+                 (click)="calFin.open()"
+                 (keydown.enter)="$event.preventDefault(); calFin.open()"
+                 [attr.aria-invalid]="!!errorFin()"
+                 aria-describedby="error-fin-temporada">
+          <mat-datepicker #calFin panelClass="calendario-brisa" [touchUi]="esMovil" />
+          @if (errorFin(); as error) {
+            <p id="error-fin-temporada" class="field__error">{{ error }}</p>
+          }
+        </div>
+      </div>
+
+      <ul class="configuracion__notas">
+        <li>Si alguna reserva pendiente o confirmada queda fuera de las nuevas fechas, no se puede guardar: resolvé esas reservas primero.</li>
+        <li>Las reservas existentes no cambian: las de modalidad temporada terminan en la fecha que tenían al crearse.</li>
+        <li>Las tarifas no se ajustan solas: revisá su vigencia en <a [routerLink]="rutaPrecios">Precios</a>.</li>
+      </ul>
+
+      <div class="acciones-reserva">
+        <button type="button" class="btn btn--secundario"
+                [disabled]="guardandoTemporada() || !temporadaCambio()" (click)="descartarTemporada()">
+          Descartar cambios
+        </button>
+        <button type="button" class="btn btn--primary" [disabled]="!puedeGuardarTemporada()"
+                (click)="guardarTemporada()">
+          @if (guardandoTemporada()) { Guardando… } @else { Guardar temporada }
+        </button>
+      </div>
+    }
+  </section>
+
+  <!-- ===== Descuento por efectivo ===== -->
+  <section class="card configuracion__tarjeta" aria-labelledby="titulo-descuento">
+    <h2 id="titulo-descuento">Descuento por efectivo</h2>
+
+    @if (cargandoDescuento()) {
+      <div class="configuracion__cargando" role="status">
+        <mat-spinner diameter="28" aria-hidden="true" />
+        <span>Cargando el descuento…</span>
+      </div>
+    } @else if (errorCargaDescuento()) {
+      <p class="field__error" role="alert">{{ errorCargaDescuento() }}</p>
+      <button type="button" class="btn btn--secundario" (click)="cargarDescuento()">Reintentar</button>
+    } @else {
+      <p class="configuracion__vigente">Vigente: <strong>{{ descuento() }} %</strong></p>
+
+      <div class="field configuracion__porcentaje">
+        <label class="field__label" for="descuento-efectivo">Porcentaje de descuento</label>
+        <div class="configuracion__con-sufijo">
+          <input id="descuento-efectivo" type="number" inputmode="decimal" step="0.5"
+                 class="field__control" [formField]="fDescuento.porcentaje"
+                 [attr.aria-invalid]="!!errorPorcentaje()" aria-describedby="ayuda-descuento">
+          <span aria-hidden="true">%</span>
+        </div>
+        <p id="ayuda-descuento" [class]="errorPorcentaje() ? 'field__error' : 'field__hint'">
+          {{ errorPorcentaje() ?? 'Entre ' + minDescuento + ' y ' + maxDescuento + ' %. Con 0 no hay descuento.' }}
+        </p>
+      </div>
+
+      @if (ejemplo() !== null) {
+        <p class="configuracion__ejemplo" role="status">
+          Ejemplo: un total de {{ formatoPrecio(totalEjemplo) }} en efectivo se cobra
+          <strong>{{ formatoPrecio(ejemplo()!) }}</strong>.
+        </p>
+      }
+
+      <ul class="configuracion__notas">
+        <li>Se aplica solo al efectivo, en reservas y en pedidos. Con tarjeta o Mercado Pago (posnet) no hay descuento.</li>
+        <li>Quien cobra ve el total ya con el descuento y no puede cambiarlo.</li>
+        <li>Cada cambio queda registrado con tu usuario.</li>
+      </ul>
+
+      <div class="acciones-reserva">
+        <button type="button" class="btn btn--secundario"
+                [disabled]="guardandoDescuento() || !descuentoCambio()" (click)="descartarDescuento()">
+          Descartar cambios
+        </button>
+        <button type="button" class="btn btn--primary" [disabled]="!puedeGuardarDescuento()"
+                (click)="guardarDescuento()">
+          @if (guardandoDescuento()) { Guardando… } @else { Guardar descuento }
+        </button>
+      </div>
+    }
+  </section>
+</section>

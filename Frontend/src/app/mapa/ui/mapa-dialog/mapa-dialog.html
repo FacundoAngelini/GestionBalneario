@@ -1,0 +1,24 @@
+<div class="mapa-dialog">
+  <header class="mapa-dialog__cabecera">
+    <h2 mat-dialog-title class="mapa-dialog__titulo">Mapa del balneario</h2>
+    <button matIconButton type="button" mat-dialog-close aria-label="Cerrar el mapa">
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </header>
+
+  <p class="field__hint mapa-dialog__ayuda">
+    @if (movil) {
+      Deslizá hacia los costados para recorrerlo. Pellizcá para acercar.
+    } @else {
+      Usá la rueda del mouse o los botones para acercar, y arrastrá para moverte.
+    }
+    El pasillo que ves junto a cada carpa es el del mapa.
+  </p>
+
+  <app-zoom-imagen
+    class="mapa-dialog__zoom"
+    [src]="mapa.url"
+    [alt]="textoAlternativo"
+    [ajuste]="movil ? 'alto' : 'contener'"
+  />
+</div>

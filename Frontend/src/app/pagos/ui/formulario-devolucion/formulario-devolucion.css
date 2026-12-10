@@ -1,0 +1,102 @@
+:host {
+  display: block;
+}
+
+/* El formulario no es un aviso de error: borde y fondo neutros */
+.confirmacion--devolucion {
+  border-left-color: var(--color-acento);
+  background: var(--color-superficie-secundaria);
+}
+
+.confirmacion--devolucion > p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.confirmacion--devolucion .field {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.confirmacion--devolucion .field__control {
+  width: 100%;
+  background-color: var(--color-superficie);
+}
+
+.campos {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.acciones-reserva {
+  padding-top: var(--espacio-3);
+  border-top: 1px solid var(--color-borde);
+}
+
+/* El motivo no se agranda: alto fijo de 3 renglones, con barra si el texto es largo */
+.motivo {
+  min-height: 0;
+  resize: none;
+  line-height: 1.5;
+}
+
+.motivo__pie {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.motivo__pie p {
+  margin: 0;
+}
+
+.contador {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.aviso-parcial {
+  margin: 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-left: 3px solid var(--color-advertencia);
+  border-radius: var(--radio-sm);
+  background: var(--color-advertencia-fondo);
+  color: var(--color-texto);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* ---- Celular ---- */
+@media (max-width: 39.999rem) {
+  .confirmacion--devolucion {
+    padding: var(--espacio-3);
+  }
+
+  .motivo__pie {
+    flex-direction: column;
+    gap: var(--espacio-1);
+  }
+
+  .contador {
+    align-self: flex-end;
+  }
+}
+
+@media (min-width: 40rem) {
+  .campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .acciones-reserva {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .acciones-reserva .btn {
+    width: auto;
+  }
+}

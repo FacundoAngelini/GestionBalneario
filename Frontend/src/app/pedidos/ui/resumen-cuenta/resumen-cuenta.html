@@ -1,0 +1,22 @@
+<div class="resumen">
+  <ul class="resumen__lineas">
+    @for (l of lineas(); track l.clave) {
+      <li class="resumen__linea">
+        <span class="resumen__producto">{{ l.cantidad }} × {{ l.producto }}</span>
+        <span class="resumen__subtotal">{{ formatoPrecio(l.cantidad * l.precioUnitario) }}</span>
+        @if (editable()) {
+          <button type="button" class="btn btn--secundario resumen__quitar"
+                  [disabled]="quitando() !== null"
+                  [attr.aria-label]="'Quitar ' + l.producto"
+                  (click)="quitar.emit(l.clave)">Quitar</button>
+        }
+      </li>
+    } @empty {
+      <li class="resumen__vacio">Todavía no hay productos.</li>
+    }
+  </ul>
+  <p class="resumen__total">
+    <span>Total</span>
+    <strong>{{ formatoPrecio(totalMostrado()) }}</strong>
+  </p>
+</div>

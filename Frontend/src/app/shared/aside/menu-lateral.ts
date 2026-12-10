@@ -5,7 +5,13 @@ import { PendientesReservas } from '../../reservas/data-access/pendientes-reserv
 import {
   ROLES,
   ROLES_GESTION_EMPLEADOS,
+  ROLES_PEDIDOS_CAJA,
+  ROLES_PEDIDOS_CLIENTE,
+  ROLES_PEDIDOS_COCINA,
+  ROLES_PEDIDOS_MESAS,
+  ROLES_PEDIDOS_REPARTO,
   ROLES_PERSONAL,
+  ROLES_VER_PAGOS,
   ROLES_VER_RESERVAS,
 } from '../../auth/data-access/roles.constants';
 
@@ -14,7 +20,7 @@ export interface ItemMenu {
   icono: string;
   ruta: string;
   roles: readonly string[];
-  insignia?: Signal<number>; 
+  insignia?: Signal<number>;
 }
 
 @Service()
@@ -30,11 +36,41 @@ export class MenuLateral {
       roles: [ROLES.CLIENTE],
     },
     {
+      etiqueta: 'Mis pedidos',
+      icono: 'restaurant_menu',
+      ruta: `/${ROUTE_SEGMENTS.pedidos}/${ROUTE_SEGMENTS.misPedidos}`,
+      roles: ROLES_PEDIDOS_CLIENTE,
+    },
+    {
       etiqueta: 'Gestión de reservas',
       icono: 'event_note',
       ruta: `/${ROUTE_SEGMENTS.reservas}/${ROUTE_SEGMENTS.gestionReservas}`,
       roles: ROLES_VER_RESERVAS, // el carpero la ve sin acciones
       insignia: this.pendientes.cantidad,
+    },
+    {
+      etiqueta: 'Mesas',
+      icono: 'table_restaurant',
+      ruta: `/${ROUTE_SEGMENTS.pedidos}/${ROUTE_SEGMENTS.mesas}`,
+      roles: ROLES_PEDIDOS_MESAS,
+    },
+    {
+      etiqueta: 'Cocina',
+      icono: 'soup_kitchen',
+      ruta: `/${ROUTE_SEGMENTS.pedidos}/${ROUTE_SEGMENTS.cocina}`,
+      roles: ROLES_PEDIDOS_COCINA,
+    },
+    {
+      etiqueta: 'Reparto',
+      icono: 'delivery_dining',
+      ruta: `/${ROUTE_SEGMENTS.pedidos}/${ROUTE_SEGMENTS.reparto}`,
+      roles: ROLES_PEDIDOS_REPARTO,
+    },
+    {
+      etiqueta: 'Caja de pedidos',
+      icono: 'point_of_sale',
+      ruta: `/${ROUTE_SEGMENTS.pedidos}/${ROUTE_SEGMENTS.caja}`,
+      roles: ROLES_PEDIDOS_CAJA,
     },
     {
       etiqueta: 'Inventario',
@@ -60,11 +96,35 @@ export class MenuLateral {
   ruta: `/${ROUTE_SEGMENTS.productos}`,
   roles: [ROLES.ADMIN, ROLES.GERENTE],
 },
+    {
+      etiqueta: 'Galería',
+      icono: 'photo_library',
+      ruta: `/${ROUTE_SEGMENTS.galeria}`,
+      roles: [ROLES.ADMIN, ROLES.GERENTE],
+    },
+    {
+      etiqueta: 'Pagos',
+      icono: 'payments',
+      ruta: `/${ROUTE_SEGMENTS.pagos}`,
+      roles: ROLES_VER_PAGOS,
+    },
+    {
+      etiqueta: 'Pagos a devolver',
+      icono: 'currency_exchange',
+      ruta: `/${ROUTE_SEGMENTS.pagosADevolver}`,
+      roles: [ROLES.ADMIN, ROLES.GERENTE],
+    },
+    {
+      etiqueta: 'Configuración',
+      icono: 'settings',
+      ruta: `/${ROUTE_SEGMENTS.configuracion}`,
+      roles: [ROLES.ADMIN], // temporada y descuento por efectivo
+    },
   ];
 
   // Solo los ítems que el usuario logueado puede ver
   readonly items = computed(() => this.todos.filter((item) => this.auth.tieneAlgunRol(item.roles)));
   readonly hayItems = computed(() => this.items().length > 0);
-  
+
 }
 

@@ -1,4 +1,4 @@
-import { CategoriaProducto } from './producto-model';
+import { CategoriaProducto, Producto } from './producto-model';
 
 export const ETIQUETA_CATEGORIA: Record<CategoriaProducto, string> = {
   DESAYUNO: 'Desayuno',
@@ -15,6 +15,18 @@ export const ETIQUETA_CATEGORIA: Record<CategoriaProducto, string> = {
   TRAGOS: 'Tragos',
 };
 
+// Opciones del selector de categoría, en el mismo orden que las etiquetas
+export const CATEGORIAS = (Object.keys(ETIQUETA_CATEGORIA) as CategoriaProducto[]).map((valor) => ({
+  valor,
+  etiqueta: ETIQUETA_CATEGORIA[valor],
+}));
+
 const formatoPesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 
 export const formatoPrecio = (valor: number) => formatoPesos.format(valor);
+
+// Texto de los avisos de éxito: nombre, categoría y precio de lo que se guardó
+export const resumenProducto = (producto: Producto, accion: string) =>
+  `"${producto.nombre}" ${accion}\n\n` +
+  `Categoría: ${ETIQUETA_CATEGORIA[producto.categoria]}\n` +
+  `Precio: ${formatoPrecio(producto.precio)}`;

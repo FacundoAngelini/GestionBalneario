@@ -40,6 +40,12 @@
   @if (reservas() !== null) {
     <div class="vistas" role="group" aria-label="Ver reservas">
      @if (!soloLectura()) {
+      @if (revisar().length > 0 || vista() === 'REVISAR') {
+        <button type="button" class="chip chip--revisar" [attr.aria-pressed]="vista() === 'REVISAR'"
+                (click)="vista.set('REVISAR')">
+          Revisar ({{ revisar().length }})
+        </button>
+      }
      <button type="button" class="chip" [attr.aria-pressed]="vista() === 'PENDIENTES'"
               (click)="vista.set('PENDIENTES')">
         Pendientes ({{ pendientes().length }})
@@ -103,6 +109,7 @@
     @if (visibles().length === 0) {
       <div class="card vacio" role="status">
         @switch (vista()) {
+          @case ('REVISAR') { <p>No quedan avisos para revisar.</p> }
           @case ('PENDIENTES') { <p>No hay solicitudes esperando confirmación.</p> }
           @case ('POR_COBRAR') { <p>No hay reservas por cobrar.</p> }
           @case ('INGRESO') { <p>No hay reservas para mostrar. Probá buscando por código, DNI o nombre del cliente.</p> }
@@ -118,8 +125,13 @@
           <li class="card reserva">
             <div class="reserva__cabecera">
               <h3 class="reserva__titulo">{{ titulo(r) }}</h3>
-              <span class="estado" [class]="claseEstado[r.estadoReserva]">
-                {{ etiquetaEstado[r.estadoReserva] }}
+              <span class="reserva__estados">
+                @if (r.requiereRevision && !soloLectura()) {
+                  <span class="estado estado--revision">Requiere revisión</span>
+                }
+                <span class="estado" [class]="claseEstado[r.estadoReserva]">
+                  {{ etiquetaEstado[r.estadoReserva] }}
+                </span>
               </span>
             </div>
 
@@ -177,6 +189,20 @@
                     Entre {{ minMotivo }} y 300 caracteres. Queda registrado junto con tu usuario.
                   </p>
                 </div>
+                <div class="devolver">
+                  <mat-checkbox [checked]="devolverDinero()" (change)="devolverDinero.set($event.checked)"
+                                [disabled]="procesando() === r.publicId">
+                    Hay que devolverle el dinero al cliente ({{ formatoPrecio(r.cobro?.monto ?? 0) }})
+                  </mat-checkbox>
+                  @if (devolverDinero()) {
+                    <p class="field__hint">
+                      {{ dondeSeDevolveria(r) }} Queda pendiente en "Pagos a devolver" y el cliente lo ve en sus reservas.
+                      @if (puedeVerPagosADevolver()) {
+                        <a [routerLink]="rutaPagosADevolver">Ver pagos a devolver</a>
+                      }
+                    </p>
+                  }
+                </div>
                 <div class="acciones-reserva">
                   <button type="button" class="btn btn--secundario"
                           [disabled]="procesando() === r.publicId" (click)="descartarAnulacion()">
@@ -189,7 +215,78 @@
                   </button>
                 </div>
               </div>
+            } @else if (revisandoId() === r.publicId) {
+              <div class="confirmacion" role="alert">
+                <p><strong>Marcar el aviso como resuelto</strong></p>
+                @if (ultimoAviso(); as aviso) {
+                  <p class="field__hint">Aviso: {{ aviso }}</p>
+                }
+                <p>No cancela ni devuelve nada: hacelo antes con "Anular cobro", "Cancelar reserva" o desde Mercado Pago, si corresponde.</p>
+                <div class="field">
+                  <label class="field__label" for="motivo-revision">Qué se hizo (obligatorio)</label>
+                  <input id="motivo-revision" type="text" autocomplete="off" class="field__control"
+                         [formField]="fr.motivo" [attr.aria-invalid]="revisionLarga()">
+                  <p [class]="revisionLarga() ? 'field__error' : 'field__hint'">
+                    Entre {{ minMotivo }} y 300 caracteres. Queda registrado junto con tu usuario.
+                  </p>
+                </div>
+                <div class="acciones-reserva">
+                  <button type="button" class="btn btn--secundario"
+                          [disabled]="procesando() === r.publicId" (click)="descartarResolucion()">
+                    No, volver
+                  </button>
+                  <button type="button" class="btn btn--primary"
+                          [disabled]="procesando() === r.publicId || !revisionValida()"
+                          (click)="confirmarResolucion()">
+                    @if (procesando() === r.publicId) { Procesando… } @else { Sí, marcar como resuelto }
+                  </button>
+                </div>
+              </div>
+            } @else if (cobrandoId() === r.publicId) {
+              <div class="confirmacion" role="alert">
+                <p><strong>Registrar cobro</strong> · {{ r.clienteNombre }} · {{ titulo(r) }}</p>
+                <fieldset class="medios-cobro">
+                  <legend class="field__label">Medio de pago</legend>
+                  @for (m of metodosCobro; track m.valor) {
+                    <label class="medios-cobro__opcion">
+                      <input type="radio" [value]="m.valor" [formField]="fc.metodo">
+                      {{ m.etiqueta }}
+                    </label>
+                  }
+                </fieldset>
+                <dl class="datos">
+                  <dt>Total</dt>
+                  <dd>{{ formatoPrecio(r.montoTotal ?? 0) }}</dd>
+                  @if (esEfectivo() && hayDescuento()) {
+                    <dt>Descuento por efectivo ({{ porcentajeDescuento() }} %)</dt>
+                    <dd>−{{ formatoPrecio(descuentoDe(r)) }}</dd>
+                  }
+                  <dt>A cobrar</dt>
+                  <dd><strong>{{ formatoPrecio(montoACobrar(r)) }}</strong></dd>
+                </dl>
+                <p class="field__hint">
+                  @if (!esEfectivo()) { Se cobra con el posnet del balneario; el sistema solo registra el medio. }
+                  @if (r.estadoReserva === 'PENDIENTE') { La reserva también queda confirmada. }
+                  El monto final lo calcula el sistema. Queda registrado quién cobra.
+                </p>
+                <div class="acciones-reserva">
+                  <button type="button" class="btn btn--secundario"
+                          [disabled]="procesando() === r.publicId" (click)="descartarCobro()">
+                    No, volver
+                  </button>
+                  <button type="button" class="btn btn--primary"
+                          [disabled]="procesando() === r.publicId" (click)="confirmarCobro(r)">
+                    @if (procesando() === r.publicId) { Procesando… } @else { Sí, registrar cobro }
+                  </button>
+                </div>
+              </div>
             } @else {
+              @if (r.requiereRevision) {
+                <div class="acciones-reserva">
+                  <button type="button" class="btn btn--secundario"
+                          [disabled]="procesando() !== null" (click)="pedirResolucion(r)">Marcar como resuelto</button>
+                </div>
+              }
               @switch (r.estadoReserva) {
                 @case ('PENDIENTE') {
                   <div class="acciones-reserva">

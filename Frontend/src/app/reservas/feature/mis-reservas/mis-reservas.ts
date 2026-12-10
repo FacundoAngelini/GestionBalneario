@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthClient } from '../../../auth/data-access/auth-client';
 import { ROUTE_SEGMENTS } from '../../../core/constants/route-segments.constants';
-import { formatoFechaHora, formatoRango, hoyIso } from '../../../core/utils/fechas';
+import { formatoFecha, formatoFechaHora, formatoRango, hoyIso } from '../../../core/utils/fechas';
 import { formatoPrecio } from '../../../core/utils/moneda';
 import { ETIQUETA_MODALIDAD, ETIQUETA_TIPO_RECURSO } from '../../../recursos/data-access/recurso-model';
 import { plazoDeCancelacionVigente } from '../../data-access/periodo-reserva';
@@ -21,12 +21,19 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { mensajeAmigable } from '../../../core/utils/errores';
 import { firstValueFrom } from 'rxjs';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
+import { MatIconModule } from '@angular/material/icon';
+import {
+  DevolucionCliente,
+  ETIQUETA_MOTIVO_CLIENTE,
+  medioDevolucionCliente,
+} from '../../../pagos/data-access/pago-a-devolver-model';
+import { PagoADevolverService } from '../../../pagos/data-access/pago-a-devolver-service';
 
 type Vista = 'ACTIVAS' | 'HISTORIAL';
 
 @Component({
   selector: 'app-mis-reservas',
-  imports: [RouterLink],
+  imports: [RouterLink, MatIconModule],
   templateUrl: './mis-reservas.html',
   styleUrl: './mis-reservas.css',
 })
@@ -36,6 +43,7 @@ export class MisReservas {
   private readonly seleccion = inject(SeleccionReserva);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly pagoADevolverService = inject(PagoADevolverService);
 
   protected readonly etiquetaEstado = ETIQUETA_ESTADO_RESERVA;
   protected readonly claseEstado = CLASE_ESTADO;
@@ -46,6 +54,9 @@ export class MisReservas {
   protected readonly horasCancelar = HORAS_PARA_CANCELAR;
   protected readonly textoPago = TEXTO_PAGO;
   protected readonly formatoFechaHora = formatoFechaHora;
+  protected readonly formatoFecha = formatoFecha;
+  protected readonly etiquetaMotivoDevolucion = ETIQUETA_MOTIVO_CLIENTE;
+  protected readonly medioDevolucion = medioDevolucionCliente;
 
  private readonly dialogos = inject(Dialogos);
 
@@ -56,6 +67,19 @@ export class MisReservas {
   protected readonly errorCarga = signal('');
   protected readonly vista = signal<Vista>('ACTIVAS');
   protected readonly procesando = signal<string | null>(null); // publicId de la reserva en tramite
+
+  /** Pagos a devolver del cliente (C.6c). Si la carga falla queda vacía: las reservas se muestran igual. */
+  private readonly devoluciones = signal<DevolucionCliente[]>([]);
+
+  /** Devoluciones de reservas agrupadas por reserva. */
+  private readonly devolucionesPorReserva = computed(() => {
+    const mapa = new Map<string, DevolucionCliente[]>();
+    for (const d of this.devoluciones()) {
+      if (d.origen !== 'RESERVA' || !d.origenPublicId) continue;
+      mapa.set(d.origenPublicId, [...(mapa.get(d.origenPublicId) ?? []), d]);
+    }
+    return mapa;
+  });
 
   protected readonly activas = computed(() =>
     (this.reservas() ?? [])
@@ -85,6 +109,7 @@ export class MisReservas {
     }
     this.cargando.set(true);
     this.errorCarga.set('');
+    this.cargarDevoluciones();
     this.reservaService.misReservas(id).subscribe({
       next: (lista) => {
         this.reservas.set(lista);
@@ -95,6 +120,17 @@ export class MisReservas {
         this.errorCarga.set(this.mensajeDeError(e));
       },
     });
+  }
+
+  private cargarDevoluciones(): void {
+    this.pagoADevolverService.misDevoluciones().subscribe({
+      next: (lista) => this.devoluciones.set(lista),
+      error: () => this.devoluciones.set([]), // no es crítico: sin estas líneas, la pantalla sigue sirviendo
+    });
+  }
+
+  protected devolucionesDe(r: Reserva): DevolucionCliente[] {
+    return this.devolucionesPorReserva().get(r.publicId) ?? [];
   }
 
   protected esActiva(r: Reserva): boolean {

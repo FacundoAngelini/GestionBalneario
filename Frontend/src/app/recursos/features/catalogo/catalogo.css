@@ -180,6 +180,28 @@ button.chip[aria-pressed='true']:hover:not(:disabled) {
   gap: var(--espacio-2);
 }
 
+.recurso__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-1) var(--espacio-2);
+  min-width: 0;
+}
+
+.recurso__pasillo {
+  padding: 0.15rem var(--espacio-2);
+  border-radius: var(--radio-sm);
+  background: var(--color-superficie-secundaria);
+  color: var(--color-primario);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.resultados__mapa {
+  justify-self: start;
+}
+
 .recurso__nombre {
   margin: 0;
   color: var(--color-primario);

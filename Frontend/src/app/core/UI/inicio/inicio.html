@@ -1,11 +1,15 @@
 
 <section class="hero">
-  <img
-    ngSrc="/images/hero-playa.webp"
-    fill
-    priority
-    alt="Playa con sombrillas y mar en un día soleado"
-  />
+  @if (portada(); as p) {
+    <!-- img común: la URL puede ser de Cloudinary y NgOptimizedImage pide un loader para eso -->
+    <img
+      class="hero__imagen"
+      [src]="p.url"
+      [alt]="p.alt"
+      fetchpriority="high"
+      (error)="alFallarPortada()"
+    />
+  }
 
   <div class="hero__overlay"></div>
 
@@ -51,3 +55,28 @@
     }
   }
 </section>
+
+@if (galeria().length > 0) {
+  <section class="galeria" aria-labelledby="galeria-titulo">
+    <h2 id="galeria-titulo" class="galeria__titulo">Conocé el balneario</h2>
+
+    <ul class="galeria__lista">
+      @for (imagen of galeria(); track imagen.publicId) {
+        <li class="galeria__item">
+          <figure class="galeria__figura">
+            <img
+              class="galeria__imagen"
+              [src]="imagen.url"
+              [alt]="imagen.descripcion || altGenerico"
+              loading="lazy"
+              decoding="async"
+            />
+            @if (imagen.descripcion) {
+              <figcaption class="galeria__pie">{{ imagen.descripcion }}</figcaption>
+            }
+          </figure>
+        </li>
+      }
+    </ul>
+  </section>
+}

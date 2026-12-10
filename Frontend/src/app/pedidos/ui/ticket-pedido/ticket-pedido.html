@@ -1,0 +1,62 @@
+<article class="card ticket" aria-label="Ticket del pedido">
+  <header class="ticket__cabecera">
+    <h2 class="ticket__titulo titulo-editorial">ARENA</h2>
+    <p>Ticket <span class="codigo">{{ codigo() }}</span></p>
+    <p>{{ fecha() }}</p>
+    @if (ticket().ubicacion) {
+      <p>{{ ticket().ubicacion }}</p>
+    }
+  </header>
+
+  <table class="ticket__tabla">
+    <thead>
+      <tr>
+        <th scope="col">Producto</th>
+        <th scope="col" class="ticket__numero">Cant.</th>
+        <th scope="col" class="ticket__numero">Precio</th>
+        <th scope="col" class="ticket__numero">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of ticket().lineas; track $index) {
+        <tr>
+          <td>{{ l.producto }}</td>
+          <td class="ticket__numero">{{ l.cantidad }}</td>
+          <td class="ticket__numero">{{ formatoPrecio(l.precioUnitario) }}</td>
+          <td class="ticket__numero">{{ formatoPrecio(l.subtotal) }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <dl class="ticket__totales">
+    <div>
+      <dt>Subtotal</dt>
+      <dd>{{ formatoPrecio(ticket().subtotal) }}</dd>
+    </div>
+    @if (hayDescuento()) {
+      <div>
+        <dt>Descuento por efectivo ({{ ticket().descuentoPorcentaje }} %)</dt>
+        <dd>−{{ formatoPrecio(ticket().descuentoMonto) }}</dd>
+      </div>
+    }
+    <div class="ticket__total">
+      <dt>Total</dt>
+      <dd>{{ formatoPrecio(ticket().total) }}</dd>
+    </div>
+    <div>
+      <dt>Medio de pago</dt>
+      <dd>{{ metodo() }}</dd>
+    </div>
+    @if (ticket().empleado) {
+      <div>
+        <dt>Cobró</dt>
+        <dd>{{ ticket().empleado }}</dd>
+      </div>
+    }
+  </dl>
+
+  @if (conBotonImprimir()) {
+    <button type="button" class="btn btn--primary no-imprimir" (click)="imprimir()">Imprimir</button>
+  }
+</article>

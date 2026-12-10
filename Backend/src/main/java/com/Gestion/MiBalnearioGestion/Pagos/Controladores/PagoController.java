@@ -1,18 +1,17 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Controladores;
 
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.*;
-import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EestadoPago;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.EFiltroEstadoPago;
+import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.ETipoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
-import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGastronomicoService;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoService;
-import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago.PagoPedidoGastronomicoService;
+import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago.PagoConsultaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.*;
 
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/pagos")
@@ -30,21 +28,7 @@ import java.util.UUID;
 public class PagoController {
 
     private final IPagoService pagoService;
-    private final IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
-
-    @PostMapping("/presencial")
-    @PreAuthorize("hasAnyRole('CAJERO', 'GERENTE', 'ADMIN')")
-    @Operation(summary = "Procesar pago presencial en caja", description = "Registra y cierra la transacción económica de un pedido de forma física en el mostrador del establecimiento. Emite un ticket comercial.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Pago procesado con éxito. Se retorna el ticket emitido."),
-            @ApiResponse(responseCode = "400", description = "Datos de solicitud inválidos, pedido ya pagado o empleado inexistente", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol de caja requerido", content = @Content),
-            @ApiResponse(responseCode = "442", description = "Error en la consistencia de montos o stock", content = @Content) // Ejemplo de error de negocio si correspondiera
-    })
-    public ResponseEntity<TicketDTO> pagarPresencial(@Valid @RequestBody PagoPresencialRequest request) {
-        return ResponseEntity.ok(pagoPedidoGastronomicoService.procesarPagoPresencial(
-                request.pedidoPublicId(), request.empleadoPublicId(), request.metodoPago()));
-    }
+    private final PagoConsultaService pagoConsultaService;
 
     @GetMapping("/pedido/{pedidoPublicId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAJERO', 'MOZO') or @securityService.esDuenioDelPedido(#pedidoPublicId)")
@@ -77,20 +61,41 @@ public class PagoController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
-    @Operation(summary = "Listar y auditar pagos con filtros avanzados", description = "Herramienta de auditoría para la administración. Permite listar todas las transacciones históricas filtrando por rangos de fechas, montos mínimos/máximos, canales de pago y estados financieros.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION', 'CAJERO')")
+    @Operation(summary = "Listar pagos con filtros, paginado (C.7)",
+            description = "ADMIN y GERENTE ven todos; ADMINISTRACION solo los de reservas y CAJERO solo los de pedidos "
+                    + "(pedir el otro tipo da 403). Orden: fecha de pago y alta, lo más nuevo primero. "
+                    + "Estado A_DEVOLVER: tiene un pago a devolver pendiente; DEVUELTO: todos sus pagos a devolver se devolvieron.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Listado de pagos filtrados obtenido con éxito"),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Se requiere rol jerárquico o administrativo", content = @Content)
+            @ApiResponse(responseCode = "200", description = "Página de pagos"),
+            @ApiResponse(responseCode = "400", description = "Rango de fechas o de montos inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Rol sin acceso o tipo de pago fuera de su alcance", content = @Content)
     })
-    public ResponseEntity<List<PagoResponseDTO>> listarPagosFiltrados(
-            @Parameter(description = "Filtrar por estado de la transacción") @RequestParam(required = false) EestadoPago estado,
+    public ResponseEntity<PaginaDTO<PagoResumenDTO>> listarPagosFiltrados(
+            @Parameter(description = "RESERVA o PEDIDO") @RequestParam(required = false) ETipoPago tipo,
+            @Parameter(description = "Estado del pago o de su devolución") @RequestParam(required = false) EFiltroEstadoPago estado,
             @Parameter(description = "Filtrar por canal o medio de cobro") @RequestParam(required = false) MetodoPago metodo,
-            @Parameter(description = "Monto neto mínimo del rango de búsqueda", example = "5000.0") @RequestParam(required = false) Double montoMin,
-            @Parameter(description = "Monto neto máximo del rango de búsqueda", example = "75000.50") @RequestParam(required = false) Double montoMax,
-            @Parameter(description = "Fecha inicial del rango (Format: YYYY-MM-DD)", example = "2026-01-01") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
-            @Parameter(description = "Fecha final del rango (Format: YYYY-MM-DD)", example = "2026-06-16") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta) {
-        return ResponseEntity.ok(pagoService.buscarPagosConFiltros(
-                estado, metodo, montoMin, montoMax, fechaDesde, fechaHasta));
+            @Parameter(description = "Monto mínimo", example = "5000.0") @RequestParam(required = false) Double montoMin,
+            @Parameter(description = "Monto máximo", example = "75000.50") @RequestParam(required = false) Double montoMax,
+            @Parameter(description = "Fecha de pago desde (YYYY-MM-DD)", example = "2026-01-01") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @Parameter(description = "Fecha de pago hasta (YYYY-MM-DD)", example = "2026-06-16") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @Parameter(description = "Número de página, desde 0") @RequestParam(required = false) Integer pagina,
+            @Parameter(description = "Tamaño de página: 20 por omisión, 100 como máximo") @RequestParam(required = false) Integer tamanio) {
+        return ResponseEntity.ok(pagoConsultaService.listar(
+                tipo, estado, metodo, montoMin, montoMax, fechaDesde, fechaHasta, pagina, tamanio));
+    }
+
+    @GetMapping("/{publicId}/detalle")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION', 'CAJERO')")
+    @Operation(summary = "Detalle de un pago (C.7)",
+            description = "El pago, su reserva o su pedido y sus pagos a devolver. Mismo alcance por rol que el listado; "
+                    + "el email del cliente solo para ADMIN y GERENTE.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Detalle del pago"),
+            @ApiResponse(responseCode = "403", description = "Rol sin acceso o pago fuera de su alcance", content = @Content),
+            @ApiResponse(responseCode = "404", description = "El pago no existe", content = @Content)
+    })
+    public ResponseEntity<PagoDetalleDTO> detalle(@PathVariable UUID publicId) {
+        return ResponseEntity.ok(pagoConsultaService.detalle(publicId));
     }
 }

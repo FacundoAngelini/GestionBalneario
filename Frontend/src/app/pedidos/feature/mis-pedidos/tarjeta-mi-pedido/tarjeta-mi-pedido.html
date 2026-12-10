@@ -1,0 +1,60 @@
+<article class="card mi-pedido" [class.mi-pedido--procesando]="procesando()" [attr.aria-busy]="procesando()">
+  <header class="mi-pedido__cabecera">
+    <div>
+      <h3 class="mi-pedido__titulo">{{ titulo() }}</h3>
+      <p class="mi-pedido__meta">Pedido <span class="codigo">{{ codigo() }}</span> · {{ cuando() }}</p>
+    </div>
+    <app-etiqueta-estado-pedido [pago]="pedido().estadoPedido" [cocina]="cocina()" />
+  </header>
+
+  <app-resumen-cuenta [lineas]="lineas()" [total]="pedido().total" />
+
+  @if (restante() !== null) {
+    @if (restante()! > 0) {
+      <div class="mi-pedido__plazo" role="timer" aria-live="off">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        <p>
+          Te quedan <strong>{{ cuentaRegresiva() }}</strong> para pagar. Si no se acredita, el pedido se cancela solo.
+          <span class="mi-pedido__nota">Si ya pagaste, esperá unos segundos: se confirma solo.</span>
+        </p>
+      </div>
+    } @else {
+      <p class="mi-pedido__vencido" role="status">
+        Venció el plazo para pagar. En un momento el pedido figura cancelado.
+      </p>
+    }
+  }
+
+  @for (d of devoluciones(); track d.fechaRegistro) {
+    <div class="devolucion" [class.devolucion--hecha]="d.estado === 'DEVUELTO'" role="status">
+      <mat-icon aria-hidden="true">{{ d.estado === 'DEVUELTO' ? 'task_alt' : 'currency_exchange' }}</mat-icon>
+      <p>
+        @if (d.estado === 'DEVUELTO') {
+          <strong>Te devolvimos {{ formatoPrecio(d.montoDevuelto ?? 0) }}</strong>
+          @if (d.fechaDevolucion) { el {{ formatoFecha(d.fechaDevolucion) }} }
+          {{ medioDevolucion(d) }}.
+        } @else {
+          <strong>Devolución en proceso</strong>:
+          @if (d.monto != null) { {{ formatoPrecio(d.monto) }} }
+          {{ medioDevolucion(d) }}.
+        }
+        <span class="devolucion__motivo">{{ etiquetaMotivo[d.motivo] }}</span>
+      </p>
+    </div>
+  }
+
+  @if (puedePagar() || puedeCancelar()) {
+    <div class="acciones-reserva">
+      @if (puedeCancelar()) {
+        <button type="button" class="btn btn--secundario" [disabled]="procesando()" (click)="cancelar.emit(pedido())">
+          @if (procesando()) { Procesando… } @else { Cancelar pedido }
+        </button>
+      }
+      @if (puedePagar()) {
+        <button type="button" class="btn btn--primary" [disabled]="procesando()" (click)="pagar.emit(pedido())">
+          Pagar con Mercado Pago
+        </button>
+      }
+    </div>
+  }
+</article>

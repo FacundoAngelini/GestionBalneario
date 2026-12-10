@@ -1,0 +1,87 @@
+<section class="pagina">
+  <article class="card resultado" [class]="'resultado--' + fase()" aria-live="polite">
+    @switch (fase()) {
+      @case ('consultando') {
+        <mat-spinner class="resultado__espera" diameter="48" aria-hidden="true" />
+        @if (retorno === 'fallido') {
+          <h1 class="titulo-editorial">Estamos verificando tu pago</h1>
+          <p role="status">Consultamos con el balneario si el pago se registró.</p>
+        } @else if (retorno === 'pendiente') {
+          <h1 class="titulo-editorial">Tu pago quedó pendiente</h1>
+          <p role="status">Mercado Pago todavía lo está procesando. Seguimos consultando…</p>
+        } @else {
+          <h1 class="titulo-editorial">Estamos confirmando tu pago</h1>
+          <p role="status">Mercado Pago nos avisa en unos segundos. No hace falta que pagues de nuevo.</p>
+        }
+        <p class="field__hint">Código {{ codigo() }}</p>
+      }
+
+      @case ('confirmado') {
+        <mat-icon class="resultado__icono" aria-hidden="true">check_circle</mat-icon>
+        <h1 class="titulo-editorial">¡Pago confirmado!</h1>
+        <p role="status">
+          Tu {{ nombreOperacion() }} quedó confirmad{{ letra() }}{{ tipo === 'pedido' ? ' y ya pasa a la cocina' : '' }}.
+          Te enviamos el comprobante por mail.
+        </p>
+        <dl class="datos">
+          <dt>Código</dt>
+          <dd>{{ codigo() }}</dd>
+          @if (operacion()?.total; as total) {
+            <dt>Total</dt>
+            <dd>{{ formatoPrecio(total) }}</dd>
+          }
+        </dl>
+      }
+
+      @case ('no-completado') {
+        <mat-icon class="resultado__icono" aria-hidden="true">cancel</mat-icon>
+        <h1 class="titulo-editorial">El pago no se completó</h1>
+        <p role="status">
+          Tu {{ nombreOperacion() }} {{ codigo() }} se canceló o venció el plazo para pagarl{{ letra() }}, así que no se cobró nada.
+          Si todavía l{{ letra() }} querés, tenés que hacerl{{ letra() }} de nuevo.
+        </p>
+      }
+
+      @case ('sin-confirmar') {
+        <mat-icon class="resultado__icono" aria-hidden="true">schedule</mat-icon>
+        <h1 class="titulo-editorial">Todavía no tenemos la confirmación</h1>
+        @if (retorno === 'fallido') {
+          <p role="status">
+            No registramos ningún pago para tu {{ nombreOperacion() }} {{ codigo() }}.
+            Podés volver a intentarlo desde el link del mail mientras siga vigente ({{ minutosVigencia() }} minutos desde que l{{ letra() }} hiciste).
+          </p>
+        } @else {
+          <p role="status">
+            Mercado Pago todavía no nos avisó. Cuando se acredite te llega un mail; no hace falta que pagues de nuevo.
+          </p>
+        }
+      }
+
+      @case ('invalido') {
+        <mat-icon class="resultado__icono" aria-hidden="true">help</mat-icon>
+        <h1 class="titulo-editorial">No pudimos identificar la operación</h1>
+        <p role="status">
+          El enlace de vuelta no indica qué reserva o pedido pagaste. Revisá tu mail o tus reservas para ver su estado.
+        </p>
+      }
+
+      @case ('error') {
+        <mat-icon class="resultado__icono" aria-hidden="true">error</mat-icon>
+        <h1 class="titulo-editorial">No pudimos consultar el pago</h1>
+        <p class="field__error" role="alert">{{ error() }}</p>
+      }
+    }
+
+    <div class="resultado__acciones">
+      @if (fase() === 'sin-confirmar' || fase() === 'error') {
+        <button type="button" class="btn btn--secundario" (click)="volverAConsultar()">Volver a consultar</button>
+      }
+      @if (fase() === 'invalido') {
+        <a class="btn btn--secundario" routerLink="/">Ir al inicio</a>
+        <a class="btn btn--primary" routerLink="/reservas/mis-reservas">Ver mis reservas</a>
+      } @else {
+        <a class="btn btn--primary" [routerLink]="destino()">{{ textoDestino() }}</a>
+      }
+    </div>
+  </article>
+</section>

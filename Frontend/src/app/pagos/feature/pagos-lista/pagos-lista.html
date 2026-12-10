@@ -1,0 +1,140 @@
+<section class="pagos">
+  <header class="pagos__cabecera">
+    <div>
+      <h1>Pagos</h1>
+      @if (alcance(); as texto) { <p class="field__hint">{{ texto }}</p> }
+    </div>
+    <button type="button" class="btn btn--secundario" [disabled]="cargando() || fechasInvalidas()" (click)="cargar()">
+      @if (cargando()) { Actualizando… } @else { Actualizar }
+    </button>
+  </header>
+
+  <div class="card filtros-pagos">
+    <div class="field">
+      <label class="field__label" for="desde">Desde</label>
+      <input id="desde" class="field__control control-fecha" readonly placeholder="dd/mm/aaaa"
+             [matDatepicker]="calDesde" [value]="fechaDesde()" [max]="fechaHasta()"
+             (dateChange)="elegirFecha('fechaDesde', $event.value)"
+             (click)="calDesde.open()" (keydown.enter)="$event.preventDefault(); calDesde.open()"
+             [attr.aria-invalid]="fechasInvalidas()">
+      <mat-datepicker #calDesde panelClass="calendario-brisa" [touchUi]="esMovil" />
+    </div>
+    <div class="field">
+      <label class="field__label" for="hasta">Hasta</label>
+      <input id="hasta" class="field__control control-fecha" readonly placeholder="dd/mm/aaaa"
+             [matDatepicker]="calHasta" [value]="fechaHasta()" [min]="fechaDesde()"
+             (dateChange)="elegirFecha('fechaHasta', $event.value)"
+             (click)="calHasta.open()" (keydown.enter)="$event.preventDefault(); calHasta.open()"
+             [attr.aria-invalid]="fechasInvalidas()">
+      <mat-datepicker #calHasta panelClass="calendario-brisa" [touchUi]="esMovil" />
+    </div>
+    @if (eligeTipo()) {
+      <div class="field">
+        <label class="field__label" for="tipo">Tipo</label>
+        <select id="tipo" class="field__control" [formField]="f.tipo">
+          <option value="">Reservas y pedidos</option>
+          <option value="RESERVA">Reservas</option>
+          <option value="PEDIDO">Pedidos</option>
+        </select>
+      </div>
+    }
+    <div class="field">
+      <label class="field__label" for="metodo">Método de pago</label>
+      <select id="metodo" class="field__control" [formField]="f.metodo">
+        <option value="">Todos los métodos</option>
+        @for (m of metodos; track m) {
+          <option [value]="m">{{ etiquetaMetodo[m] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="estado">Estado</label>
+      <select id="estado" class="field__control" [formField]="f.estado">
+        <option value="">Todos los estados</option>
+        @for (e of filtrosEstado; track e.valor) {
+          <option [value]="e.valor">{{ e.etiqueta }}</option>
+        }
+      </select>
+    </div>
+    @if (fechasInvalidas()) {
+      <p class="field__error filtros-pagos__error" role="alert">
+        La fecha desde no puede ser posterior a la fecha hasta.
+      </p>
+    }
+    @if (hayFiltros()) {
+      <div class="filtros-pagos__limpiar">
+        <button type="button" class="btn btn--secundario" (click)="limpiarFiltros()">Limpiar filtros</button>
+      </div>
+    }
+  </div>
+
+  @if (errorCarga()) {
+    <div class="card vacio" role="alert">
+      <p class="field__error">{{ errorCarga() }}</p>
+      <button type="button" class="btn btn--secundario" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else if (resultado() === null) {
+    <p role="status">Cargando pagos…</p>
+  } @else if (resultado(); as r) {
+    <p class="field__hint" role="status">
+      {{ r.totalElementos }} {{ r.totalElementos === 1 ? 'pago' : 'pagos' }}
+    </p>
+
+    @if (r.contenido.length === 0) {
+      <div class="card vacio"><p>No hay pagos que coincidan con los filtros.</p></div>
+    } @else {
+      <div class="tabla-contenedor">
+        <table class="tabla" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Fecha</th>
+              <th role="columnheader" scope="col">Origen</th>
+              <th role="columnheader" scope="col">Cliente</th>
+              <th role="columnheader" scope="col">Método</th>
+              <th role="columnheader" scope="col" class="tabla__monto">Monto</th>
+              <th role="columnheader" scope="col">Estado</th>
+              <th role="columnheader" scope="col"><span class="solo-lector">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            @for (p of r.contenido; track p.publicId) {
+              @let marca = marcaDevolucion(p);
+              <tr role="row">
+                <td role="cell" data-label="Fecha">{{ formatoFecha(p.fechaPago) }}</td>
+                <td role="cell" data-label="Origen">
+                  <strong>{{ etiquetaTipo[p.tipo] }}</strong>
+                  <span class="codigo"> {{ codigoOrigen(p.origenPublicId) }}</span>
+                </td>
+                <td role="cell" data-label="Cliente">{{ p.clienteNombre || '—' }}</td>
+                <td role="cell" data-label="Método">{{ etiquetaMetodo[p.metodoPago] }}</td>
+                <td role="cell" data-label="Monto" class="tabla__monto">{{ formatoPrecio(p.monto) }}</td>
+                <td role="cell" data-label="Estado">
+                  <span class="estados">
+                    <span class="estado" [class]="claseEstado[p.estadoPago]">{{ etiquetaEstado[p.estadoPago] }}</span>
+                    @if (marca) { <span class="estado" [class]="marca.clase">{{ marca.texto }}</span> }
+                  </span>
+                </td>
+                <td role="cell" data-label="">
+                  <a class="btn btn--secundario" [routerLink]="[rutaPagos, p.publicId]"
+                     [attr.aria-label]="'Ver el detalle del pago de ' + etiquetaTipo[p.tipo].toLowerCase() + ' ' + codigoOrigen(p.origenPublicId)">
+                    Ver detalle
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (r.totalPaginas > 1) {
+        <nav class="paginado" aria-label="Páginas de pagos">
+          <button type="button" class="btn btn--secundario" [disabled]="cargando() || r.pagina === 0"
+                  (click)="irAPagina(r.pagina - 1)">Anterior</button>
+          <span aria-live="polite">Página {{ r.pagina + 1 }} de {{ r.totalPaginas }}</span>
+          <button type="button" class="btn btn--secundario" [disabled]="cargando() || r.pagina + 1 >= r.totalPaginas"
+                  (click)="irAPagina(r.pagina + 1)">Siguiente</button>
+        </nav>
+      }
+    }
+  }
+</section>

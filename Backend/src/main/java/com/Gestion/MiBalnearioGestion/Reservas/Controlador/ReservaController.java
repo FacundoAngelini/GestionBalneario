@@ -6,6 +6,7 @@ import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago.PagoReservaService;
 import com.Gestion.MiBalnearioGestion.Reservas.DTO.CancelarReservaDTO;
 import com.Gestion.MiBalnearioGestion.Reservas.DTO.CheckoutResponseDTO;
 import com.Gestion.MiBalnearioGestion.Reservas.DTO.ReservaDTO;
+import com.Gestion.MiBalnearioGestion.Reservas.DTO.ResolverRevisionDTO;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Servicio.IReservaServicio;
@@ -47,6 +48,8 @@ public class ReservaController {
             @ApiResponse(responseCode = "409", description = "Conflicto - Los recursos ya se encuentran reservados para las fechas seleccionadas", content = @Content)
     })
     public ResponseEntity<ReservaDTO> crearReservaInicial(@Valid @RequestBody ReservaDTO dto) {
+        // Queda pendiente sin pago, igual que "pagar en el balneario": rige el mismo límite de anticipación
+        reservaServicio.validarAnticipacionPagoEnBalneario(dto.getFechaInicio());
         ReservaEntity reserva = reservaServicio.crearReservaInicial(dto);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(reservaServicio.buscarPorPublicId(reserva.getPublicId()));
@@ -153,7 +156,9 @@ public class ReservaController {
 
     @PostMapping("/sin-pago")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION') or @securityService.esElPropioCliente(#dto.clientePublicId)")
-    @Operation(summary = "Reservar sin pago online", description = "Crea una reserva PENDIENTE de confirmación manual por el personal.")
+    @Operation(summary = "Reservar para pagar en el balneario",
+            description = "Crea una reserva PENDIENTE que se paga al llegar. Solo para reservas que empiezan dentro de los próximos 2 días; "
+                    + "vence al terminar el día de inicio si el cliente no se presentó a pagar.")
     public ResponseEntity<ReservaDTO> reservarSinPago(@Valid @RequestBody ReservaDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(reservaServicio.reservarSinPago(dto));
     }
@@ -163,6 +168,20 @@ public class ReservaController {
     @Operation(summary = "Confirmar una reserva pendiente")
     public ResponseEntity<ReservaDTO> confirmar(@PathVariable UUID id) {
         return ResponseEntity.ok(reservaServicio.confirmarReserva(id));
+    }
+
+    @PutMapping("/{id}/revision/resolver")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
+    @Operation(summary = "Marcar como resuelto el aviso \"Requiere revisión\" de una reserva",
+            description = "Quita la marca y registra en el historial quién lo resolvió y el motivo. No cancela ni devuelve nada.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Aviso resuelto"),
+            @ApiResponse(responseCode = "400", description = "Motivo inválido o la reserva no tiene avisos para revisar", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Reserva no encontrada", content = @Content)
+    })
+    public ResponseEntity<ReservaDTO> resolverRevision(@PathVariable UUID id, @Valid @RequestBody ResolverRevisionDTO body) {
+        return ResponseEntity.ok(reservaServicio.resolverRevision(id, body.motivo()));
     }
 
     @PutMapping("/{id}/rechazar")

@@ -35,6 +35,15 @@ public class ReservaAuditoriaServicio {
                 .build());
     }
 
+    /**
+     * Deja la reserva marcada para que el personal la revise (pestaña "Revisar" de Gestión de reservas)
+     * y registra el aviso en el historial. La marca se guarda con la reserva, al confirmar la transacción.
+     */
+    public void marcarParaRevisar(ReservaEntity reserva, String detalle) {
+        reserva.setRequiereRevision(true);
+        registrar(reserva, EAccionReserva.REQUIERE_REVISION, null, detalle);
+    }
+
     @Transactional(readOnly = true)
     public List<EventoReservaDTO> historial(UUID reservaPublicId) {
         return repositorio.findByReservaPublicIdOrderByFechaAscIdAsc(reservaPublicId).stream()

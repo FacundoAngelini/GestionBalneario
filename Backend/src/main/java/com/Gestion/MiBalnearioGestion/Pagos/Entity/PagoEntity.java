@@ -48,6 +48,10 @@ public class PagoEntity {
     @Column(name="descuento", nullable = false)
     private double descuento;
 
+    /** Id del pago aprobado de Mercado Pago que se registró en este pago (webhook). Único: no se procesa dos veces. */
+    @Column(name = "payment_id_mp", unique = true)
+    private String paymentIdMp;
+
     @OneToOne(mappedBy = "pagoEntity")
     private TicketEntity ticket;
 

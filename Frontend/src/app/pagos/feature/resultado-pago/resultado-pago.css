@@ -1,0 +1,111 @@
+.pagina {
+  display: grid;
+  max-width: 32rem;
+  margin-inline: auto;
+  padding-block: var(--espacio-5);
+}
+
+.resultado {
+  display: grid;
+  justify-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-5) var(--espacio-4);
+  border-top: 4px solid var(--color-acento);
+  text-align: center;
+}
+
+.resultado h1 {
+  margin: 0;
+  color: var(--color-oceano);
+}
+
+.resultado p {
+  margin: 0;
+}
+
+.resultado .datos {
+  width: 100%;
+  text-align: left;
+}
+
+/* Espera (mat-spinner) e ícono del estado (mat-icon) */
+.resultado__espera {
+  --mat-progress-spinner-active-indicator-color: var(--color-turquesa);
+}
+
+.resultado__icono {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--color-info-fondo);
+  color: var(--color-info);
+  font-size: 2rem;
+}
+
+.resultado--confirmado {
+  border-top-color: var(--color-exito);
+}
+
+.resultado--confirmado .resultado__icono {
+  background: var(--color-exito-fondo);
+  color: var(--color-exito);
+}
+
+.resultado--no-completado,
+.resultado--error {
+  border-top-color: var(--color-error);
+}
+
+.resultado--no-completado .resultado__icono,
+.resultado--error .resultado__icono {
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+}
+
+.resultado--sin-confirmar,
+.resultado--invalido {
+  border-top-color: var(--color-advertencia);
+}
+
+.resultado--sin-confirmar .resultado__icono,
+.resultado--invalido .resultado__icono {
+  background: var(--color-advertencia-fondo);
+  color: var(--color-advertencia);
+}
+
+/* Botones apilados en celular; el principal queda abajo, al alcance del pulgar */
+.resultado__acciones {
+  display: grid;
+  gap: var(--espacio-2);
+  width: 100%;
+  margin-top: var(--espacio-2);
+}
+
+.resultado__acciones .btn {
+  width: 100%;
+}
+
+/* Sin animaciones si el sistema pide reducir movimiento: el spinner queda quieto */
+@media (prefers-reduced-motion: reduce) {
+  .resultado__espera,
+  .resultado__espera * {
+    animation: none !important;
+  }
+}
+
+@media (min-width: 40rem) {
+  .resultado {
+    padding: var(--espacio-6);
+  }
+
+  .resultado__acciones {
+    display: flex;
+    justify-content: center;
+  }
+
+  .resultado__acciones .btn {
+    width: auto;
+  }
+}

@@ -40,6 +40,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (tokenRevocado.estaRevocado(jwt)) {
                 throw new JwtException("Token revocado"); // el catch de abajo responde 401
             }
+            if (tokenRevocado.emitidoAntesDelCorte(jwt)) {
+                throw new JwtException("Token anterior al corte de sesiones"); // 401: el frontend cierra la sesión
+            }
             final String username = jwtService.extractUsername(jwt);
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 

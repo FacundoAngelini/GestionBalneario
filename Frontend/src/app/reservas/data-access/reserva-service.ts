@@ -3,9 +3,11 @@ import { inject, Service } from '@angular/core';
 import { environment } from '../../core/environments/environment';
 import {
   CancelarReservaRequest,
+  CheckoutResponse,
   ClienteBusqueda,
   Comprobante,
   EventoReserva,
+  MetodoCobro,
   Reserva,
   ReservaPresencialRequest,
   ReservaPresencialResponse,
@@ -20,6 +22,15 @@ export class ReservaService {
   // ---- Cliente ----
   reservarSinPago(pedido: ReservaRequest) {
     return this.http.post<Reserva>(`${this.apiUrl}/sin-pago`, pedido);
+  }
+
+  /** Crea la reserva pendiente y el link de Mercado Pago (vence a los 15 minutos). */
+  checkoutOnline(pedido: ReservaRequest) {
+    return this.http.post<CheckoutResponse>(`${this.apiUrl}/checkout-online`, pedido);
+  }
+
+  obtener(publicId: string) {
+    return this.http.get<Reserva>(`${this.apiUrl}/${publicId}`);
   }
 
   misReservas(clientePublicId: string) {
@@ -64,12 +75,18 @@ export class ReservaService {
     return this.http.put<void>(`${this.apiUrl}/${publicId}/cancelar-administrativo`, {}, { params });
   }
 
-  registrarCobro(publicId: string) {
-    return this.http.post<Comprobante>(`${this.apiUrl}/${publicId}/cobro`, { metodoPago: 'EFECTIVO' });
+  registrarCobro(publicId: string, metodoPago: MetodoCobro) {
+    return this.http.post<Comprobante>(`${this.apiUrl}/${publicId}/cobro`, { metodoPago });
   }
 
-  anularCobro(publicId: string, motivo: string) {
-    return this.http.put<Reserva>(`${this.apiUrl}/${publicId}/cobro/anular`, { motivo });
+  /** Con devolverDinero, el cobro queda en "Pagos a devolver" (C.6d). */
+  anularCobro(publicId: string, motivo: string, devolverDinero = false) {
+    return this.http.put<Reserva>(`${this.apiUrl}/${publicId}/cobro/anular`, { motivo, devolverDinero });
+  }
+
+  /** Da por resuelto el aviso "Requiere revisión" (solo admin, gerente y administración). */
+  resolverRevision(publicId: string, motivo: string) {
+    return this.http.put<Reserva>(`${this.apiUrl}/${publicId}/revision/resolver`, { motivo });
   }
 
   historial(publicId: string) {

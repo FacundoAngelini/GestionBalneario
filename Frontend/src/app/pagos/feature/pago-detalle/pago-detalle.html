@@ -1,0 +1,163 @@
+<section class="detalle-pago">
+  <a class="enlace-volver" [routerLink]="rutaPagos">← Volver a pagos</a>
+
+  @if (cargando() && pago() === null) {
+    <p role="status">Cargando pago…</p>
+  }
+
+  @if (error()) {
+    <div class="card vacio" role="alert">
+      <p class="field__error">{{ error() }}</p>
+      <button type="button" class="btn btn--secundario" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (pago(); as d) {
+    @let r = d.resumen;
+    @let marca = marcaDevolucion(r);
+    <header class="detalle-pago__cabecera">
+      <div>
+        <h1>Pago de {{ etiquetaTipo[r.tipo].toLowerCase() }} · {{ formatoPrecio(r.monto) }}</h1>
+        <p class="field__hint">{{ formatoFecha(r.fechaPago) }} · {{ etiquetaMetodo[r.metodoPago] }}</p>
+      </div>
+      <span class="estados">
+        <span class="estado" [class]="claseEstado[r.estadoPago]">{{ etiquetaEstado[r.estadoPago] }}</span>
+        @if (marca) { <span class="estado" [class]="marca.clase">{{ marca.texto }}</span> }
+      </span>
+    </header>
+
+    <div class="card bloque">
+      <h2>Cobro</h2>
+      <dl class="datos">
+        <dt>Monto</dt>
+        <dd>{{ formatoPrecio(r.monto) }}@if (r.descuento > 0) { <span class="secundario">(con {{ r.descuento }} % de descuento)</span> }</dd>
+        <dt>Método</dt>
+        <dd>{{ etiquetaMetodo[r.metodoPago] }}</dd>
+        <dt>Fecha</dt>
+        <dd>{{ formatoFecha(r.fechaPago) }}</dd>
+        @if (r.cobradoPor) {
+          <dt>Cobró</dt>
+          <dd>{{ r.cobradoPor }}</dd>
+        }
+        @if (d.paymentIdMp) {
+          <dt>Id de Mercado Pago</dt>
+          <dd class="codigo">{{ d.paymentIdMp }}</dd>
+        }
+        @if (r.clienteNombre) {
+          <dt>Cliente</dt>
+          <dd>
+            {{ r.clienteNombre }}
+            @if (d.clienteEmail) { <span class="secundario">· {{ d.clienteEmail }}</span> }
+          </dd>
+        }
+      </dl>
+    </div>
+
+    @if (d.reserva; as res) {
+      <div class="card bloque">
+        <div class="bloque__cabecera">
+          <h2>Reserva {{ codigoOrigen(res.publicId) }}</h2>
+          <span class="estado" [class]="claseReserva[res.estado]">{{ etiquetaReserva[res.estado] }}</span>
+        </div>
+        <dl class="datos">
+          <dt>Fechas</dt>
+          <dd>{{ formatoRango(res.fechaInicio, res.fechaFin) }}</dd>
+          @if (res.recursos.length) {
+            <dt>Recursos</dt>
+            <dd>{{ res.recursos.join(', ') }}</dd>
+          }
+          <dt>Total de la reserva</dt>
+          <dd>{{ formatoPrecio(res.montoTotal) }}</dd>
+        </dl>
+        @if (puedeVerReserva()) {
+          <a class="btn btn--secundario" [routerLink]="rutaGestionReservas"
+             [queryParams]="{ buscar: codigoOrigen(res.publicId).toLowerCase() }">
+            Ver la reserva en Gestión de reservas
+          </a>
+        }
+      </div>
+    }
+
+    @if (d.pedido; as ped) {
+      <div class="card bloque">
+        <div class="bloque__cabecera">
+          <h2>Pedido {{ codigoOrigen(ped.publicId) }}</h2>
+          <span class="estado estado--finalizada">{{ etiquetaPedido[ped.estadoPedido] }}</span>
+        </div>
+        <dl class="datos">
+          <dt>Lugar</dt>
+          <dd>{{ etiquetaTipoPedido[ped.tipoPedido] }}@if (ped.lugar) { · {{ ped.lugar }} }</dd>
+          @if (ped.estadoCocina) {
+            <dt>Cocina</dt>
+            <dd>{{ etiquetaCocina[ped.estadoCocina] }}</dd>
+          }
+          @if (ped.fechaCreacion) {
+            <dt>Creado</dt>
+            <dd>{{ formatoFechaHora(ped.fechaCreacion) }}</dd>
+          }
+        </dl>
+        <p class="field__hint">La pantalla de pedidos todavía no existe: este es el resumen del pedido.</p>
+      </div>
+    }
+
+    <div class="card bloque">
+      <h2>Pagos a devolver</h2>
+      @if (d.devoluciones.length === 0) {
+        <p class="field__hint">Este pago no tiene pagos a devolver.</p>
+      } @else {
+        <ul class="devoluciones">
+          @for (p of d.devoluciones; track trackDevolucion(p)) {
+            <li class="devolucion">
+              <div class="bloque__cabecera">
+                <h3>{{ etiquetaMotivo[p.motivo] }} · {{ montoTexto(p.monto, p.moneda) }}</h3>
+                @if (p.estado === 'DEVUELTO') {
+                  <span class="estado estado--confirmada">Devuelto</span>
+                } @else {
+                  <span class="estado estado--pendiente">Pendiente</span>
+                }
+              </div>
+              <dl class="datos">
+                <dt>Dónde se devuelve</dt>
+                <dd>{{ dondeSeDevuelve(p) }}</dd>
+                <dt>Registrado</dt>
+                <dd>{{ formatoFechaHora(p.fechaRegistro) }}</dd>
+              </dl>
+              @if (p.detalle) {
+                <p class="field__hint">{{ p.detalle }}</p>
+              }
+
+              @if (p.devolucion; as dev) {
+                <div class="devuelto">
+                  <p><strong>Devolución registrada</strong></p>
+                  <dl class="datos">
+                    <dt>Fecha</dt>
+                    <dd>{{ formatoFecha(dev.fecha) }}</dd>
+                    <dt>Monto</dt>
+                    <dd>{{ montoTexto(dev.monto) }}</dd>
+                    <dt>Motivo</dt>
+                    <dd>{{ dev.motivo }}</dd>
+                    <dt>Registró</dt>
+                    <dd>{{ dev.registradaPor }} · {{ formatoFechaHora(dev.fechaRegistro) }}</dd>
+                  </dl>
+                </div>
+              } @else if (puedeRegistrar()) {
+                @if (registrandoId() === p.publicId) {
+                  <app-formulario-devolucion [pago]="p" (registrada)="alTerminar()"
+                                             (cancelada)="registrandoId.set(null)" (fallida)="alTerminar()" />
+                } @else {
+                  <div class="acciones-reserva">
+                    <button type="button" class="btn btn--primary" (click)="registrandoId.set(p.publicId)">
+                      Registrar devolución
+                    </button>
+                  </div>
+                }
+              } @else {
+                <p class="field__hint">La devolución la registra un gerente o el administrador.</p>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</section>

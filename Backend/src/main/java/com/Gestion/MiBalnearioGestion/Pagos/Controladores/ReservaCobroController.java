@@ -55,9 +55,10 @@ public class ReservaCobroController {
 
     @PutMapping("/{id}/cobro/anular")
     @PreAuthorize(PERSONAL)
-    @Operation(summary = "Anular el cobro de una reserva", description = "El motivo es obligatorio y queda registrado junto con quién lo anuló.")
+    @Operation(summary = "Anular el cobro de una reserva", description = "El motivo es obligatorio y queda registrado junto con quién lo anuló. "
+            + "Con devolverDinero=true el cobro queda en pagos a devolver (C.6d).")
     public ResponseEntity<ReservaDTO> anularCobro(@PathVariable UUID id, @Valid @RequestBody AnularCobroDTO body) {
-        return ResponseEntity.ok(cobroServicio.anularCobro(id, body.motivo()));
+        return ResponseEntity.ok(cobroServicio.anularCobro(id, body.motivo(), body.conDevolucion()));
     }
 
     @GetMapping("/{id}/historial")

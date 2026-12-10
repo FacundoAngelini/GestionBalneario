@@ -1,0 +1,58 @@
+:host {
+  display: block;
+  min-height: 0;
+}
+
+.zoom {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--espacio-2);
+  height: 100%;
+  min-height: 0;
+}
+
+.zoom__marco {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radio-sm);
+  background: var(--color-superficie-secundaria);
+  /* El navegador no hace zoom ni scroll de la página: los gestos los maneja el componente */
+  touch-action: none;
+  cursor: zoom-in;
+  user-select: none;
+}
+
+.zoom__marco--ampliado {
+  cursor: grab;
+}
+
+.zoom__marco--ampliado:active {
+  cursor: grabbing;
+}
+
+.zoom__imagen {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.zoom__controles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+}
+
+.zoom__porcentaje {
+  min-width: 3.5rem;
+  text-align: center;
+  color: var(--color-texto-suave);
+  font-variant-numeric: tabular-nums;
+}

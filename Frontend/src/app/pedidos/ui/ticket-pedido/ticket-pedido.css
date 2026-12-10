@@ -1,0 +1,69 @@
+.ticket {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: 26rem;
+  margin-inline: auto;
+}
+
+.ticket__cabecera {
+  display: grid;
+  gap: var(--espacio-1);
+  text-align: center;
+}
+
+.ticket__cabecera p {
+  margin: 0;
+}
+
+.ticket__titulo {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.ticket__tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.ticket__tabla th,
+.ticket__tabla td {
+  padding: var(--espacio-1) 0;
+  border-bottom: 1px dashed var(--color-borde-campo);
+  text-align: left;
+}
+
+.ticket__numero {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket__totales {
+  display: grid;
+  gap: var(--espacio-1);
+  margin: 0;
+}
+
+.ticket__totales div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.ticket__totales dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket__total {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+@media print {
+  .ticket {
+    max-width: none;
+    border: none;
+    box-shadow: none;
+  }
+}

@@ -1,0 +1,38 @@
+<article class="card tarjeta-pedido" [class.tarjeta-pedido--procesando]="procesando()" [attr.aria-busy]="procesando()">
+  <header class="tarjeta-pedido__cabecera">
+    <div>
+      <h3 class="tarjeta-pedido__titulo">{{ titulo() }}</h3>
+      <p class="tarjeta-pedido__meta">
+        Pedido <span class="codigo">{{ codigo() }}</span> · {{ fecha() }}
+        @if (pedido().clienteNombre) {
+          · {{ pedido().clienteNombre }}
+        }
+      </p>
+    </div>
+    <app-etiqueta-estado-pedido
+      [pago]="pedido().estadoPedido"
+      [cocina]="pedido().estadoCocina"
+      [pagaAlEntregar]="pedido().pagaAlEntregar" />
+  </header>
+
+  @if (pedido().cuentaCerrada) {
+    <p class="aviso">Cuenta cerrada: no acepta más productos.</p>
+  }
+
+  @if (mostrarDetalle()) {
+    <ul class="tarjeta-pedido__lineas">
+      @for (d of pedido().detalles; track d.publicId) {
+        <li>
+          <span class="tarjeta-pedido__cantidad">{{ d.cantidad }} ×</span>
+          <span class="tarjeta-pedido__producto">{{ d.producto.nombre }}</span>
+        </li>
+      } @empty {
+        <li class="tarjeta-pedido__sin-productos">Sin productos</li>
+      }
+    </ul>
+  }
+
+  <p class="tarjeta-pedido__total">Total <strong>{{ formatoPrecio(pedido().total) }}</strong></p>
+
+  <ng-content select="[acciones]" />
+</article>

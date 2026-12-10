@@ -87,8 +87,23 @@
         <h2>Cobro</h2>
         <label class="casilla">
           <input type="checkbox" [formField]="f.cobrarAhora">
-          <span>Cobrar ahora en efectivo</span>
+          <span>Cobrar ahora</span>
         </label>
+
+        @if (modelo().cobrarAhora) {
+          <fieldset class="medios-cobro">
+            <legend class="field__label">Medio de pago</legend>
+            @for (m of metodosCobro; track m.valor) {
+              <label class="medios-cobro__opcion">
+                <input type="radio" [value]="m.valor" [formField]="f.metodo">
+                {{ m.etiqueta }}
+              </label>
+            }
+          </fieldset>
+          @if (modelo().metodo !== 'EFECTIVO') {
+            <p class="field__hint">Se cobra con el posnet del balneario; el sistema solo registra el medio.</p>
+          }
+        }
 
         <div class="totales">
           <p><span>Total</span><strong>{{ formatoPrecio(seleccion.total()) }}</strong></p>

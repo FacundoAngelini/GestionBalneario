@@ -2,6 +2,10 @@ export const ROUTE_SEGMENTS = {
   auth: 'auth',
   login: 'login',
   registro: 'registro',
+  // destino del link del mail de recuperación (EmailService.RUTA_RESTABLECER_CONTRASENIA)
+  restablecerContrasenia: 'restablecer-contrasenia',
+  olvideContrasenia: 'olvide-contrasenia',
+  olvideUsuario: 'olvide-usuario',
 
   panel: 'panel',
   perfil: 'perfil',
@@ -16,7 +20,7 @@ export const ROUTE_SEGMENTS = {
   gestionReservas: 'gestion',
   recursos: 'recursos',
   cargaMasiva: 'carga-masiva',
-  precios: 'precios', 
+  precios: 'precios',
   presencial: 'presencial',
   confirmar: 'confirmar',
   comprobante: 'comprobante',
@@ -27,6 +31,25 @@ export const ROUTE_SEGMENTS = {
   editar: 'editar',
   //clientes
   clientes: 'clientes',
+  //galería del balneario
+  galeria: 'galeria',
+  //pagos (ADMIN, GERENTE, ADMINISTRACION y CAJERO)
+  pagos: 'pagos',
+  //pagos a devolver (ADMIN y GERENTE)
+  pagosADevolver: 'pagos-a-devolver',
+  //configuración: temporada y descuento por efectivo (solo ADMIN)
+  configuracion: 'configuracion',
+  //vuelta de Mercado Pago (fijas en mp.backurl de application.yaml)
+  pagoExitoso: 'pago-exitoso',
+  pagoFallido: 'pago-fallido',
+  pagoPendiente: 'pago-pendiente',
+  //pedidos (F.0): una pantalla por rol bajo /pedidos
+  pedidos: 'pedidos',
+  mesas: 'mesas',
+  cocina: 'cocina',
+  reparto: 'reparto',
+  caja: 'caja',
+  misPedidos: 'mis-pedidos',
 
 
   unauthorized: 'no-autorizado'

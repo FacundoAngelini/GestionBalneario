@@ -4,7 +4,7 @@ package com.Gestion.MiBalnearioGestion.Common.Email;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.NewAccountRequest;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.ClienteRequest;
-import com.Gestion.MiBalnearioGestion.Empleados.DTO.EmpleadoDTO;
+import com.Gestion.MiBalnearioGestion.Empleados.Entities.EEstadoEmpleado;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoReservaEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.TicketEntity;
@@ -15,6 +15,8 @@ import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCobroEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosDevolucionEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPagoADevolverEmail;
 
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -29,10 +31,14 @@ import org.springframework.stereotype.Service;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCuentaClienteEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosEmpleadoEmail;
 
 @Service
 @RequiredArgsConstructor
@@ -46,6 +52,9 @@ public class EmailService {
 
     @Value("${app.frontend.url}")
     private String frontendUrl;
+
+    /** Ruta del frontend que recibe el token de recuperación (auth.routes.ts). */
+    static final String RUTA_RESTABLECER_CONTRASENIA = "/auth/restablecer-contrasenia";
 
     @FunctionalInterface
     private interface AccionEmail {
@@ -227,38 +236,169 @@ public class EmailService {
         );
     }
 
+    // =========================================================
+    // CUENTA DE EMPLEADO: ALTA, BAJA, REACTIVACIÓN Y CAMBIO DE ESTADO
+    // =========================================================
+
+    /** Coincide con el corte de sesiones (JwtAuthenticationFilter): el token anterior al cambio deja de valer. */
+    static final String AVISO_APLICACION_ESTADO =
+            "El cambio se aplica de inmediato: si tenías la sesión abierta, vas a tener que volver a ingresar.";
+
+    /** La contraseña nunca viaja en el mail: la conoce quien dio el alta y el empleado puede restablecerla. */
     @Async("emailExecutor")
-    public CompletableFuture<Void> BienvenidaEmpleado(EmpleadoDTO empleadoDTO) {
+    public CompletableFuture<Void> bienvenidaEmpleado(DatosEmpleadoEmail d) {
+        String link = linkIngreso();
+        String introduccion = "Tu cuenta de empleado fue creada. Ya podés ingresar al sistema con tu usuario.";
+        String advertencia = "Si no recordás tu contraseña, podés restablecerla desde la pantalla de ingreso.";
 
         return ejecutarEmail(
-                empleadoDTO.getEmail(),
+                d.email(),
                 "de bienvenida a empleado",
                 () -> enviarPlantilla(
-                        empleadoDTO.getEmail(),
+                        d.email(),
                         "Bienvenido al equipo de ARENA",
                         "Te damos la bienvenida al equipo.",
                         "¡Bienvenido al equipo!",
                         "Tu cuenta de empleado ya está disponible.",
-                        "¡Hola, " + empleadoDTO.getNombre() + "!",
-                        "Tu cuenta fue creada correctamente. Ya podés ingresar al sistema con las credenciales correspondientes a tu rol.",
-                        List.of(
-                                new EmailHtml.Dato(
-                                        "Nombre",
-                                        empleadoDTO.getNombre()
-                                ),
-                                new EmailHtml.Dato(
-                                        "Correo electrónico",
-                                        empleadoDTO.getEmail()
-                                )
-                        ),
-                        null,
-                        null,
-                        null,
-                        "¡Hola, " + empleadoDTO.getNombre() + "!\n\n"
-                                + "Te damos la bienvenida al equipo de ARENA.\n"
-                                + "Tu cuenta fue creada correctamente."
+                        "¡Hola, " + d.nombre() + "!",
+                        introduccion,
+                        datosEmpleado(d),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "¡Hola, " + d.nombre() + "!\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d) + "\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
                 )
         );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> empleadoDadoDeBaja(DatosEmpleadoEmail d) {
+        String introduccion = "Te informamos que tu cuenta de empleado fue dada de baja. Ya no vas a poder ingresar con ella.";
+        String advertencia = "Si creés que es un error, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de baja de empleado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de empleado de ARENA fue dada de baja",
+                        "Actualización sobre tu cuenta.",
+                        "Cuenta dada de baja",
+                        "Tu cuenta ya no está activa.",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        datosEmpleado(d),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d) + "\n"
+                                + advertencia
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> empleadoReactivado(DatosEmpleadoEmail d) {
+        String link = linkIngreso();
+        String introduccion = "Tu cuenta de empleado fue reactivada. Ya podés ingresar con tu usuario de siempre.";
+        String advertencia = "Si no recordás tu contraseña, podés restablecerla desde la pantalla de ingreso.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de reactivación de empleado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de empleado de ARENA está activa de nuevo",
+                        "Ya podés volver a ingresar.",
+                        "Cuenta reactivada",
+                        "Te damos la bienvenida de nuevo.",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        datosEmpleado(d),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d) + "\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /**
+     * Cambio entre ACTIVO, SUSPENDIDO, VACACIONES y LICENCIA (la baja y la reactivación tienen su propio mail).
+     * El motivo no se incluye: queda solo en el historial.
+     */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> estadoEmpleadoCambiado(DatosEmpleadoEmail d, EEstadoEmpleado nuevo) {
+        String etiqueta = etiquetaEstado(nuevo);
+        String introduccion = nuevo == EEstadoEmpleado.ACTIVO
+                ? "Tu estado volvió a Activo: recuperás el acceso que corresponde a tu función. " + AVISO_APLICACION_ESTADO
+                : "Tu estado cambió a " + etiqueta + ". Mientras dure, solo vas a poder ver tu perfil y tu historial. "
+                        + AVISO_APLICACION_ESTADO;
+        String advertencia = "Si tenés dudas sobre este cambio, comunicate con el balneario.";
+
+        List<EmailHtml.Dato> datos = new ArrayList<>(datosEmpleado(d));
+        datos.add(new EmailHtml.Dato("Estado", etiqueta));
+
+        return ejecutarEmail(
+                d.email(),
+                "de cambio de estado de empleado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu estado en ARENA cambió a " + etiqueta,
+                        "Actualización sobre tu cuenta.",
+                        "Estado actualizado",
+                        "Ahora figurás como " + etiqueta + ".",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        datos,
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + textoPlanoEmpleado(d)
+                                + "Estado: " + etiqueta + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    private String linkIngreso() {
+        return frontendUrl.replaceAll("/+$", "");
+    }
+
+    private List<EmailHtml.Dato> datosEmpleado(DatosEmpleadoEmail d) {
+        return List.of(
+                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                new EmailHtml.Dato("Función", d.funcion()),
+                new EmailHtml.Dato("Sector", d.sector())
+        );
+    }
+
+    private String textoPlanoEmpleado(DatosEmpleadoEmail d) {
+        return "Usuario: " + d.nombreUsuario() + "\n"
+                + "Función: " + d.funcion() + "\n"
+                + "Sector: " + d.sector() + "\n";
+    }
+
+    private static String etiquetaEstado(EEstadoEmpleado estado) {
+        return switch (estado) {
+            case ACTIVO -> "Activo";
+            case INACTIVO -> "Inactivo";
+            case SUSPENDIDO -> "Suspendido";
+            case VACACIONES -> "Vacaciones";
+            case LICENCIA -> "Licencia";
+        };
     }
 
     // =========================================================
@@ -387,12 +527,12 @@ public class EmailService {
                 "de solicitud de reserva recibida",
                 () -> enviarPlantilla(
                         r.clienteEmail(),
-                        "Recibimos tu solicitud de reserva",
-                        "Estamos revisando tu solicitud.",
-                        "Tu solicitud está pendiente de confirmación",
-                        "Te avisaremos apenas el personal la revise.",
+                        "Recibimos tu reserva",
+                        "La pagás al llegar al balneario.",
+                        "Tu reserva está pendiente de pago",
+                        "Pagás al llegar: en efectivo, con tarjeta o con Mercado Pago.",
                         "¡Hola, " + r.clienteNombre() + "!",
-                        "Recibimos tu solicitud de reserva. El personal del balneario la va a confirmar a la brevedad.",
+                        "Recibimos tu reserva. La abonás en el balneario al llegar, en efectivo, con tarjeta o con Mercado Pago (posnet).",
                         List.of(
                                 new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
                                 new EmailHtml.Dato("Desde", String.valueOf(r.desde())),
@@ -402,15 +542,15 @@ public class EmailService {
                         ),
                         null,
                         null,
-                        "Si la solicitud no se confirma dentro de las 48 horas, vence automáticamente y los recursos se liberan.",
+                        "Si no te presentás a pagar el día de inicio, la reserva vence al terminar ese día y los recursos se liberan.",
                         "¡Hola, " + r.clienteNombre() + "!\n\n"
-                                + "Recibimos tu solicitud de reserva y está pendiente de confirmación.\n\n"
+                                + "Recibimos tu reserva. La pagás al llegar al balneario.\n\n"
                                 + "Código: " + r.codigo() + "\n"
                                 + "Desde: " + r.desde() + "\n"
                                 + "Hasta: " + r.hasta() + "\n"
                                 + "Recursos: " + r.recursos() + "\n"
                                 + "Total: $" + r.montoTotal() + "\n\n"
-                                + "Si no se confirma dentro de las 48 horas, vence automáticamente."
+                                + "Si no te presentás a pagar el día de inicio, vence al terminar ese día."
                 )
         );
     }
@@ -488,14 +628,14 @@ public class EmailService {
     @Async("emailExecutor")
     public CompletableFuture<Void> reservaVencida(DatosReservaEmail r) {
 
-        // VENCIDA = solicitud manual que nadie confirmó a tiempo; CANCELADA = no pagó en Mercado Pago
+        // VENCIDA = se pagaba en el balneario y no se presentó el día de inicio; CANCELADA = no pagó en Mercado Pago
         boolean sinConfirmar = "VENCIDA".equals(r.estado());
 
         String titulo = sinConfirmar
-                ? "Tu solicitud venció"
+                ? "Tu reserva venció"
                 : "Tu reserva fue cancelada por falta de pago";
         String detalle = sinConfirmar
-                ? "Tu solicitud de reserva venció sin ser confirmada y los recursos fueron liberados. Si todavía querés reservar, podés hacer una nueva solicitud."
+                ? "Tu reserva venció porque no te presentaste a pagarla el día de inicio, y los recursos fueron liberados. Si todavía querés reservar, podés hacer una nueva reserva."
                 : "No recibimos el pago dentro de los 15 minutos, por eso la reserva fue cancelada y los recursos fueron liberados.";
 
         return ejecutarEmail(
@@ -540,7 +680,7 @@ public class EmailService {
             datos.add(new EmailHtml.Dato("Descuento por pago en efectivo", c.descuentoPorcentaje() + " %"));
         }
         datos.add(new EmailHtml.Dato("Total abonado", "$" + c.montoCobrado()));
-        datos.add(new EmailHtml.Dato("Medio de pago", "Efectivo"));
+        datos.add(new EmailHtml.Dato("Medio de pago", c.medioPago()));
         datos.add(new EmailHtml.Dato("Fecha de pago", String.valueOf(c.fecha())));
         datos.add(new EmailHtml.Dato("Número de ticket", String.valueOf(c.ticket())));
 
@@ -578,8 +718,20 @@ public class EmailService {
         );
     }
 
+    /**
+     * @param medioDevolucion null si no hay devolución (se corrigió un cobro); si no, cómo se devuelve
+     *                        ("por Mercado Pago" o "en el balneario"). C.6d.
+     */
     @Async("emailExecutor")
-    public CompletableFuture<Void> cobroAnulado(DatosReservaEmail r, double montoAnulado) {
+    public CompletableFuture<Void> cobroAnulado(DatosReservaEmail r, double montoAnulado, String medioDevolucion) {
+        boolean conDevolucion = medioDevolucion != null;
+        String introduccion = conDevolucion
+                ? "El personal del balneario anuló el cobro de tu reserva. Te vamos a devolver $" + montoAnulado + " "
+                        + medioDevolucion + " y te avisamos por mail cuando esté hecho."
+                : "El personal del balneario anuló el cobro registrado para tu reserva. Si ya habías abonado, consultá en administración.";
+        String advertencia = conDevolucion
+                ? "La reserva figura ahora sin cobrar. Podés seguir la devolución en \"Mis reservas\"."
+                : "La reserva figura ahora sin cobrar: el pago se vuelve a registrar en el balneario.";
 
         return ejecutarEmail(
                 r.clienteEmail(),
@@ -591,7 +743,7 @@ public class EmailService {
                         "Anulamos el cobro de tu reserva",
                         "Tu reserva sigue vigente.",
                         "Hola, " + r.clienteNombre() + ".",
-                        "El personal del balneario anuló el cobro registrado para tu reserva. Si ya habías abonado, consultá en administración.",
+                        introduccion,
                         List.of(
                                 new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
                                 new EmailHtml.Dato("Estado de la reserva", r.estado()),
@@ -601,13 +753,13 @@ public class EmailService {
                         ),
                         null,
                         null,
-                        "La reserva figura ahora sin cobrar: el pago se vuelve a registrar en el balneario.",
+                        advertencia,
                         "Hola, " + r.clienteNombre() + ".\n\n"
-                                + "Se anuló el cobro registrado para tu reserva.\n\n"
+                                + introduccion + "\n\n"
                                 + "Reserva: " + r.codigo() + "\n"
                                 + "Estado: " + r.estado() + "\n"
                                 + "Monto anulado: $" + montoAnulado + "\n\n"
-                                + "La reserva figura ahora sin cobrar."
+                                + advertencia
                 )
         );
     }
@@ -743,6 +895,119 @@ public class EmailService {
     }
 
     // =========================================================
+    // BAJA Y REACTIVACIÓN DE CUENTA DE CLIENTE
+    // =========================================================
+
+    /** propia: la pidió el cliente desde su perfil; si no, la hizo el personal. El motivo no se incluye. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cuentaDadaDeBaja(DatosCuentaClienteEmail d, boolean propia) {
+        String introduccion = propia
+                ? "Confirmamos la baja de tu cuenta, tal como la pediste. Ya no vas a poder ingresar con ella."
+                : "Te informamos que tu cuenta fue dada de baja por el balneario. Ya no vas a poder ingresar con ella.";
+        String advertencia = propia
+                ? "Si no pediste esta baja, comunicate con el balneario."
+                : "Si creés que es un error, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de baja de cuenta",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de ARENA fue dada de baja",
+                        "Actualización sobre tu cuenta.",
+                        "Cuenta dada de baja",
+                        "Tu cuenta ya no está activa.",
+                        "Hola, " + d.nombre() + ".",
+                        introduccion,
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Cuenta", d.email())
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Cuenta: " + d.email() + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cuentaReactivada(DatosCuentaClienteEmail d) {
+        String link = frontendUrl.replaceAll("/+$", "");
+        String advertencia = "Si no recordás tu contraseña, podés restablecerla desde la pantalla de ingreso.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de reactivación de cuenta",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu cuenta de ARENA está activa de nuevo",
+                        "Ya podés volver a ingresar.",
+                        "Cuenta reactivada",
+                        "Te damos la bienvenida de nuevo.",
+                        "Hola, " + d.nombre() + ".",
+                        "Tu cuenta fue reactivada. Ya podés ingresar con tu usuario de siempre.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Cuenta", d.email())
+                        ),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Tu cuenta fue reactivada. Ya podés ingresar con tu usuario de siempre.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Cuenta: " + d.email() + "\n\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    // =========================================================
+    // OLVIDÉ MI USUARIO
+    // =========================================================
+
+    @Async("emailExecutor")
+    public CompletableFuture<Void> enviarUsuarioOlvidado(DatosUsuarioOlvidadoEmail d) {
+        String link = frontendUrl.replaceAll("/+$", "");
+        String advertencia = "Si no pediste este recordatorio, podés ignorar este correo: "
+                + "nadie puede entrar a tu cuenta solo con el nombre de usuario. "
+                + "Si tampoco recordás la contraseña, podés restablecerla desde la pantalla de ingreso.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de usuario olvidado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu nombre de usuario de ARENA",
+                        "Te recordamos con qué usuario ingresás.",
+                        "Recordatorio de usuario",
+                        "Estos son los datos para ingresar a tu cuenta.",
+                        "Hola, " + d.nombre() + ".",
+                        "Recibimos un pedido para recordar el nombre de usuario asociado a este correo.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Cuenta", d.email())
+                        ),
+                        "INGRESAR",
+                        link,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Recibimos un pedido para recordar el nombre de usuario asociado a este correo.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Cuenta: " + d.email() + "\n\n"
+                                + "Para ingresar: " + link + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    // =========================================================
     // RECUPERACIÓN DE CONTRASEÑA
     // =========================================================
 
@@ -755,7 +1020,7 @@ public class EmailService {
         String baseUrl = frontendUrl.replaceAll("/+$", "");
 
         String link = baseUrl
-                + "/reset-password?token="
+                + RUTA_RESTABLECER_CONTRASENIA + "?token="
                 + URLEncoder.encode(token, StandardCharsets.UTF_8);
 
         return ejecutarEmail(
@@ -788,6 +1053,117 @@ public class EmailService {
                                 + link + "\n\n"
                                 + "El enlace es válido durante 30 minutos.\n"
                                 + "Si no solicitaste este cambio, ignorá este mensaje."
+                )
+        );
+    }
+
+    // =========================================================
+    // AVISOS AL PERSONAL
+    // =========================================================
+
+    /**
+     * Aviso a los gerentes: entró un pago online con la reserva o el pedido ya cerrado (cancelado, vencido o
+     * rechazado). No se aplicó: hay que devolverlo a mano desde Mercado Pago. Es el único mail que va al
+     * personal y no al cliente. Se manda uno por destinatario: si falla uno, los demás salen igual.
+     */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> pagoTardioADevolver(DatosPagoADevolverEmail d, List<String> destinatarios) {
+        String operacion = d.operacion().toLowerCase();
+        String conArticulo = ("reserva".equals(operacion) ? "la " : "el ") + operacion;
+        String importe = "$" + d.monto() + " " + d.moneda();
+        String cliente = d.clienteNombre() + " (" + d.clienteEmail() + ")";
+        String fecha = d.fechaRegistro() == null ? "" : d.fechaRegistro().withNano(0).toString().replace('T', ' ');
+
+        List<CompletableFuture<Void>> envios = destinatarios.stream()
+                .map(destinatario -> ejecutarEmail(
+                        destinatario,
+                        "de pago tardío a devolver",
+                        () -> enviarPlantilla(
+                                destinatario,
+                                "Pago online a devolver: " + operacion + " " + d.estado().toLowerCase(),
+                                "Entró un pago de Mercado Pago que no se aplicó.",
+                                "Pago online a devolver",
+                                Character.toUpperCase(conArticulo.charAt(0)) + conArticulo.substring(1) + " ya no estaba pendiente cuando llegó el pago.",
+                                "Hola.",
+                                "Mercado Pago aprobó un pago de " + conArticulo + " que llegó cuando ya estaba "
+                                        + d.estado().toLowerCase() + ". No se reactivó nada: el pago quedó registrado "
+                                        + "para devolver y hay que devolverlo desde Mercado Pago.",
+                                List.of(
+                                        new EmailHtml.Dato(d.operacion(), String.valueOf(d.codigo())),
+                                        new EmailHtml.Dato("Estado", d.estado()),
+                                        new EmailHtml.Dato("Cliente", cliente),
+                                        new EmailHtml.Dato("Importe", importe),
+                                        new EmailHtml.Dato("Pago de Mercado Pago", d.paymentIdMp()),
+                                        new EmailHtml.Dato("Registrado", fecha)
+                                ),
+                                null,
+                                null,
+                                "Buscá el pago en Mercado Pago con el número indicado y devolvelo desde ahí.",
+                                "Hola.\n\n"
+                                        + "Entró un pago online que no se aplicó: " + conArticulo + " ya estaba "
+                                        + d.estado().toLowerCase() + ". Hay que devolverlo desde Mercado Pago.\n\n"
+                                        + d.operacion() + ": " + d.codigo() + "\n"
+                                        + "Estado: " + d.estado() + "\n"
+                                        + "Cliente: " + cliente + "\n"
+                                        + "Importe: " + importe + "\n"
+                                        + "Pago de Mercado Pago: " + d.paymentIdMp() + "\n"
+                                        + "Registrado: " + fecha
+                        )))
+                .toList();
+        return CompletableFuture.allOf(envios.toArray(CompletableFuture[]::new));
+    }
+
+    // =========================================================
+    // DEVOLUCIÓN REGISTRADA (C.6c): aviso al cliente
+    // =========================================================
+
+    /**
+     * La devolución se hizo a mano (panel de Mercado Pago o caja) y el personal la registró.
+     * No incluye el motivo interno ni quién la registró.
+     */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> devolucionRegistrada(DatosDevolucionEmail d) {
+        String operacion = d.operacion().toLowerCase();
+        String deTu = "de tu " + operacion;
+        String devuelto = "$" + d.montoDevuelto();
+        String fecha = d.fecha() == null ? "" : d.fecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String resumen = d.parcial()
+                ? "Te devolvimos " + devuelto + " de un pago de $" + d.montoPago() + " " + deTu + "."
+                : "Te devolvimos " + devuelto + " " + deTu + ".";
+        String aclaracion = d.online()
+                ? "Según tu medio de pago, la devolución puede tardar unos días en verse en tu cuenta de Mercado Pago o en el resumen de tu tarjeta."
+                : "Si tenés dudas sobre la devolución, acercate a la caja del balneario.";
+
+        List<EmailHtml.Dato> datos = new ArrayList<>(List.of(
+                new EmailHtml.Dato(d.operacion(), String.valueOf(d.codigo())),
+                new EmailHtml.Dato("Monto devuelto", devuelto)));
+        if (d.parcial()) datos.add(new EmailHtml.Dato("Pago original", "$" + d.montoPago()));
+        datos.add(new EmailHtml.Dato("Fecha", fecha));
+        datos.add(new EmailHtml.Dato("Medio", d.medio()));
+
+        return ejecutarEmail(
+                d.clienteEmail(),
+                "de devolución registrada",
+                () -> enviarPlantilla(
+                        d.clienteEmail(),
+                        "Te devolvimos el pago " + deTu,
+                        resumen,
+                        "Registramos tu devolución",
+                        resumen,
+                        "Hola, " + d.clienteNombre() + ".",
+                        resumen + " La devolución se hizo por " + d.medio() + ".",
+                        datos,
+                        null,
+                        null,
+                        aclaracion,
+                        "Hola, " + d.clienteNombre() + ".\n\n"
+                                + resumen + "\n\n"
+                                + d.operacion() + ": " + d.codigo() + "\n"
+                                + "Monto devuelto: " + devuelto + "\n"
+                                + (d.parcial() ? "Pago original: $" + d.montoPago() + "\n" : "")
+                                + "Fecha: " + fecha + "\n"
+                                + "Medio: " + d.medio() + "\n\n"
+                                + aclaracion
                 )
         );
     }

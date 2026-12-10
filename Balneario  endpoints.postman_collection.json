@@ -2994,43 +2994,6 @@
           "response": []
         },
         {
-          "name": "Pagar pedido de mesa",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenAdmin}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"pedidoPublicId\": \"9954e6f4-c947-401d-9d43-4401587d94cc\",\r\n  \"empleadoPublicId\": \"7555e3eb-8783-4bc6-886d-4c29ff5ba0ef\",\r\n  \"metodoPago\": \"EFECTIVO\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{baseURL}}/pagos/presencial",
-              "host": [
-                "{{baseURL}}"
-              ],
-              "path": [
-                "pagos",
-                "presencial"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
           "name": "Buscar pago de pedido",
           "request": {
             "auth": {
@@ -3491,7 +3454,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\"empleadoId\": \"3b737d22-53c0-463a-b152-a9901cc4aa17\",\r\n  \"clienteId\": \"cdb8b34a-42be-4ab2-b65f-bb18c445d219\",\r\n  \"recursoPublicId\": \"94a58995-f761-4c22-95b6-6bcdfc570e2d\", // El ID de la sombrilla o carpa\r\n  \"tipoPedido\": \"CARPA\",\r\n  \"metodoPago\": \"EFECTIVO\",\r\n  \"pedidos\": [\r\n    { \r\n      \"productoId\": \"3db42499-b681-42cb-8404-9eb851550bed\", \r\n      \"cantidad\": 1 \r\n    }\r\n  ]\r\n}\r\n",
+              "raw": "{\"recursoPublicId\": \"94a58995-f761-4c22-95b6-6bcdfc570e2d\", // El ID de la sombrilla o carpa\r\n  \"tipoPedido\": \"CARPA\",\r\n  \"metodoPago\": \"EFECTIVO\", // Paga ahora: EFECTIVO o MERCADO_PAGO. Paga al entregar: sacar metodoPago y poner pagaAlEntregar en true\r\n  \"pagaAlEntregar\": false,\r\n  \"pedidos\": [\r\n    { \r\n      \"productoId\": \"3db42499-b681-42cb-8404-9eb851550bed\", \r\n      \"cantidad\": 1 \r\n    }\r\n  ]\r\n}\r\n",
               "options": {
                 "raw": {
                   "language": "json"

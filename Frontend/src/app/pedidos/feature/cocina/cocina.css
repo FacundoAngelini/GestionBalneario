@@ -1,0 +1,7 @@
+/* Mobile first: se usa de pie, en el celular */
+.pantalla-pedidos {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: 70rem;
+  margin-inline: auto;
+}
