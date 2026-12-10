@@ -33,7 +33,7 @@ public class ProductoEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name="categoria", nullable = false)
-    private ECategoriaProdcuto categoria;
+    private ECategoriaProducto categoria;
 
     @Column(name="producto_disponible", nullable = false)
     private Boolean productoDisponible;

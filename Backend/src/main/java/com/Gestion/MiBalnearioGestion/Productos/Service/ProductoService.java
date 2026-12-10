@@ -7,7 +7,7 @@ import com.Gestion.MiBalnearioGestion.Common.Imagenes.IImagenService;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.ImagenSubida;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.LimpiezaImagenes;
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
 import com.Gestion.MiBalnearioGestion.Productos.Mapper.ProductoMapper;
 import com.Gestion.MiBalnearioGestion.Productos.Repository.ProductoRepository;
@@ -38,7 +38,7 @@ public class ProductoService  implements IProductoService {
     @Transactional(readOnly = true)
     @Override
     public List<ProductoDTO> listarTodos(String nombre,
-                                         ECategoriaProdcuto categoria,
+                                         ECategoriaProducto categoria,
                                          Boolean disponible) {
 
         PredicateSpecification<ProductoEntity> spec =

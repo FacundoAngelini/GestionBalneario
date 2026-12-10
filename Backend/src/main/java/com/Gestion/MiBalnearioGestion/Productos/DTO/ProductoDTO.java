@@ -1,6 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Productos.DTO;
 
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
@@ -34,9 +34,9 @@ public class ProductoDTO {
     @DecimalMin(value = "0.01", message = "El precio debe ser mayor a 0.")
     private Double precio;
 
-    @Schema(description = "Categoría a la que pertenece el producto", implementation = ECategoriaProdcuto.class)
+    @Schema(description = "Categoría a la que pertenece el producto", implementation = ECategoriaProducto.class)
     @NotNull
-    private ECategoriaProdcuto categoria;
+    private ECategoriaProducto categoria;
 
     @Schema(description = "Disponible para la venta (true) o agotado (false). Al crear, si no se envía, el producto queda disponible. "
             + "Al editar se ignora: se cambia con dar de baja y reactivar.", example = "true")
@@ -49,7 +49,7 @@ public class ProductoDTO {
 
     // Jackson 3 arma el DTO con este constructor (lee los nombres de los parámetros) y no con el setter:
     // por eso el recorte está en los dos
-    public ProductoDTO(UUID publicId, String nombre, Double precio, ECategoriaProdcuto categoria, Boolean productoDisponible) {
+    public ProductoDTO(UUID publicId, String nombre, Double precio, ECategoriaProducto categoria, Boolean productoDisponible) {
         this.publicId = publicId;
         setNombre(nombre);
         this.precio = precio;

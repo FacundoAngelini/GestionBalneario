@@ -138,7 +138,7 @@ public class GlobalExcepcionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleRutaInexistente(NoResourceFoundException ex, HttpServletRequest request) {
-        return respuesta(400, "URL mal escrita", request);
+        return respuesta(404, "Ruta inexistente", request);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -246,7 +246,8 @@ public class GlobalExcepcionHandler {
     @ExceptionHandler(MailException.class)
     public ResponseEntity<ErrorResponse> handleMail(MailException ex, HttpServletRequest request) {
         log.error("Error al enviar un correo", ex);
-        return respuesta(403, "No se pudo enviar el correo", request);
+        // Falla del servidor de correo (SMTP de Brevo): 502, como los otros servicios externos
+        return respuesta(502, "No se pudo enviar el correo", request);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

@@ -5,10 +5,15 @@ import com.Gestion.MiBalnearioGestion.Common.MercadoPago.WebhookFirmaValidador.R
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago.PagoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Webhook de Mercado Pago: los avisos de pago deben venir firmados; lo que no es "payment" se ignora sin validar.
  * El validador está simulado (su lógica se prueba en WebhookFirmaValidadorTest).
  */
+@ExtendWith(OutputCaptureExtension.class)
 class WebhookControllerTest {
 
     private static final String URL = "/api/v1/public/webhooks/mercadopago";
@@ -138,5 +144,32 @@ class WebhookControllerTest {
 
         verify(validador, never()).validar(any(), any(), any());
         verify(pagoService).procesarNotificacionPago("123");
+    }
+
+    @Test
+    void elLogNoTraeElBodyDelAviso(CapturedOutput salida) throws Exception {
+        when(validador.validar(FIRMA, REQUEST_ID, "123")).thenReturn(Resultado.VALIDA);
+        String cuerpo = "{\"action\":\"payment.updated\",\"type\":\"payment\",\"user_id\":\"usuario-secreto-99\",\"data\":{\"id\":\"123\"}}";
+
+        mvc.perform(post(URL).param("data.id", "123").param("type", "payment")
+                        .header("x-signature", FIRMA).header("x-request-id", REQUEST_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isOk());
+
+        assertTrue(salida.getAll().contains("Webhook MP recibido"));
+        assertFalse(salida.getAll().contains("usuario-secreto-99"));
+    }
+
+    @Test
+    void unErrorAlProcesarVaAlLogYRespondeIgual200(CapturedOutput salida) throws Exception {
+        when(validador.validar(FIRMA, REQUEST_ID, "123")).thenReturn(Resultado.VALIDA);
+        doThrow(new IllegalStateException("falla simulada")).when(pagoService).procesarNotificacionPago("123");
+
+        mvc.perform(post(URL).param("data.id", "123").param("type", "payment")
+                        .header("x-signature", FIRMA).header("x-request-id", REQUEST_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpoPago("123")))
+                .andExpect(status().isOk());
+
+        assertTrue(salida.getAll().contains("Error procesando la notificación del pago 123"));
     }
 }
