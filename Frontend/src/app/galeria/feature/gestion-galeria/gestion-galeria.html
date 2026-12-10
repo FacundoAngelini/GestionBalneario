@@ -12,6 +12,8 @@
     </button>
   </header>
 
+  <app-gestion-mapa />
+
   @if (errorCarga()) {
     <p class="field__error" role="alert">{{ errorCarga() }}</p>
     <button matButton="outlined" type="button" (click)="cargar()">Reintentar</button>

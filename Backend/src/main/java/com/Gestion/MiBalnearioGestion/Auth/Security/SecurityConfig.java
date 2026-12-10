@@ -58,6 +58,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/temporada").permitAll()
                         // Galería: solo el listado es público; subir, quitar y portada piden sesión
                         .requestMatchers(HttpMethod.GET, "/api/v1/galeria").permitAll()
+                        // Mapa: solo la lectura es pública; subir y quitar piden sesión
+                        .requestMatchers(HttpMethod.GET, "/api/v1/mapa").permitAll()
                         .anyRequest().authenticated())
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)

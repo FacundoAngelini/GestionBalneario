@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.mapa-dialog {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: var(--espacio-2);
+  height: 100%;
+  padding: var(--espacio-3);
+  box-sizing: border-box;
+}
+
+.mapa-dialog__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.mapa-dialog__titulo {
+  margin: 0;
+  padding: 0;
+  color: var(--color-primario);
+}
+
+/* mat-dialog-title agrega un ::before para la línea de base; acá sobra */
+.mapa-dialog__titulo::before {
+  display: none;
+}
+
+.mapa-dialog__ayuda {
+  margin: 0;
+}
+
+.mapa-dialog__zoom {
+  min-height: 0;
+}

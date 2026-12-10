@@ -1,0 +1,36 @@
+<div class="zoom">
+  <div
+    #marco
+    class="zoom__marco"
+    [class.zoom__marco--ampliado]="escala() > minima"
+    (pointerdown)="alApoyar($event)"
+    (pointermove)="alMover($event)"
+    (pointerup)="alSoltar($event)"
+    (pointercancel)="alSoltar($event)"
+    (wheel)="alGirarRueda($event)"
+    (dblclick)="alDobleToque($event)"
+  >
+    <img
+      #imagen
+      class="zoom__imagen"
+      [src]="src()"
+      [alt]="alt()"
+      draggable="false"
+      [style.transform]="transformacion()"
+      (load)="ajustar()"
+    />
+  </div>
+
+  <div class="zoom__controles" role="group" aria-label="Zoom de la imagen">
+    <button matIconButton type="button" aria-label="Alejar" [disabled]="escala() <= minima" (click)="alejar()">
+      <mat-icon aria-hidden="true">zoom_out</mat-icon>
+    </button>
+    <span class="zoom__porcentaje" aria-live="polite">{{ porcentaje() }}%</span>
+    <button matIconButton type="button" aria-label="Acercar" [disabled]="escala() >= maxima()" (click)="acercar()">
+      <mat-icon aria-hidden="true">zoom_in</mat-icon>
+    </button>
+    <button matIconButton type="button" aria-label="Restablecer el zoom" [disabled]="enInicio()" (click)="restablecer()">
+      <mat-icon aria-hidden="true">fit_screen</mat-icon>
+    </button>
+  </div>
+</div>
