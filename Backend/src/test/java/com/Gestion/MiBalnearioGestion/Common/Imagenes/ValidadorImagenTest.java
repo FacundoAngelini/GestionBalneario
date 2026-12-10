@@ -8,7 +8,7 @@ import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Validación de imágenes compartida por ImagenService y las fotos del DNI (G.3). */
+/** Validación de imágenes compartida por ImagenService y las fotos del DNI. */
 class ValidadorImagenTest {
 
     private static final byte[] JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1};

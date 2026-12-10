@@ -1,6 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Productos.Service;
 
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 
@@ -12,7 +12,7 @@ public class ProductoSpecification {
                 : cb.like(cb.lower(root.get("nombre")), "%" + nombre.toLowerCase() + "%");
     }
 
-    public static PredicateSpecification<ProductoEntity> categoriaIgual(ECategoriaProdcuto categoria) {
+    public static PredicateSpecification<ProductoEntity> categoriaIgual(ECategoriaProducto categoria) {
         return (root, cb) -> categoria == null
                 ? cb.conjunction()
                 : cb.equal(root.get("categoria"), categoria);

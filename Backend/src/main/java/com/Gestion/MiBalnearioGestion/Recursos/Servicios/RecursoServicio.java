@@ -13,6 +13,7 @@ import com.Gestion.MiBalnearioGestion.Recursos.Servicios.Interfaces.IRecursoServ
 import com.Gestion.MiBalnearioGestion.Recursos.Servicios.Specification.RecursoSpecification;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RecursoServicio implements IRecursoServicio {
@@ -94,7 +96,7 @@ public class RecursoServicio implements IRecursoServicio {
                 .findByPublicId(IdPublico)
                 .orElseThrow(()->new EntidadNoEncontradaException("Recurso no encontrado : "+ IdPublico.toString(), "RecursoEntity"));
         recursoRepositorio.delete(buscado);
-        System.out.println("Recurso eliminado con exito");
+        log.info("Recurso {} eliminado", IdPublico);
     }
 
 

@@ -10,11 +10,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/public/webhooks")
 @RequiredArgsConstructor
@@ -59,10 +62,9 @@ public class WebhookController {
             )
             @RequestBody(required = false) Map<String, Object> data) {
 
-        System.out.println("Webhook MP recibido -> type=" + type
-                + " topic=" + topic
-                + " idQueryParam=" + idQueryParam
-                + " body=" + data);
+        // Sin el body completo: alcanza con el tipo y los ids para seguir el aviso
+        log.info("Webhook MP recibido: type={} topic={} id={} data.id={} action={}",
+                type, topic, idQueryParam, dataIdQueryParam, data != null ? data.get("action") : null);
 
         boolean esPagoPorBody = data != null
                 && ("payment".equals(data.get("type"))
@@ -84,21 +86,21 @@ public class WebhookController {
         if (firmaValidador.activa()) {
             // Solo se procesa el data.id de la URL, que es el que firma Mercado Pago.
             if (dataIdQueryParam == null || dataIdQueryParam.isBlank()) {
-                System.err.println("Webhook MP rechazado: aviso de pago sin data.id en la URL (no se puede validar la firma)");
+                log.warn("Webhook MP rechazado: aviso de pago sin data.id en la URL (no se puede validar la firma)");
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             }
             if (idDelBody != null && !idDelBody.equals(dataIdQueryParam.trim())) {
-                System.err.println("Webhook MP rechazado: el data.id del body no coincide con el de la URL");
+                log.warn("Webhook MP rechazado: el data.id del body no coincide con el de la URL");
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             }
             WebhookFirmaValidador.Resultado resultado = firmaValidador.validar(xSignature, xRequestId, dataIdQueryParam);
             if (resultado != WebhookFirmaValidador.Resultado.VALIDA) {
-                System.err.println("Webhook MP rechazado: firma " + resultado + " (data.id=" + dataIdQueryParam + ")");
+                log.warn("Webhook MP rechazado: firma {} (data.id={})", resultado, dataIdQueryParam);
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             }
             paymentId = dataIdQueryParam.trim();
         } else {
-            System.err.println("ATENCIÓN: aviso de Mercado Pago procesado SIN validar la firma (MP_WEBHOOK_VALIDAR_FIRMA=false)");
+            log.warn("ATENCIÓN: aviso de Mercado Pago procesado SIN validar la firma (MP_WEBHOOK_VALIDAR_FIRMA=false)");
             paymentId = esPagoPorBody ? idDelBody : (esPagoPorQuery ? idQueryParam : null);
         }
 
@@ -106,8 +108,7 @@ public class WebhookController {
             try {
                 pagoService.procesarNotificacionPago(paymentId);
             } catch (Exception e) {
-                System.err.println("Error procesando notificación de pago " + paymentId + ": " + e.getMessage());
-                e.printStackTrace();
+                log.error("Error procesando la notificación del pago {}", paymentId, e);
             }
         }
 

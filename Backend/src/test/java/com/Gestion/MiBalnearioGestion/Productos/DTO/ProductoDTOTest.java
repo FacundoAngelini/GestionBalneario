@@ -1,6 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Productos.DTO;
 
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -38,7 +38,7 @@ class ProductoDTOTest {
         ProductoDTO dto = new ProductoDTO();
         dto.setNombre(nombre);
         dto.setPrecio(precio);
-        dto.setCategoria(ECategoriaProdcuto.POSTRES);
+        dto.setCategoria(ECategoriaProducto.POSTRES);
         return dto;
     }
 

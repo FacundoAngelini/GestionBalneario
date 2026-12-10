@@ -11,10 +11,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    # SQL en el log: apagado por defecto. Para desarrollo, JPA_SHOW_SQL=true en la configuración de ejecución.
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
-        format_sql: true
+        format_sql: ${JPA_SHOW_SQL:false}
 
   mail:
     host: smtp-relay.brevo.com
@@ -100,6 +101,7 @@ app:
     admin-password: ${SEED_ADMIN_PASSWORD}
     gerente-password: ${SEED_GERENTE_PASSWORD}
 
+# Nivel del log de Spring Security: INFO por defecto. Para depurar, LOG_LEVEL_SECURITY=DEBUG en la configuración de ejecución.
 logging:
   level:
-    org.springframework.security: DEBUG
+    org.springframework.security: ${LOG_LEVEL_SECURITY:INFO}

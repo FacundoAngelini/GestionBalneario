@@ -1,6 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Productos.Entity;
 
-public enum ECategoriaProdcuto {
+public enum ECategoriaProducto {
     BEBIDAS_FRIAS,
     BEBIDAS_CALIENTES,
     COMIDA_CALIENTE,

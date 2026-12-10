@@ -8,7 +8,7 @@ import com.Gestion.MiBalnearioGestion.Common.Imagenes.IImagenService;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.ImagenSubida;
 import com.Gestion.MiBalnearioGestion.Common.Imagenes.LimpiezaImagenes;
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
 import com.Gestion.MiBalnearioGestion.Productos.Mapper.ProductoMapper;
 import com.Gestion.MiBalnearioGestion.Productos.Repository.ProductoRepository;
@@ -53,7 +53,7 @@ class ProductoServiceTest {
         ProductoDTO dto = new ProductoDTO();
         dto.setNombre(nombre);
         dto.setPrecio(3500.0);
-        dto.setCategoria(ECategoriaProdcuto.POSTRES);
+        dto.setCategoria(ECategoriaProducto.POSTRES);
         dto.setProductoDisponible(disponible);
         return dto;
     }
@@ -61,7 +61,7 @@ class ProductoServiceTest {
     private static ProductoEntity existente(boolean disponible) {
         return ProductoEntity.builder()
                 .id(7L).publicId(ID).nombre("Flan").precio(1000.0)
-                .categoria(ECategoriaProdcuto.POSTRES).productoDisponible(disponible)
+                .categoria(ECategoriaProducto.POSTRES).productoDisponible(disponible)
                 .build();
     }
 

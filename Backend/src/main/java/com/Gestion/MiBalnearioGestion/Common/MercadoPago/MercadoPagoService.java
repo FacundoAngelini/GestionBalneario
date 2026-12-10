@@ -147,10 +147,10 @@ public class MercadoPagoService {
                     .build();
 
             client.update(preferenceId, updateRequest);
-            System.out.println("Preferencia de Mercado Pago " + preferenceId + " invalidada (Seteada para expirar en el pasado).");
+            log.info("Preferencia de Mercado Pago {} invalidada (vencimiento puesto en el pasado)", preferenceId);
 
         } catch (Exception e) {
-            System.err.println("No se pudo invalidar la preferencia " + preferenceId + " en MP: " + e.getMessage());
+            log.warn("No se pudo invalidar la preferencia {} en Mercado Pago: {}", preferenceId, e.getMessage());
         }
     }
 }

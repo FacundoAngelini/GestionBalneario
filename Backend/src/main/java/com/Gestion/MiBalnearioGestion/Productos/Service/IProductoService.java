@@ -1,7 +1,7 @@
 package com.Gestion.MiBalnearioGestion.Productos.Service;
 
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -28,6 +28,6 @@ public interface IProductoService {
     List<ProductoDTO> listarDisponibles ();
 
     List<ProductoDTO> listarTodos(String nombre,
-                                  ECategoriaProdcuto categoria,
+                                  ECategoriaProducto categoria,
                                   Boolean disponible);
 }
