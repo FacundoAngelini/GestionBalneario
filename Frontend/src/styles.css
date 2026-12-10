@@ -671,3 +671,7 @@ button.chip[aria-pressed='true']:hover:not(:disabled) {
     padding: 0;
   }
 }
+/* ===== Mapa del balneario a pantalla completa en el celular ===== */
+.mapa-dialog--completo {
+  --mat-dialog-container-shape: 0;
+}

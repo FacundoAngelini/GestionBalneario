@@ -10,12 +10,13 @@ import { formatoFechaHora } from '../../../core/utils/fechas';
 import { mensajeAmigable } from '../../../core/utils/errores';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import { SubirImagen } from '../../../shared/subir-imagen/subir-imagen';
+import { GestionMapa } from '../../../mapa/ui/gestion-mapa/gestion-mapa';
 import { ImagenGaleria, MAX_DESCRIPCION_GALERIA, MAX_IMAGENES_GALERIA } from '../../data-access/galeria-model';
 import { GaleriaService } from '../../data-access/galeria-service';
 
 @Component({
   selector: 'app-gestion-galeria',
-  imports: [FormField, MatButtonModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, SubirImagen],
+  imports: [FormField, GestionMapa, MatButtonModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, SubirImagen],
   templateUrl: './gestion-galeria.html',
   styleUrl: './gestion-galeria.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
