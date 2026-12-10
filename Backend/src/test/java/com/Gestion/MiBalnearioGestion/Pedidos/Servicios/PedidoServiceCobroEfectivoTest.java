@@ -94,9 +94,10 @@ class PedidoServiceCobroEfectivoTest {
     @ParameterizedTest
     @EnumSource(value = ETipoPedido.class, names = {"CARPA", "SOMBRILLA"})
     void repartidorCobraEnEfectivoPedidosDeCarpaYSombrilla(ETipoPedido tipo) {
-        // Prepara: usuario REPARTIDOR y un pedido de carpa (y después de sombrilla)
+        // Prepara: usuario REPARTIDOR y un pedido de carpa (y después de sombrilla) que paga al entregar
         loguearComo("ROLE_REPARTIDOR");
         PedidoLugarEntity pedido = pedido(tipo);
+        pedido.setPagaAlEntregar(true);
         prepararCobroExitoso(pedido);
         // Ejecuta: cobra en efectivo
         pedidoService.cobrarEfectivo(id);

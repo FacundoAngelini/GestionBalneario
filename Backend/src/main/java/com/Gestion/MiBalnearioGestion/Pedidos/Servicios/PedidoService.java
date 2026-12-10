@@ -201,6 +201,10 @@ public class PedidoService implements IPedidoService {
 
         DetallePedidoEntity detalle = detallePedidoService.crearDetallePedido(request, pedido);
         pedido.getDetallePedidos().add(detalle);
+        // Un producto nuevo en una mesa ya lista o entregada tiene que volver a pasar por cocina
+        if (pedido.getEstadoCocina() == EEstadoCocina.LISTO || pedido.getEstadoCocina() == EEstadoCocina.ENTREGADO) {
+            pedido.setEstadoCocina(EEstadoCocina.PENDIENTE);
+        }
         pedidoRepository.save(pedido);
 
         return detallePedidoMapper.convertToResponseDTO(detalle);
@@ -519,6 +523,7 @@ public class PedidoService implements IPedidoService {
     public List<PedidoResponse> listarPedidosMesaListos() {
         return pedidoRepository.findByTipoPedidoAndEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
                         ETipoPedido.MESA, EEstadoCocina.LISTO, EEstadoPedido.CANCELADO).stream()
+                .filter(p -> p.getDetallePedidos() != null && !p.getDetallePedidos().isEmpty())
                 .map(pedidoMapper::convertToResponseDTO)
                 .toList();
     }

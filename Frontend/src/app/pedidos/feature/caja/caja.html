@@ -1,4 +1,98 @@
-<section class="pantalla-pedidos">
-  <h1>Caja de pedidos</h1>
-  <p class="card vacio">Pantalla en construcción.</p>
+<section class="pantalla-caja">
+  <header class="encabezado">
+    <div>
+      <h1>Caja</h1>
+      <p>Pedidos de todos los lugares. La lista se actualiza sola.</p>
+    </div>
+    <a class="btn btn--secundario" routerLink="/pedidos/mesas">Supervisar mesas</a>
+  </header>
+
+  <nav class="pestanias no-imprimir" aria-label="Secciones de la caja">
+    <button type="button" class="btn pestania" [class.pestania--activa]="vista() === 'lista'"
+            [attr.aria-pressed]="vista() === 'lista'" (click)="vista.set('lista')">Pedidos</button>
+    <button type="button" class="btn pestania" [class.pestania--activa]="vista() === 'nuevo'"
+            [attr.aria-pressed]="vista() === 'nuevo'" (click)="vista.set('nuevo')">Nuevo pedido para llevar</button>
+  </nav>
+
+  @if (ticket(); as ticketActual) {
+    <section class="ticket-resultado" aria-label="Ticket">
+      <app-ticket-pedido [ticket]="ticketActual" />
+      <button type="button" class="btn btn--secundario no-imprimir" (click)="cerrarTicket()">Cerrar ticket</button>
+    </section>
+  }
+
+  @if (vista() === 'nuevo') {
+    <app-nuevo-pedido-llevar (creado)="pedidoCreado($event)" />
+  } @else {
+    <form class="filtros card no-imprimir" (submit)="$event.preventDefault()" aria-label="Filtros">
+      <div>
+        <label class="field__label" for="filtro-estado">Estado</label>
+        <select id="filtro-estado" class="field__control" [value]="filtroEstado()" (change)="cambiarFiltro(filtroEstado, $event)">
+          <option value="">Todos</option>
+          @for (e of estados; track e[0]) { <option [value]="e[0]">{{ e[1] }}</option> }
+        </select>
+      </div>
+      <div>
+        <label class="field__label" for="filtro-tipo">Lugar</label>
+        <select id="filtro-tipo" class="field__control" [value]="filtroTipo()" (change)="cambiarFiltro(filtroTipo, $event)">
+          <option value="">Todos</option>
+          @for (t of tipos; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }
+        </select>
+      </div>
+      <div>
+        <label class="field__label" for="filtro-fecha">Fecha</label>
+        <input id="filtro-fecha" type="date" class="field__control" [value]="filtroFecha()" (change)="cambiarFiltro(filtroFecha, $event)" />
+      </div>
+      <button type="button" class="btn btn--secundario" (click)="limpiarFiltros()">Ver todos</button>
+    </form>
+
+    @if (pedidos.error()) {
+      <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
+    }
+
+    @if (pedidos.datos() !== null) {
+      @if (visibles().length === 0) {
+        <p class="vacio">No hay pedidos con esos filtros.</p>
+      } @else {
+        <div class="lista">
+          @for (pedido of visibles(); track pedido.publicId) {
+            <app-tarjeta-pedido [pedido]="pedido" [procesando]="procesando() === pedido.publicId">
+              <div acciones class="acciones no-imprimir">
+                @if (esMesaAbierta(pedido)) {
+                  <a class="btn btn--secundario" routerLink="/pedidos/mesas">Cuenta abierta: ir a mesas</a>
+                }
+                @if (puedeCobrar(pedido)) {
+                  <button type="button" class="btn btn--primary btn--grande" [disabled]="procesando() !== null"
+                          (click)="cobrar(pedido)">Cobrar en efectivo</button>
+                }
+                @if (tieneTicket(pedido)) {
+                  <button type="button" class="btn btn--secundario" [disabled]="procesando() !== null"
+                          (click)="verTicket(pedido)">Ver ticket</button>
+                }
+                @if (puedeCancelar(pedido)) {
+                  <button type="button" class="btn btn--secundario" [disabled]="procesando() !== null"
+                          (click)="cancelar(pedido)">Cancelar pedido</button>
+                }
+                @if (puedeCancelarPagado(pedido)) {
+                  <button type="button" class="btn btn--secundario" [disabled]="procesando() !== null"
+                          (click)="pedirMotivo(pedido)">Cancelar pedido pagado</button>
+                }
+              </div>
+              @if (cancelandoPagado() === pedido.publicId) {
+                <div class="motivo no-imprimir">
+                  <label class="field__label" [for]="'motivo-' + pedido.publicId">Motivo de la cancelación ({{ minMotivo }} a {{ maxMotivo }} caracteres)</label>
+                  <textarea class="field__control" rows="2" [id]="'motivo-' + pedido.publicId" [maxLength]="maxMotivo"
+                            [value]="motivo()" (input)="escribirMotivo($event)"></textarea>
+                  <button type="button" class="btn btn--primary" [disabled]="procesando() !== null || !motivoValido()"
+                          (click)="cancelarPagado(pedido)">Anular pago y cancelar</button>
+                </div>
+              }
+            </app-tarjeta-pedido>
+          }
+        </div>
+      }
+    } @else if (pedidos.cargando()) {
+      <p role="status">Cargando pedidos…</p>
+    }
+  }
 </section>

@@ -169,12 +169,13 @@ protected async cobrar(p: Pedido): Promise<void> {
 - **Descuento por efectivo:** lo calcula el backend. La cotización (`GET /pedidos/{id}/cotizacion-efectivo`) y el cobro no reciben importes ni porcentajes del cliente; la pantalla muestra el total de la cotización y el ticket confirma el importe aplicado.
 - **Pantalla de mesas:** el resumen `GET /pedidos/mesas` solo incluye mesas 1–50 y sus cuentas pendientes; `GET /pedidos/mesas/pedidos-listos` filtra tipo MESA y estado de cocina LISTO en la consulta del servidor.
 - **Cocina y reparto:** `GET /pedidos/cocina` va del más antiguo al más nuevo y `GET /pedidos/reparto` excluye mesas en el servidor. `PedidoResponse.fechaCreacion` trae la hora de ingreso. El repartidor solo cobra (cotiza y cobra) pedidos `pagaAlEntregar`; otro pedido da 403.
+- **Caja:** lista `GET /pedidos` con filtros de estado, lugar y fecha (también se filtra en el cliente mientras llega la respuesta). El pedido para llevar usa `POST /pedidos/lugar/presencial`: «paga ahora» (efectivo o posnet) cobra y entra a cocina; «paga el repartidor» envía `pagaAlEntregar: true` sin `metodoPago`. Nunca se envían importes. Cancelar sin pagar usa `PATCH /{id}/cancelar`; con pago confirmado, `cancelar-pagado` con motivo (anula el pago y queda para devolver). Supervisar mesas reutiliza `/pedidos/mesas`.
 - **Errores y confirmaciones:** van en `shared/mensaje-dialog` (`Dialogos`, `ErroresPedido`). Los avisos cortos de éxito, en snackbar, como en Gestión de reservas.
 
 ## Pendientes del backend (detectados en F.0, sin resolver)
 
 1. ~~`PedidoResponse` no trae la hora~~ — resuelto: `fechaCreacion`.
 2. **El cliente no tiene un endpoint para listar sus pedidos:** `GET /pedidos` es solo del personal. Lo necesita `feature/mis-pedidos`, también para mostrar sus devoluciones de pedidos.
-3. **El cajero no puede listar carpas ni sombrillas:** `GET /recursos-carpas` y `GET /recursos-sombrillas` son solo de ADMIN, GERENTE y ADMINISTRACION. Lo necesita para el pedido para llevar.
+3. ~~El cajero no puede listar carpas ni sombrillas~~ — resuelto: `GET /recursos-carpas` y `GET /recursos-sombrillas` admiten CAJERO.
 4. **Seguridad:** `POST /pedidos/lugar/online` toma `clienteId` del body y no verifica `esElPropioCliente`. Tampoco valida que el cliente tenga reservada esa carpa o sombrilla.
 5. **Descuento por efectivo:** falta decidir si cajero, mozo y repartidor pueden leerlo para mostrar el total antes de cobrar.

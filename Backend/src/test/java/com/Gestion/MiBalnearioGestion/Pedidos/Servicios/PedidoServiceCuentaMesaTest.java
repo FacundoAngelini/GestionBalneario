@@ -121,6 +121,29 @@ class PedidoServiceCuentaMesaTest {
     }
 
     @Test
+    void agregarProductosAUnaMesaYaListaLaVuelveAPonerEnCocina() {
+        PedidoLugarEntity mesa = mesaSinPagar();
+        mesa.setEstadoCocina(com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina.LISTO);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(mesa));
+        when(detallePedidoService.crearDetallePedido(unProducto, mesa))
+                .thenReturn(DetallePedidoEntity.builder().cantidad(1).precio(1000.0).pedido(mesa).build());
+
+        pedidoService.agregarDetalleAMesa(id, unProducto);
+
+        assertEquals(com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina.PENDIENTE, mesa.getEstadoCocina());
+    }
+
+    @Test
+    void noListaComoParaEntregarUnaMesaListaSinProductos() {
+        PedidoLugarEntity vacia = mesaSinPagar();
+        when(pedidoRepository.findByTipoPedidoAndEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
+                ETipoPedido.MESA, com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina.LISTO,
+                EEstadoPedido.CANCELADO)).thenReturn(List.of(vacia));
+
+        assertTrue(pedidoService.listarPedidosMesaListos().isEmpty());
+    }
+
+    @Test
     void abrirCuentaBloqueaLaMesaYPermiteEmpezarSinProductos() {
         UUID mesaId = UUID.randomUUID();
         MesaEntity mesa = MesaEntity.builder().id(12L).publicId(mesaId).numero(12).build();

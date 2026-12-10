@@ -49,9 +49,9 @@ protected readonly perfil = rxResource({
     return estado ? ETIQUETA_ESTADO_EMPLEADO[estado] : '';
   });
 
-  // Mozo, cocinero y repartidor ya tienen su pantalla de pedidos en el menú lateral
+  // Mozo, cocinero, repartidor y cajero ya tienen su pantalla de pedidos en el menú lateral
   private readonly tienePantallaDePedidos = computed(() =>
-    this.auth.tieneAlgunRol([ROLES.MOZO, ROLES.COCINERO, ROLES.REPARTIDOR]),
+    this.auth.tieneAlgunRol([ROLES.MOZO, ROLES.COCINERO, ROLES.REPARTIDOR, ROLES.CAJERO]),
   );
 
   protected readonly sinFunciones = computed(
