@@ -7,7 +7,10 @@ DB_PASSWORD=db_password
 DB_URL=db_URL
 
 # JWT
-JWT_SECRET=jwt_token_generado
+# JWT_SECRET: al menos 32 bytes y aleatorio; con uno vacío, corto o de ejemplo el backend no arranca.
+# Generarlo con: openssl rand -base64 48   (nunca reutilizar uno de un ejemplo o de otro entorno)
+# Rotación: docs/integraciones.md, "Rotación de JWT_SECRET".
+JWT_SECRET=
 JWT_TOKEN=jwt_token_generado
 JWT_EXPIRATION=jwt_expiration_ms
 JWT_REFRESH_EXPIRATION=jwt_expiration_refresh_rate_ms

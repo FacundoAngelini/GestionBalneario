@@ -54,6 +54,13 @@ server:
   # Detrás de nginx (Docker): toma la IP real del cliente de X-Forwarded-For.
   # Lo usa el límite de solicitudes de recuperación de cuenta.
   forward-headers-strategy: native
+  # La página de error de Spring (errores fuera de los controladores) nunca muestra detalles internos.
+  # Son los valores por defecto de Spring Boot: quedan explícitos para que nadie los abra por error.
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
 
 jwt:
   secret: ${JWT_SECRET}

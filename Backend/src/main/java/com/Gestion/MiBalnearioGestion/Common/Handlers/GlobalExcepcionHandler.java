@@ -6,10 +6,12 @@ import com.Gestion.MiBalnearioGestion.Recursos.Exception.RecursoOcupadoException
 import com.Gestion.MiBalnearioGestion.Reservas.Exception.ReservaException;
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaEncontradaException;
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mail.MailException;
@@ -19,6 +21,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -30,6 +33,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -58,17 +62,38 @@ public class GlobalExcepcionHandler {
                 .body(error);
     }
 
-    // ---- No controlados: mensaje genérico, detalle solo en el log ----
+    // ---- No controlados: mensaje genérico con un id; el detalle (mensaje y pila) solo en el log con ese mismo id ----
+
+    static final String MENSAJE_ERROR_INESPERADO = "Ocurrió un error inesperado";
+
+    private ResponseEntity<ErrorResponse> errorInesperado(Exception ex, HttpServletRequest request) {
+        String idError = UUID.randomUUID().toString().substring(0, 8);
+        log.error("Error inesperado [{}] en {} {}", idError, request.getMethod(), request.getRequestURI(), ex);
+        ErrorResponse error = new ErrorResponse(500, MENSAJE_ERROR_INESPERADO);
+        error.setPath(request.getRequestURI());
+        error.setIdError(idError);
+        return ResponseEntity.status(500).body(error);
+    }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex, HttpServletRequest request) {
-        log.error("Error no controlado en {}", request.getRequestURI(), ex);
-        return respuesta(500, "Ocurrió un error interno. Intentá de nuevo más tarde.", request);
+        return errorInesperado(ex, request);
     }
 
+    /** Toda RuntimeException sin handler propio es un error no previsto: nunca se devuelve su mensaje. */
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleRuntime(RuntimeException ex, HttpServletRequest request) {
-        return respuesta(400, ex.getMessage(), request);
+        return errorInesperado(ex, request);
+    }
+
+    /** Excepciones de Spring que ya traen su status (ResponseStatusException y similares): se respeta el status, no el texto. */
+    @ExceptionHandler(ErrorResponseException.class)
+    public ResponseEntity<ErrorResponse> handleConStatus(ErrorResponseException ex, HttpServletRequest request) {
+        int estado = ex.getStatusCode().value();
+        if (estado >= 500) return errorInesperado(ex, request);
+        log.warn("Error {} en {}: {}", estado, request.getRequestURI(), ex.getMessage());
+        HttpStatus conocido = HttpStatus.resolve(estado);
+        return respuesta(estado, conocido != null ? conocido.getReasonPhrase() : "Solicitud inválida", request);
     }
 
     // ---- Datos de entrada ----
@@ -204,6 +229,13 @@ public class GlobalExcepcionHandler {
         return respuesta(401, "Error de autenticación", request);
     }
 
+    /** Token vencido, mal formado o con firma inválida fuera del filtro (por ejemplo, el refresh). */
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<ErrorResponse> handleJwt(JwtException ex, HttpServletRequest request) {
+        log.warn("JWT rechazado en {}: {}", request.getRequestURI(), ex.getClass().getSimpleName());
+        return respuesta(401, "La sesión no es válida o venció", request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccesoDenegado(AccessDeniedException ex, HttpServletRequest request) {
         return respuesta(403, "No tiene los permisos suficientes", request);
@@ -240,6 +272,12 @@ public class GlobalExcepcionHandler {
     public ResponseEntity<ErrorResponse> handleImagenExterna(ImagenExternaException ex, HttpServletRequest request) {
         log.error("Error de Cloudinary en {}: {}", request.getRequestURI(), ex.getMessage(), ex.getCause());
         return respuesta(502, "No se pudo procesar la imagen. Intentá de nuevo más tarde.", request);
+    }
+
+    @ExceptionHandler(MercadoPagoException.class)
+    public ResponseEntity<ErrorResponse> handleMercadoPago(MercadoPagoException ex, HttpServletRequest request) {
+        log.error("Error de Mercado Pago en {}: {}", request.getRequestURI(), ex.getMessage(), ex.getCause());
+        return respuesta(502, "No se pudo procesar el pago con Mercado Pago", request);
     }
 
     @ExceptionHandler(com.mercadopago.exceptions.MPApiException.class)

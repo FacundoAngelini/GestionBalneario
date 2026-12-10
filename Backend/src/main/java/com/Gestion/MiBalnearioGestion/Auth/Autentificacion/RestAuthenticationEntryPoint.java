@@ -1,7 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Auth.Autentificacion;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
+import com.Gestion.MiBalnearioGestion.Common.Handlers.EscritorErrorJson;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,17 +10,14 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 
+/** 401 de la capa de seguridad, con la forma de ErrorResponse. Los textos son fijos: nunca el mensaje de la excepción. */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request,
                          HttpServletResponse response,
                          AuthenticationException authException) throws IOException, ServletException {
-        response.setContentType("application/json");
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         String errorMessage = switch (authException) {
             case BadCredentialsException badCredentialsException ->
                     "Credenciales inválidas";
@@ -40,15 +36,8 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
             case AuthenticationServiceException
                          authenticationServiceException ->
                     "Error en el servicio de autenticación";
-            default -> "Error de autenticación: " +
-                    authException.getMessage();
+            default -> "Error de autenticación";
         };
-        ObjectMapper mapper = new ObjectMapper();
-        Map<String, Object> responseData = new HashMap<>();
-        responseData.put("error", errorMessage);
-        responseData.put("status", HttpServletResponse.SC_UNAUTHORIZED);
-        responseData.put("path", request.getRequestURI());
-        response.getWriter().write(mapper.writeValueAsString(responseData));
-        response.getWriter().flush();
+        EscritorErrorJson.escribir(request, response, HttpServletResponse.SC_UNAUTHORIZED, errorMessage);
     }
 }
