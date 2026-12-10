@@ -1,0 +1,9 @@
+<div class="foto-dni-dialog">
+  <header class="foto-dni-dialog__cabecera">
+    <h2 mat-dialog-title class="foto-dni-dialog__titulo">{{ datos.titulo }}</h2>
+    <button matIconButton type="button" mat-dialog-close aria-label="Cerrar la foto">
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </header>
+  <app-zoom-imagen class="foto-dni-dialog__zoom" [src]="datos.url" [alt]="datos.alt" />
+</div>

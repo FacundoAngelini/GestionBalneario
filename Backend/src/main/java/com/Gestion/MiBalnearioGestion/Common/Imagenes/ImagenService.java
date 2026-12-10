@@ -18,21 +18,16 @@ import java.util.regex.Pattern;
  * Sube y borra imágenes en Cloudinary.
  *
  * El formato se decide por los primeros bytes del archivo (su firma), no por la extensión
- * ni por el content-type que manda el cliente: los dos se pueden falsificar.
+ * ni por el content-type que manda el cliente: los dos se pueden falsificar ({@link ValidadorImagen}).
  * Si el archivo no pasa la validación, no se llama a Cloudinary.
  */
 @Slf4j
 @Service
 public class ImagenService implements IImagenService {
 
-    static final long TAMANIO_MAXIMO = 5L * 1024 * 1024;
+    static final long TAMANIO_MAXIMO = ValidadorImagen.TAMANIO_MAXIMO;
     private static final String ENTIDAD = "Imagen";
     private static final Pattern SUBCARPETA_VALIDA = Pattern.compile("[a-z0-9-]{1,50}");
-
-    private static final byte[] FIRMA_JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
-    private static final byte[] FIRMA_PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
-    private static final byte[] FIRMA_RIFF = {'R', 'I', 'F', 'F'};
-    private static final byte[] FIRMA_WEBP = {'W', 'E', 'B', 'P'};
 
     private final Cloudinary cloudinary;
     private final String carpeta;
@@ -95,46 +90,6 @@ public class ImagenService implements IImagenService {
     }
 
     private byte[] leerYValidar(MultipartFile archivo) {
-        if (archivo == null || archivo.isEmpty()) {
-            throw new DatosInvalidoException("no se recibió ninguna imagen", ENTIDAD);
-        }
-        if (archivo.getSize() > TAMANIO_MAXIMO) {
-            throw new DatosInvalidoException("la imagen supera los 5 MB", ENTIDAD);
-        }
-        byte[] contenido;
-        try {
-            contenido = archivo.getBytes();
-        } catch (IOException e) {
-            throw new DatosInvalidoException("no se pudo leer la imagen", ENTIDAD);
-        }
-        // getSize() viene del cliente o del servidor de aplicaciones: se vuelve a medir lo leído.
-        if (contenido.length == 0) {
-            throw new DatosInvalidoException("no se recibió ninguna imagen", ENTIDAD);
-        }
-        if (contenido.length > TAMANIO_MAXIMO) {
-            throw new DatosInvalidoException("la imagen supera los 5 MB", ENTIDAD);
-        }
-        if (!esFormatoPermitido(contenido)) {
-            throw new DatosInvalidoException("el archivo no es una imagen JPG, PNG o WEBP", ENTIDAD);
-        }
-        return contenido;
-    }
-
-    static boolean esFormatoPermitido(byte[] b) {
-        return empiezaCon(b, 0, FIRMA_JPG)
-                || empiezaCon(b, 0, FIRMA_PNG)
-                || (empiezaCon(b, 0, FIRMA_RIFF) && empiezaCon(b, 8, FIRMA_WEBP));
-    }
-
-    private static boolean empiezaCon(byte[] datos, int desde, byte[] firma) {
-        if (datos.length < desde + firma.length) {
-            return false;
-        }
-        for (int i = 0; i < firma.length; i++) {
-            if (datos[desde + i] != firma[i]) {
-                return false;
-            }
-        }
-        return true;
+        return ValidadorImagen.leerYValidar(archivo, ENTIDAD).contenido();
     }
 }

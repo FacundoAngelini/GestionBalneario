@@ -21,10 +21,10 @@ import { FormularioRechazo } from '../../ui/formulario-rechazo/formulario-rechaz
 type FiltroTipo = 'TODOS' | TipoSolicitud;
 
 /**
- * Solicitudes de los clientes (G.2), para ADMIN, GERENTE y ADMINISTRACION. Hoy solo reactivación de cuenta;
- * la pantalla ya agrupa por tipo para sumar el cambio de DNI. Chips por estado (cada uno pide el suyo al
- * backend), filtro por tipo en el navegador (oculto mientras haya un solo tipo), aprobar con confirmación
- * y rechazar con motivo dentro de la tarjeta.
+ * Solicitudes de los clientes, para ADMIN, GERENTE y ADMINISTRACION: reactivación de cuenta (G.2) y cambio
+ * de DNI (G.3, con las fotos a demanda). Chips por estado (cada uno pide el suyo al backend), filtro por tipo
+ * en el navegador (oculto mientras haya un solo tipo), aprobar con confirmación y rechazar con motivo
+ * dentro de la tarjeta.
  */
 @Component({
   selector: 'app-solicitudes',
@@ -106,9 +106,13 @@ export class Solicitudes {
   }
 
   protected async aprobar(s: SolicitudCliente): Promise<void> {
+    const esCambioDni = s.tipo === 'CAMBIO_DNI';
     const confirmado = await this.dialogos.confirmar(
       'Aprobar la solicitud',
-      `Se reactiva la cuenta de ${this.nombreCliente(s)} y se le avisa por mail que ya puede ingresar.`,
+      esCambioDni
+        ? `El DNI de ${this.nombreCliente(s)} pasa de ${s.dni} a ${s.dniSolicitado}. Revisá antes que coincida con las fotos. ` +
+            'Las fotos se borran y se le avisa por mail.'
+        : `Se reactiva la cuenta de ${this.nombreCliente(s)} y se le avisa por mail que ya puede ingresar.`,
       'Aprobar',
     );
     if (!confirmado) return;
@@ -116,7 +120,11 @@ export class Solicitudes {
     this.servicio.aprobar(s.publicId).subscribe({
       next: () => {
         this.aprobandoId.set(null);
-        this.snackBar.open('Cuenta reactivada. Le avisamos al cliente por mail.', 'Cerrar', { duration: 5000 });
+        this.snackBar.open(
+          esCambioDni ? 'DNI actualizado. Le avisamos al cliente por mail.' : 'Cuenta reactivada. Le avisamos al cliente por mail.',
+          'Cerrar',
+          { duration: 5000 },
+        );
         this.quitar(s.publicId);
       },
       error: (e: HttpErrorResponse) => {

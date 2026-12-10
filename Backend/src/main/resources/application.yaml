@@ -36,7 +36,8 @@ spring:
   servlet:
     multipart:
       max-file-size: 5MB
-      max-request-size: 6MB
+      # 11 MB: el cambio de DNI (G.3) manda dos fotos de hasta 5 MB en un solo pedido
+      max-request-size: 11MB
 
   task:
     execution:

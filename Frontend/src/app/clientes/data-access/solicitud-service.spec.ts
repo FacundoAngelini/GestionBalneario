@@ -41,6 +41,16 @@ describe('SolicitudService', () => {
     req.flush({});
   });
 
+  it('pide la foto del DNI como blob, con el lado en la ruta', () => {
+    let recibida: Blob | undefined;
+    servicio.foto('abc', 'DORSO').subscribe((b) => (recibida = b));
+    const req = http.expectOne(`${URL}/abc/fotos/DORSO`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob([new Uint8Array([1, 2])], { type: 'image/png' }));
+    expect(recibida?.size).toBe(2);
+  });
+
   it('rechaza con PUT y el motivo en el body', () => {
     servicio.rechazar('abc', 'Deuda pendiente').subscribe();
     const req = http.expectOne(`${URL}/abc/rechazar`);

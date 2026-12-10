@@ -1,6 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Common.Email.Datos;
 
-/** Datos del mail de solicitud de reactivación rechazada. El motivo es el que escribió el personal para el cliente. */
+/** Datos de los mails de solicitudes (reactivación rechazada; cambio de DNI aprobado o rechazado). El motivo lo escribió el personal para el cliente; null al aprobar. */
 public record DatosSolicitudEmail(
         String email,
         String nombre,

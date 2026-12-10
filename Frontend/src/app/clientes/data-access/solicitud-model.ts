@@ -1,13 +1,22 @@
 /**
- * Solicitudes de los clientes (G.2): copia de SolicitudClienteDTO, ETipoSolicitud y EEstadoSolicitud del backend.
- * Hoy solo existe la reactivación de la cuenta. Para sumar el cambio de DNI: agregar 'CAMBIO_DNI' a TipoSolicitud
- * (TypeScript exige su etiqueta), sus datos opcionales a la interfaz y su bloque en ui/detalle-solicitud.
+ * Solicitudes de los clientes: copia de SolicitudClienteDTO, ETipoSolicitud y EEstadoSolicitud del backend.
+ * Tipos: reactivación de la cuenta (G.2) y cambio de DNI (G.3). Un tipo nuevo va en TipoSolicitud
+ * (TypeScript exige su etiqueta), sus datos opcionales en la interfaz y su bloque en ui/detalle-solicitud.
  */
-export type TipoSolicitud = 'REACTIVACION';
+export type TipoSolicitud = 'REACTIVACION' | 'CAMBIO_DNI';
 export type EstadoSolicitud = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
 
 export const ETIQUETA_TIPO_SOLICITUD: Record<TipoSolicitud, string> = {
   REACTIVACION: 'Reactivación de cuenta',
+  CAMBIO_DNI: 'Cambio de DNI',
+};
+
+/** Cara del DNI (ELadoDni del backend). */
+export type LadoDni = 'FRENTE' | 'DORSO';
+
+export const ETIQUETA_LADO_DNI: Record<LadoDni, string> = {
+  FRENTE: 'Frente',
+  DORSO: 'Dorso',
 };
 
 export const ETIQUETA_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = {
@@ -34,6 +43,10 @@ export interface SolicitudCliente {
   fechaResolucion: string | null;
   revisor: string | null;
   motivoRechazo: string | null;
+  /** Cambio de DNI: el número que pide el cliente (null en otros tipos). */
+  dniSolicitado: number | null;
+  /** Cambio de DNI pendiente: las fotos se pueden pedir. Al resolverla se borran. */
+  tieneFotos: boolean;
 }
 
 // RechazoSolicitudDTO.motivo: @Size(min = 5, max = 300)
