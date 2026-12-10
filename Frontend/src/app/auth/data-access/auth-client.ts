@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Service, signal } from '@angular/core';
 import { environment } from '../../core/environments/environment';
-import { AuthResponse,ETIQUETA_ROL,LoginRequest, RegistroClienteRequest } from './auth-model';
+import { AuthResponse,ETIQUETA_ROL,LoginRequest, RegistroClienteRequest, SolicitudReactivacionRequest } from './auth-model';
 import { finalize, tap } from 'rxjs';
 import { extraerRoles, leerPayload, tokenVencido } from './jwt.utils';
 import { ROLES, ROLES_GESTION_EMPLEADOS, ROLES_RESUELVEN_RESERVAS, ROLES_VER_RESERVAS } from './roles.constants';
@@ -67,6 +67,14 @@ export class AuthClient {
   /** Pide el mail con el nombre de usuario. El backend responde lo mismo exista o no el email. Público (sin JWT). */
   usuarioOlvidado(email: string) {
     return this.http.post<{ mensaje: string }>(`${this.apiUrl}/usuario-olvidado`, { email });
+  }
+
+  /**
+   * Pide la reactivación de una cuenta de cliente dada de baja (G.2). Exige usuario y contraseña;
+   * con credenciales incorrectas responde lo mismo que el login. Público (sin JWT).
+   */
+  solicitarReactivacion(datos: SolicitudReactivacionRequest) {
+    return this.http.post<{ mensaje: string }>(`${this.apiUrl}/reactivacion`, datos);
   }
 
   /** Paso final de la recuperación: token del mail y contraseña nueva. Público (sin JWT). */

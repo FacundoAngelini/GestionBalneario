@@ -3,7 +3,13 @@ package com.Gestion.MiBalnearioGestion.Clientes.Service;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Entity.CredencialEntity;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.CredencialRepositorio;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
+import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.EAccionCliente;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.EEstadoSolicitud;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.ETipoSolicitud;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.SolicitudClienteEntity;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.FotoDniSolicitudRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Mapper.ClienteMapper;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.CambioEstadoClienteDTO;
@@ -46,6 +52,9 @@ class ClienteGestionServiceEstadoTest {
     @Mock private ClienteAuditoria auditoria;
     @Mock private Notificador notificador;
     @Mock private EmailService emailService;
+    @Mock private SolicitudClienteRepository solicitudRepository;
+    @Mock private ActorActual actorActual;
+    @Mock private FotoDniSolicitudRepository fotoDniRepository;
 
     @InjectMocks private ClienteGestionService servicio;
 
@@ -83,6 +92,40 @@ class ClienteGestionServiceEstadoTest {
         verify(auditoria).registrar(cliente, EAccionCliente.BAJA, "Ya no vengo más", "Baja pedida por el cliente");
         accionProgramada("cuenta de cliente dada de baja").run();
         verify(emailService).cuentaDadaDeBaja(DATOS, true);
+    }
+
+    @Test
+    void bajaConUnCambioDeDniPendienteLoRechazaYBorraLasFotos() {
+        ClienteEntity cliente = cliente(true);
+        cliente.setId(7L);
+        SolicitudClienteEntity pendiente = SolicitudClienteEntity.builder().id(40L)
+                .tipo(ETipoSolicitud.CAMBIO_DNI).estado(EEstadoSolicitud.PENDIENTE).cliente(cliente).dniSolicitado(30999888).build();
+        when(clienteRepository.findByPublicId(ID)).thenReturn(Optional.of(cliente));
+        sinReservasActivas();
+        when(solicitudRepository.findFirstByCliente_IdAndTipoAndEstado(7L, ETipoSolicitud.CAMBIO_DNI, EEstadoSolicitud.PENDIENTE))
+                .thenReturn(Optional.of(pendiente));
+        when(actorActual.obtener()).thenReturn(new ActorActual.Actor("gerente1", null));
+
+        servicio.cambiarEstado(ID, new CambioEstadoClienteDTO(false, "Pedido por gerencia"));
+
+        assertEquals(EEstadoSolicitud.RECHAZADA, pendiente.getEstado());
+        assertEquals(ClienteGestionService.MOTIVO_CAMBIO_DNI_POR_BAJA, pendiente.getMotivoRechazo());
+        verify(solicitudRepository).save(pendiente);
+        verify(fotoDniRepository).borrarDeLaSolicitud(40L);
+        // Un solo mail: el de la baja
+        accionProgramada("cuenta de cliente dada de baja").run();
+        verify(emailService).cuentaDadaDeBaja(DATOS, false);
+        verifyNoMoreInteractions(emailService);
+    }
+
+    @Test
+    void bajaSinCambioDeDniPendienteNoBorraFotos() {
+        when(clienteRepository.findByPublicId(ID)).thenReturn(Optional.of(cliente(true)));
+        sinReservasActivas();
+
+        servicio.cambiarEstado(ID, new CambioEstadoClienteDTO(false, "Pedido por gerencia"));
+
+        verifyNoInteractions(fotoDniRepository);
     }
 
     @Test
@@ -124,6 +167,27 @@ class ClienteGestionServiceEstadoTest {
 
         accionProgramada("cuenta de cliente reactivada").run();
         verify(emailService).cuentaReactivada(DATOS);
+    }
+
+    @Test
+    void reactivarDesdeLaFichaApruebaLaSolicitudPendienteConUnSoloMail() {
+        ClienteEntity cliente = cliente(false);
+        cliente.setId(7L);
+        SolicitudClienteEntity pendiente = SolicitudClienteEntity.builder()
+                .tipo(ETipoSolicitud.REACTIVACION).estado(EEstadoSolicitud.PENDIENTE).cliente(cliente).build();
+        when(clienteRepository.findByPublicId(ID)).thenReturn(Optional.of(cliente));
+        when(solicitudRepository.findFirstByCliente_IdAndTipoAndEstado(7L, ETipoSolicitud.REACTIVACION, EEstadoSolicitud.PENDIENTE))
+                .thenReturn(Optional.of(pendiente));
+        when(actorActual.obtener()).thenReturn(new ActorActual.Actor("gerente1", null));
+
+        servicio.cambiarEstado(ID, new CambioEstadoClienteDTO(true, "Volvió a pedirla"));
+
+        assertEquals(EEstadoSolicitud.APROBADA, pendiente.getEstado());
+        assertEquals("gerente1", pendiente.getRevisorUsuario());
+        assertNotNull(pendiente.getFechaResolucion());
+        verify(solicitudRepository).save(pendiente);
+        accionProgramada("cuenta de cliente reactivada").run();
+        verify(emailService, times(1)).cuentaReactivada(DATOS);
     }
 
     @Test

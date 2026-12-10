@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.ContraseniaOlvidadaD
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.ContraseniaResponseDTO;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.UsuarioOlvidadoDTO;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DemasiadasSolicitudesException;
+import com.Gestion.MiBalnearioGestion.Common.Seguridad.LimitadorLogin;
 import com.Gestion.MiBalnearioGestion.Common.Seguridad.LimitadorSolicitudes;
 import com.Gestion.MiBalnearioGestion.Usuarios.Service.IUsuarioService;
 import org.junit.jupiter.api.AfterEach;
@@ -42,7 +43,7 @@ class AuthControllerUsuarioOlvidadoTest {
         @Bean IUsuarioService usuarioService() { return mock(IUsuarioService.class); }
         @Bean LimitadorSolicitudes limitador() { return new LimitadorSolicitudes(5, 15, 3, 60); }
         @Bean AuthController authController(IAuthService a, IUsuarioService u, LimitadorSolicitudes l) {
-            return new AuthController(a, u, l);
+            return new AuthController(a, u, l, new LimitadorLogin(5, 20, 15));
         }
     }
 

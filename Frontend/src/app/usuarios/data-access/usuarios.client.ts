@@ -8,6 +8,7 @@ import {
   PerfilCliente,
   PerfilEmpleado,
   PerfilUsuario,
+  SolicitudCambioDni,
 } from './usuario-model';
 
 @Service()
@@ -39,5 +40,23 @@ export class UsuarioClient {
 
   darmeDeBaja(datos: { motivo: string }) {
     return this.http.post<void>(`${this.clientesUrl}/me/baja`, datos);
+  }
+
+  /**
+   * Pide el cambio de DNI (G.3): número, comentario y las fotos del frente y del dorso en un solo FormData.
+   * Sin fijar Content-Type: el navegador arma el multipart; el JWT lo pone el interceptor.
+   */
+  solicitarCambioDni(datos: { dni: number; comentario: string; frente: File; dorso: File }) {
+    const cuerpo = new FormData();
+    cuerpo.append('dni', String(datos.dni));
+    if (datos.comentario.trim()) cuerpo.append('comentario', datos.comentario.trim());
+    cuerpo.append('frente', datos.frente);
+    cuerpo.append('dorso', datos.dorso);
+    return this.http.post<SolicitudCambioDni>(`${this.clientesUrl}/me/solicitudes/cambio-dni`, cuerpo);
+  }
+
+  /** La última solicitud de cambio de DNI del cliente; null (204) si nunca pidió una. */
+  miSolicitudCambioDni() {
+    return this.http.get<SolicitudCambioDni | null>(`${this.clientesUrl}/me/solicitudes/cambio-dni`);
   }
 }

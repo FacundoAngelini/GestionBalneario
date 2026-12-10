@@ -27,6 +27,7 @@ import com.Gestion.MiBalnearioGestion.Sector.Entity.SectorEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.UUID;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class DataLoader implements CommandLineRunner {
@@ -93,7 +95,7 @@ public class DataLoader implements CommandLineRunner {
             rolesRepository.save(new RolesEntity(Roles.ROLE_ADMINISTRACION));
             rolesRepository.save(new RolesEntity(Roles.ROLE_COCINERO));
 
-            System.out.println("Roles y permisos de seguridad cargados.");
+            log.info("Roles y permisos de seguridad cargados.");
         }
 
         // roles del negocio
@@ -114,7 +116,7 @@ public class DataLoader implements CommandLineRunner {
             empleadoRolRepository.save(RolEntity.builder().tipoRol(EtipoRol.COCINERO).build());
             empleadoRolRepository.save(RolEntity.builder().tipoRol(EtipoRol.REPARTIDOR).build());
             empleadoRolRepository.save(RolEntity.builder().tipoRol(EtipoRol.ADMINISTRATIVO).build());
-            System.out.println("Roles de negocio cargados.");
+            log.info("Roles de negocio cargados.");
         }
 
         // sectores
@@ -127,7 +129,7 @@ public class DataLoader implements CommandLineRunner {
                     SectorEntity.builder().nombre("Salon").build());
             sectorRepository.save(SectorEntity.builder().nombre("Cocina").build());
             sectorRepository.save(SectorEntity.builder().nombre("Playa").build());
-            System.out.println("Sectores cargados.");
+            log.info("Sectores cargados.");
         } else {
             sectorAdmin = sectorRepository.findByNombreIgnoreCase("Administracion")
                     .orElseGet(() -> sectorRepository.save(
@@ -173,7 +175,7 @@ public class DataLoader implements CommandLineRunner {
                     .build();
 
             credentialsRepository.save(credencialAdmin);
-            System.out.println("Admin supremo creado: admin_supremo");
+            log.info("Admin supremo creado: admin_supremo");
         }
 
         // hacemos un gerente de prueba para que al probar sea mas facil
@@ -219,7 +221,7 @@ public class DataLoader implements CommandLineRunner {
                     .build();
 
             empleadosRepositorio.save(gerentePrueba);
-            System.out.println("Gerente de prueba creado: gerente_prueba");
+            log.info("Gerente de prueba creado: gerente_prueba");
         }
 
 
@@ -229,9 +231,9 @@ public class DataLoader implements CommandLineRunner {
                     .inicioTemporada(LocalDate.of(2027, 12, 1))
                     .fin_temporada(LocalDate.of(2028, 4, 15))
                     .build());
-            System.out.println("Configuracion de temporada cargada.");
+            log.info("Configuracion de temporada cargada.");
         }
 
-        System.out.println("Base de datos levantada con exito");
+        log.info("Base de datos levantada con exito");
     }
 }

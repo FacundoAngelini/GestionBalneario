@@ -11,10 +11,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    # SQL en el log: apagado por defecto. Para desarrollo, JPA_SHOW_SQL=true en la configuración de ejecución.
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
-        format_sql: true
+        format_sql: ${JPA_SHOW_SQL:false}
 
   mail:
     host: smtp-relay.brevo.com
@@ -36,7 +37,8 @@ spring:
   servlet:
     multipart:
       max-file-size: 5MB
-      max-request-size: 6MB
+      # 11 MB: el cambio de DNI (G.3) manda dos fotos de hasta 5 MB en un solo pedido
+      max-request-size: 11MB
 
   task:
     execution:
@@ -53,6 +55,13 @@ server:
   # Detrás de nginx (Docker): toma la IP real del cliente de X-Forwarded-For.
   # Lo usa el límite de solicitudes de recuperación de cuenta.
   forward-headers-strategy: native
+  # La página de error de Spring (errores fuera de los controladores) nunca muestra detalles internos.
+  # Son los valores por defecto de Spring Boot: quedan explícitos para que nadie los abra por error.
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
 
 jwt:
   secret: ${JWT_SECRET}
@@ -82,10 +91,17 @@ app:
   frontend:
     url: ${FRONTEND_URL:http://localhost:4200}
 
+  # Intentos fallidos del login (LimitadorLogin): por usuario y por IP, en ventanas de N minutos
+  limite-login:
+    maximo-por-usuario: 5
+    maximo-por-ip: 20
+    minutos: 15
+
   seed:
     admin-password: ${SEED_ADMIN_PASSWORD}
     gerente-password: ${SEED_GERENTE_PASSWORD}
 
+# Nivel del log de Spring Security: INFO por defecto. Para depurar, LOG_LEVEL_SECURITY=DEBUG en la configuración de ejecución.
 logging:
   level:
-    org.springframework.security: DEBUG
+    org.springframework.security: ${LOG_LEVEL_SECURITY:INFO}

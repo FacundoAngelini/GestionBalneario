@@ -77,6 +77,10 @@ export const routes: Routes = [
         path: ROUTE_SEGMENTS.clientes,
         loadChildren: () => import('./clientes/clientes.routes').then(m => m.clientesRoutes)
       },
+      {
+        path: ROUTE_SEGMENTS.solicitudes,
+        loadChildren: () => import('./clientes/solicitudes.routes').then(m => m.solicitudesRoutes)
+      },
     {
         path: ROUTE_SEGMENTS.empleados,
         loadChildren: () => import('./empleados/empleados.routes').then(m => m.empleadosRoutes)

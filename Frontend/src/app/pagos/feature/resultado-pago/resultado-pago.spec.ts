@@ -109,6 +109,14 @@ describe('ResultadoPago', () => {
     expect(raiz.textContent).toContain('Tu pedido quedó confirmado');
   });
 
+  it('un pedido vuelve a "Mis pedidos"', async () => {
+    const raiz = await abrir(`/pago-exitoso?tipo=pedido&id=${PEDIDO_ID}`);
+    http.expectOne(URL_PEDIDO).flush(pedido('CONFIRMADO'));
+    harness.detectChanges();
+    const enlace = [...raiz.querySelectorAll('a')].find((a) => a.textContent?.includes('Ver mis pedidos'));
+    expect(enlace?.getAttribute('href')).toBe('/pedidos/mis-pedidos');
+  });
+
   it('un pedido cancelado muestra que el pago no se completó, aunque haya vuelto por pago-exitoso', async () => {
     const raiz = await abrir(`/pago-exitoso?tipo=pedido&id=${PEDIDO_ID}`);
 

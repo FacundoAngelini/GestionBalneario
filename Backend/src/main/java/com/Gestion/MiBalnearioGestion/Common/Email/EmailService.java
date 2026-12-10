@@ -1,7 +1,6 @@
 
 package com.Gestion.MiBalnearioGestion.Common.Email;
 
-import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.NewAccountRequest;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.ClienteRequest;
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EEstadoEmpleado;
@@ -37,7 +36,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosBienvenidaClienteEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCuentaClienteEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosSolicitudEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosEmpleadoEmail;
 
 @Service
@@ -203,33 +204,33 @@ public class EmailService {
     }
 
     @Async("emailExecutor")
-    public CompletableFuture<Void> BienvenidaClienteRegistro(NewAccountRequest cliente) {
+    public CompletableFuture<Void> BienvenidaClienteRegistro(DatosBienvenidaClienteEmail cliente) {
 
         return ejecutarEmail(
-                cliente.getEmail(),
+                cliente.email(),
                 "de bienvenida a cliente registrado",
                 () -> enviarPlantilla(
-                        cliente.getEmail(),
+                        cliente.email(),
                         "Te damos la bienvenida a ARENA",
                         "Tu cuenta ya está creada.",
                         "¡Bienvenido a ARENA!",
                         "Tu experiencia en el balneario empieza acá.",
-                        "¡Hola, " + cliente.getNombre() + "!",
+                        "¡Hola, " + cliente.nombre() + "!",
                         "Tu registro se completó correctamente. Ya podés ingresar al sistema y consultar nuestros servicios.",
                         List.of(
                                 new EmailHtml.Dato(
                                         "Nombre",
-                                        cliente.getNombre()
+                                        cliente.nombre()
                                 ),
                                 new EmailHtml.Dato(
                                         "Correo electrónico",
-                                        cliente.getEmail()
+                                        cliente.email()
                                 )
                         ),
                         null,
                         null,
                         null,
-                        "¡Hola, " + cliente.getNombre() + "!\n\n"
+                        "¡Hola, " + cliente.nombre() + "!\n\n"
                                 + "Tu registro en ARENA se completó correctamente.\n\n"
                                 + "Gracias por elegirnos."
                 )
@@ -963,6 +964,102 @@ public class EmailService {
                                 + "Usuario: " + d.nombreUsuario() + "\n"
                                 + "Cuenta: " + d.email() + "\n\n"
                                 + "Para ingresar: " + link + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /** Solicitud de reactivación rechazada (G.2). El motivo lo escribió el personal para el cliente. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> solicitudReactivacionRechazada(DatosSolicitudEmail d) {
+        String advertencia = "Si tenés dudas, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de solicitud de reactivación rechazada",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu solicitud de reactivación no fue aceptada",
+                        "Revisamos tu pedido para reactivar la cuenta.",
+                        "Solicitud no aceptada",
+                        "Tu cuenta sigue dada de baja.",
+                        "Hola, " + d.nombre() + ".",
+                        "Revisamos tu pedido para reactivar la cuenta y no pudimos aceptarlo.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Motivo", d.motivo())
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Revisamos tu pedido para reactivar la cuenta y no pudimos aceptarlo.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Motivo: " + d.motivo() + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /** Cambio de DNI aprobado (G.3). No incluye el número: el cliente lo ve en su perfil. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cambioDniAprobado(DatosSolicitudEmail d) {
+        String advertencia = "Si no pediste este cambio, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de cambio de DNI aprobado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Actualizamos tu DNI",
+                        "Revisamos tu pedido para cambiar el DNI.",
+                        "Cambio de DNI aprobado",
+                        "Tu cuenta ya tiene el DNI nuevo.",
+                        "Hola, " + d.nombre() + ".",
+                        "Revisamos tu pedido y actualizamos el DNI de tu cuenta. Podés verlo en tu perfil. "
+                                + "Las fotos que enviaste ya fueron eliminadas.",
+                        List.of(new EmailHtml.Dato("Usuario", d.nombreUsuario())),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Revisamos tu pedido y actualizamos el DNI de tu cuenta. Podés verlo en tu perfil. "
+                                + "Las fotos que enviaste ya fueron eliminadas.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /** Solicitud de cambio de DNI rechazada (G.3). El motivo lo escribió el personal para el cliente. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> solicitudCambioDniRechazada(DatosSolicitudEmail d) {
+        String advertencia = "Podés enviar una nueva solicitud desde tu perfil. Si tenés dudas, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de cambio de DNI rechazado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu solicitud de cambio de DNI no fue aceptada",
+                        "Revisamos tu pedido para cambiar el DNI.",
+                        "Solicitud no aceptada",
+                        "Tu DNI sigue sin cambios.",
+                        "Hola, " + d.nombre() + ".",
+                        "Revisamos tu pedido para cambiar el DNI y no pudimos aceptarlo. "
+                                + "Las fotos que enviaste ya fueron eliminadas.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Motivo", d.motivo())
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Revisamos tu pedido para cambiar el DNI y no pudimos aceptarlo. "
+                                + "Las fotos que enviaste ya fueron eliminadas.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Motivo: " + d.motivo() + "\n\n"
                                 + advertencia
                 )
         );

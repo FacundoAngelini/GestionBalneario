@@ -1,0 +1,50 @@
+<div class="subir-imagen" [attr.aria-busy]="validando()">
+  <span class="field__label" [id]="id + '-etiqueta'">{{ etiqueta() }}</span>
+
+  <div class="subir-imagen__marco">
+    @if (vistaPrevia(); as previa) {
+      <img [src]="previa" [alt]="'Vista previa: ' + etiqueta()" />
+    } @else {
+      <div class="subir-imagen__vacio">
+        <mat-icon aria-hidden="true">add_a_photo</mat-icon>
+        <span class="field__hint">Sin foto</span>
+      </div>
+    }
+  </div>
+
+  <input #selector type="file" hidden [id]="id" [accept]="tiposAceptados" (change)="alElegir($event)" />
+
+  <small class="field__hint" [id]="id + '-ayuda'">{{ ayuda() }}</small>
+
+  @if (error()) {
+    <p class="field__error subir-imagen__error" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      {{ error() }}
+    </p>
+  }
+
+  <div class="subir-imagen__acciones">
+    @if (archivo(); as elegido) {
+      <span class="subir-imagen__nombre">{{ elegido.name }}</span>
+      <button matButton="outlined" type="button" [disabled]="deshabilitado()" (click)="quitar()">Quitar</button>
+      <button matButton="outlined" type="button" [disabled]="deshabilitado() || validando()" (click)="abrirSelector()">
+        Elegir otra
+      </button>
+    } @else {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="deshabilitado() || validando()"
+        [attr.aria-describedby]="id + '-etiqueta ' + id + '-ayuda'"
+        (click)="abrirSelector()"
+      >
+        @if (validando()) {
+          <mat-spinner diameter="22" aria-hidden="true" />
+        } @else {
+          <mat-icon aria-hidden="true">add_photo_alternate</mat-icon>
+        }
+        {{ validando() ? 'Revisando…' : 'Elegir foto' }}
+      </button>
+    }
+  </div>
+</div>

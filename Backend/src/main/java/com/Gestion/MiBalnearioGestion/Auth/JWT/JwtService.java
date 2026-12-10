@@ -7,6 +7,7 @@ import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -33,6 +34,12 @@ public class JwtService {
 
     @Value("${jwt.expiration}")
     private Long jwtExpiration;
+
+    /** Fail-fast: con un JWT_SECRET débil la aplicación no arranca (antes fallaba recién en el primer login). */
+    @PostConstruct
+    void validarSecreto() {
+        JwtSecretValidador.validar(jwtSecretKey);
+    }
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);

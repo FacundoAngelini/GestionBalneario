@@ -1,40 +1,40 @@
-# ArenaDesk — Sistema de Gestión de Balneario (MVP)
+# ArenaDesk — Sistema de Gestión de Balneario
 
-**ArenaDesk** es una aplicación web full-stack diseñada para administrar las operaciones principales de un balneario. Esta versión (MVP) centraliza la gestión de recursos —carpas, sombrillas y cocheras—, tarifas, reservas, cobros presenciales, clientes, empleados y visualización de catálogo de productos.
-
-> **Nota de alcance:** Esta documentación describe exclusivamente el **Producto Mínimo Viable (MVP)**. No incluye funcionalidades descartadas o postergadas, aunque existan clases o código parcial relacionado en el repositorio.
+**ArenaDesk** es una aplicación web full-stack para administrar un balneario: reservas de carpas, sombrillas y cocheras, cobros en el mostrador, clientes, empleados y pedidos gastronómicos, con pago online por Mercado Pago.
 
 ---
 
 ## Propósito del Proyecto
 
-Brindar un entorno centralizado e intuitivo para conectar la operación diaria del personal del balneario con la experiencia de los clientes. Permite gestionar reservas de espacio, controlar la disponibilidad en tiempo real, administrar tarifas por temporada/período y registrar cobros presenciales con auditoría completa de movimientos.
+Reunir en un solo lugar la operación diaria del personal y la experiencia de los clientes: reservar, pagar y pedir comida desde la carpa, con disponibilidad en tiempo real, tarifas por período y registro de quién hizo cada operación.
 
 ---
 
-## Alcance del MVP
-
-### Funcionalidades Incluidas
+## Funcionalidades
 
 | Módulo | Funcionalidades |
 | :--- | :--- |
-| **Cuentas y Sesión** | Registro de clientes, inicio y cierre de sesión con JWT, revocación de token en logout y gestión de datos de cuenta propia. |
-| **Roles y Permisos** | Control de acceso diferenciado para *Administración*, *Gerente*, *Administrador*, *Carpero* y *Cliente*. |
-| **Recursos** | Catálogo de carpas, sombrillas y cocheras; consulta de disponibilidad; ABM, baja lógica, carga masiva y validaciones de datos. |
-| **Tarifas** | Asignación de precios por recurso y modalidad (*día, quincena, mes y temporada*), consulta y ajuste masivo con vista previa. |
-| **Reservas** | Solicitud web por clientes, carga presencial, confirmación, rechazo, cancelación, vencimiento automático y finalización. |
-| **Cobros** | Registro presencial en efectivo, descuento configurable, anulación con motivo obligatorio y emisión de comprobante interno. |
-| **Auditoría** | Trazabilidad histórica de operaciones críticas (quién ejecutó la acción, cuándo y detalle). |
-| **Clientes** | Listado, búsqueda por DNI, ficha e historial, alta, modificación, baja lógica y reactivación según permisos. |
+| **Cuentas y Sesión** | Registro de clientes, inicio y cierre de sesión con JWT, recuperación de contraseña y de usuario por mail, límite de intentos y gestión de la cuenta propia. |
+| **Solicitudes de Cuenta** | Reactivación de una cuenta dada de baja y cambio de DNI con fotos del documento, con revisión del personal. |
+| **Roles y Permisos** | Control de acceso para *Administrador*, *Gerente*, *Administración*, *Carpero*, *Cajero*, *Mozo*, *Cocinero*, *Repartidor* y *Cliente*. |
+| **Recursos** | Catálogo de carpas, sombrillas y cocheras; consulta de disponibilidad; ABM, baja lógica y carga masiva. |
+| **Tarifas** | Precios por recurso y modalidad (*día, quincena, mes y temporada*), consulta y ajuste masivo con vista previa. |
+| **Reservas** | Reserva web con pago online o en el balneario, carga en el mostrador, confirmación, rechazo, cancelación, vencimiento automático y finalización. |
+| **Cobros** | Cobro en el mostrador en efectivo (con descuento configurable), con tarjeta o con Mercado Pago (posnet); anulación con motivo y comprobante interno. |
+| **Pagos Online** | Mercado Pago para reservas y pedidos, con avisos de pago firmados, pantalla de pagos y registro de las devoluciones, que se hacen a mano. |
+| **Pedidos Gastronómicos** | Pedido online desde la carpa o sombrilla, cuenta de mesa, pedido para llevar, cocina, reparto y cobro. La pantalla del cliente está terminada; las de mozo, cocinero, repartidor y cajero están en integración. |
+| **Productos** | Menú con foto, categoría y precio; cada producto está disponible o agotado. |
+| **Galería y Mapa** | Fotos del balneario en el inicio y mapa con zoom para ubicar las carpas al reservar. |
+| **Clientes** | Listado, búsqueda por DNI, ficha e historial, alta, modificación, baja lógica y reactivación. |
 | **Empleados** | ABM de personal, asignación de roles, cambios de estado, baja lógica y jerarquía de permisos. |
-| **Catálogo de Productos** | Registro y visualización informativa de productos disponibles en el sistema (sin carrito ni pedidos). |
+| **Configuración** | Temporada y descuento por efectivo. |
+| **Mails** | Avisos de reservas, pagos, pedidos, devoluciones, cuentas y solicitudes. |
+| **Auditoría** | Historial de acciones sobre reservas, clientes y empleados (quién, cuándo y detalle). |
 
-### Funcionalidades Fuera del Alcance (MVP)
-La presencia de dependencias o clases parciales en el código no implica que estas características estén activas o disponibles:
-* **Pedidos gastronómicos y restaurante:** Sin carrito de compras, flujos de cocina, despacho, mozos ni repartidores.
-* **Pagos online (Mercado Pago):** Sin integración de pasarela de pagos ni checkout web; todos los cobros son presenciales y en efectivo.
-* **Notificaciones por correo (SMTP):** Sin envío de emails de bienvenida, comprobantes ni recuperación de contraseña.
-* **Aplicaciones móviles nativas:** Entrega exclusivamente como aplicación web responsive.
+La aplicación es web y responsive; no hay aplicaciones móviles nativas.
+
+### Mejoras futuras
+* Pantallas de administración de canchas, piletas y mesas (hoy se gestionan solo por la API).
 
 ---
 
@@ -45,35 +45,42 @@ ArenaDesk implementa una arquitectura **Cliente-Servidor** desacoplada:
 * **Frontend (Angular 22):** Presenta la interfaz de usuario, gestiona la navegación, valida formularios y consume la API mediante HTTP/JSON.
 * **Backend (Spring Boot):** Expone endpoints REST bajo `/api/v1`, aplica reglas de negocio, valida entradas y controla seguridad mediante JWT (`Authorization: Bearer <token>`).
 * **Base de Datos (MySQL):** Persistencia relacional administrada vía Spring Data JPA / Hibernate.
+* **Servicios externos:** Mercado Pago (pagos), Brevo (mails por SMTP) y Cloudinary (imágenes).
 
 ### Estructura del Repositorio
 
 ```text
 GestionBalneario/
-├── Backend/    # Código fuente API REST (Java / Spring Boot) y configuración de BD
-├── Frontend/   # Aplicación web SPA (Angular 22)
-└── docs/       # Documentación técnica, diagramas y planes de prueba
+├── Backend/            # API REST (Java / Spring Boot)
+├── Frontend/           # Aplicación web SPA (Angular 22)
+├── docker-compose.yml  # Base de datos, backend y frontend
+└── .envExample         # Modelo de las variables de entorno
 ```
+
+La documentación interna (`docs/`) no se versiona: no viene al clonar el repositorio.
 
 ---
 
 ## Tecnologías y Herramientas
 
 ### Frontend
-* **Angular 22** (Componentes, Signals y Signal Forms)
+* **Angular 22** (Componentes standalone, Signals y Signal Forms)
 * **TypeScript, HTML5 y CSS3**
 * **Angular Material**
+* **Vitest** (tests)
 
 ### Backend
-* **Java 21** & **Spring Boot**
+* **Java 21** & **Spring Boot 4**
 * **Spring Web** (API REST)
 * **Spring Security & JWT** (Autenticación y autorización por roles)
 * **Spring Data JPA / Hibernate** (ORM)
 * **Spring Validation**
+* **SDK de Mercado Pago** y **Cloudinary**
 * **SpringDoc OpenAPI / Swagger** (Documentación interactiva)
+* **JUnit 5 y Mockito** (tests)
 
 ### Base de Datos e Infraestructura
-* **MySQL** (Motor relacional)
+* **MySQL 8** (Motor relacional)
 * **Docker & Docker Compose**
 * **Git & GitHub**
 
@@ -85,21 +92,29 @@ Los permisos efectivos se validan en el backend para cada operación:
 
 | Perfil | Permisos y Alcance |
 | :--- | :--- |
-| **Visitante** | Acceso al inicio, visualización de catálogo y registro/login. |
-| **Cliente** | Consulta de disponibilidad, solicitud y gestión de reservas propias, cancelación (hasta 48 h antes), consulta de comprobantes y perfil. |
-| **Carpero** | Consulta de reservas operativas (solo lectura, sin modificación). |
-| **Administración** | Gestión operativa de reservas, carga presencial, cobros en efectivo, consulta de inventario y ABM de clientes. |
-| **Gerente** | Funciones administrativas y gestión de empleados de jerarquía inferior. |
-| **Administrador** | Acceso ampliado: gestión de recursos, tarifas, carga masiva, catálogo de productos y configuraciones del sistema. |
+| **Visitante** | Inicio, galería, mapa, catálogo de recursos, menú de productos, registro y login. |
+| **Cliente** | Reservas propias (con pago online o en el balneario), cancelación hasta 48 h antes, pedidos a su carpa o sombrilla, comprobantes, devoluciones, perfil y solicitudes de cuenta. |
+| **Carpero** | Consulta de reservas (solo lectura, sin modificación). |
+| **Cajero** | Pedidos: mesas, para llevar, cobro, tickets y cancelación de pedidos pagados. Ve los pagos de pedidos. |
+| **Mozo** | Mesas: abre la cuenta, agrega y quita productos, entrega, cierra y cobra. |
+| **Cocinero** | Pedidos en cocina: los marca como preparando y listo. |
+| **Repartidor** | Pedidos a carpas y sombrillas: los entrega y los cobra en efectivo. No carga pedidos. |
+| **Administración** | Reservas, carga en el mostrador, cobros y anulaciones, clientes y solicitudes. Consulta recursos y tarifas. Ve los pagos de reservas. No opera pedidos ni empleados. |
+| **Gerente** | Lo mismo que administración, más pedidos, productos, galería, mapa, todos los pagos, devoluciones y empleados de menor rango. |
+| **Administrador** | Lo mismo que el gerente, más alta y edición de recursos, tarifas, carga masiva, sectores, temporada y descuento por efectivo, y empleados de cualquier rol (salvo modificar a otro administrador). |
 
 ---
 
 ## Reglas de Negocio Principales
 
-* **Recursos y Tarifas:** Las cocheras solo pueden reservarse asociadas a una carpa o sombrilla (no de forma independiente). Los ajustes masivos de tarifas requieren vista previa antes de confirmarse.
-* **Reservas:** Deben estar dentro de la temporada vigente y no se permiten fechas pasadas ni superposición de períodos para un mismo recurso. Las solicitudes web quedan pendientes de confirmación y pasan a `VENCIDA` si no se confirman en plazo.
-* **Cobros:** El cobro en efectivo y la confirmación de reserva son pasos separados. Para cancelar una reserva ya cobrada, primero se debe anular el cobro registrando un motivo. El comprobante emitido es interno y no fiscal.
-* **Bajas Lógicas:** Clientes, empleados y recursos utilizan baja lógica para preservar la integridad histórica y auditoría.
+* **Recursos y Tarifas:** Una cochera solo se reserva con una carpa o sombrilla que cubra sus fechas. Los ajustes masivos de tarifas requieren vista previa antes de confirmarse.
+* **Reservas:** Deben estar dentro de la temporada vigente; no se permiten fechas pasadas ni superposición de períodos para un mismo recurso.
+  * **Pago online:** hay 15 minutos para pagar; si no, la reserva se cancela.
+  * **Pago en el balneario:** solo si la reserva empieza dentro de los próximos 2 días. Si nadie la cobra, pasa a `VENCIDA` al terminar el día de inicio.
+* **Cobros:** El cobro confirma la reserva que estaba pendiente. El descuento se aplica solo al efectivo. Para cancelar una reserva cobrada, primero se anula el cobro con un motivo. El comprobante es interno y no fiscal.
+* **Pedidos:** Un pedido online tiene 10 minutos para pagarse y entra a cocina recién al estar pagado. Las mesas se cobran con la cuenta cerrada.
+* **Pagos que no se aplican:** Un segundo pago, uno que llega tarde o uno con un monto que no coincide no cambia la reserva ni el pedido: queda registrado para devolver a mano.
+* **Bajas Lógicas:** Clientes, empleados y recursos usan baja lógica para conservar el historial.
 
 ---
 
@@ -117,13 +132,24 @@ El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activ
 | **Auth** | `POST /api/v1/auth/register` | Registro de nuevo cliente. |
 | **Auth** | `POST /api/v1/auth/refresh` | Renovación de sesión mediante refresh token. |
 | **Auth** | `POST /api/v1/auth/logout` | Cierre de sesión y revocación del token activo. |
+| **Auth** | `POST /api/v1/auth/contrasenia-olvidada` | Mail para restablecer la contraseña. |
+| **Auth** | `POST /api/v1/auth/usuario-olvidado` | Mail con el nombre de usuario. |
+| **Auth** | `POST /api/v1/auth/reactivacion` | Solicitud de reactivación de una cuenta dada de baja. |
 | **Recursos** | `GET /api/v1/recursos/catalogo` | Consulta general del catálogo de recursos. |
 | **Recursos** | `GET /api/v1/recursos/disponibles` | Consulta de disponibilidad por rango de fechas. |
 | **Recursos** | `POST /api/v1/recursos/lote` | Carga masiva de recursos. |
-| **Reservas** | `POST /api/v1/reservas/sin-pago` | Solicitud de reserva web por cliente. |
-| **Reservas** | `POST /api/v1/reservas/presencial` | Registro directo de reserva en mostrador. |
-| **Cobros** | `POST /api/v1/reservas/{id}/cobro` | Registro de cobro presencial en efectivo. |
+| **Reservas** | `POST /api/v1/reservas/checkout-online` | Reserva con pago online por Mercado Pago. |
+| **Reservas** | `POST /api/v1/reservas/sin-pago` | Reserva web que se paga en el balneario. |
+| **Reservas** | `POST /api/v1/reservas/presencial` | Reserva cargada en el mostrador. |
+| **Cobros** | `POST /api/v1/reservas/{id}/cobro` | Cobro en el mostrador (efectivo, tarjeta o Mercado Pago con posnet). |
 | **Cobros** | `PUT /api/v1/reservas/{id}/cobro/anular` | Anulación de cobro con motivo obligatorio. |
+| **Pedidos** | `POST /api/v1/pedidos/lugar/online` | Pedido del cliente a su carpa o sombrilla. |
+| **Pedidos** | `POST /api/v1/pedidos/lugar/presencial` | Pedido para llevar cargado por el cajero. |
+| **Pedidos** | `POST /api/v1/pedidos/mesa` | Apertura de la cuenta de una mesa. |
+| **Pagos** | `GET /api/v1/pagos` | Listado paginado de pagos con filtros. |
+| **Pagos** | `GET /api/v1/pagos/a-devolver` | Pagos pendientes de devolver o ya devueltos. |
+| **Pagos** | `POST /api/v1/public/webhooks/mercadopago` | Avisos de pago de Mercado Pago (firmados). |
+| **Productos** | `GET /api/v1/productos/disponibles` | Menú público. |
 | **Clientes** | `GET /api/v1/clientes/buscar?dni=` | Búsqueda de cliente por documento. |
 
 ---
@@ -133,15 +159,40 @@ El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activ
 ### Requisitos Previos
 * **JDK 21**
 * **Node.js y npm** (compatibles con Angular 22)
-* **MySQL** (si se ejecuta de forma local sin contenedores)
-* **Docker y Docker Compose** (opcional, para despliegue contenerizado)
+* **Docker y Docker Compose** (para la base de datos), o un **MySQL 8** propio
+* Cuentas de **Mercado Pago** (credenciales de prueba), **Brevo** y **Cloudinary**
 
 ### Configuración Inicial
-1. Crear una base de datos MySQL vacía (ej. `balneario`).
-2. Configurar las credenciales de base de datos y parámetros JWT en `Backend/src/main/resources/application.properties` o mediante variables de entorno.
-3. En el primer arranque, el `DataLoader` inicializa roles, permisos, sectores, temporada y usuarios de prueba *(cambiar las credenciales por defecto fuera de desarrollo)*.
+1. Copiar `.envExample` como `.env` en la raíz y completar los valores. Docker Compose lo lee; **Spring Boot no**: al ejecutar el backend por separado, las mismas variables van en la configuración de ejecución o en el entorno. El `.env` nunca se sube al repositorio.
+2. `JWT_SECRET` tiene que ser aleatorio y de al menos 32 bytes (`openssl rand -base64 48`): con uno vacío, corto o de ejemplo el backend no arranca. Tampoco arranca sin las variables de Cloudinary.
+3. En el primer arranque, el `DataLoader` crea roles, permisos, sectores, temporada, las mesas y las cuentas de administrador y gerente. Sus contraseñas salen de `SEED_ADMIN_PASSWORD` y `SEED_GERENTE_PASSWORD`: no hay credenciales por defecto.
 
-### Opción 1: Ejecución con Docker Compose
+### Opción 1: Desarrollo (base en Docker, backend y frontend por separado)
+
+**1. Base de datos (Puerto `3307`):**
+```bash
+docker compose up -d db
+```
+En este caso `DB_URL` apunta a `jdbc:mysql://localhost:3307/<DB_NAME>`.
+
+**2. Backend (Puerto `8080`):**
+```bash
+cd Backend
+# Linux / macOS
+./mvnw spring-boot:run
+
+# Windows
+.\mvnw.cmd spring-boot:run
+```
+
+**3. Frontend (Puerto `4200`):**
+```bash
+cd Frontend
+npm install
+npm start
+```
+
+### Opción 2: Todo con Docker Compose
 Desde la raíz del repositorio (`GestionBalneario/`):
 
 ```bash
@@ -149,32 +200,25 @@ docker compose up --build
 ```
 *(Para detener los servicios: `docker compose down`)*
 
-### Opción 2: Ejecución Manual por Separado
-
-**1. Backend (Puerto `8080`):**
-```bash
-cd Backend
-# Linux / macOS
-./mvnw spring-boot:run
-
-# Windows
-mvnw.cmd spring-boot:run
-```
-
-**2. Frontend (Puerto `4200`):**
-```bash
-cd Frontend
-npm install
-npm start
-```
+Esta opción está pendiente de validar de punta a punta. No mezclarla con un backend ejecutado por separado.
 
 ---
 
 ## Pruebas y Limitaciones Conocidas
 
-* **Verificación:** El sistema cuenta con un plan de pruebas funcionales manuales (validaciones, roles, autenticación y alta de recursos con evidencia documentada), sin suite de pruebas automatizadas en esta entrega.
+* **Tests automáticos:** el backend se prueba con JUnit y Mockito, y el frontend con Vitest. No usan la base real ni llaman a Mercado Pago o Cloudinary.
+  ```bash
+  # Backend, desde Backend/ (en Windows, .\mvnw.cmd test)
+  ./mvnw test
+
+  # Frontend, desde Frontend/
+  npm test
+  ```
+* **Pruebas manuales:** la colección de Postman está en la raíz del repositorio; el plan de pruebas es parte de la documentación interna.
 * **Esquema de BD:** Gestionado mediante `ddl-auto` de Hibernate (sin migraciones versionadas como Flyway/Liquibase).
-* **Sesiones y Paginación:** La revocación de permisos o cambio de estado de un empleado aplica al expirar su token actual. Algunos listados aplican filtrado del lado del cliente.
+* **Sesiones:** La baja de una cuenta o el cambio de estado de un empleado corta sus sesiones abiertas al instante.
+* **Mercado Pago:** Para probarlo en desarrollo hace falta una URL pública `https` (por ejemplo, un túnel con ngrok).
+* **Paginación:** Algunos listados aplican filtrado del lado del cliente.
 
 ---
 

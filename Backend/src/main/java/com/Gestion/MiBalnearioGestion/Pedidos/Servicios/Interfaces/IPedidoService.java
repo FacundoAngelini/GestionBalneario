@@ -26,7 +26,7 @@ public interface IPedidoService {
     void cancelarPedido(UUID publicId);
     void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId, String motivo);
     PedidoResponse crearPedidoLugarOnline(PedidoLugarDTO dto);
-    // Pedido para llevar del cajero: paga ahora o paga al entregar (6C.4)
+    // Pedido para llevar del cajero: paga ahora o paga al entregar
     PedidoPresencialResponse crearPedidoLugarPresencial(PedidoLugarDTO dto);
     PedidoResponse cambiarEstadoCocina(UUID publicId, EEstadoCocina nuevo);
     List<PedidoResponse> listarCocina();
@@ -39,8 +39,9 @@ public interface IPedidoService {
     void liberarMesa(UUID pedidoPublicId);
     PedidoResponse reabrirCuentaMesa(UUID pedidoPublicId);
     List<PedidoResponse> historialDeMesa(int numeroMesa, LocalDate fecha);
+    List<PedidoResponse> listarDelCliente();
     TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago);
-    // Cobro en efectivo de cualquier pedido (6C.3)
+    // Cobro en efectivo de cualquier pedido
     TicketPedidoDTO cobrarEfectivo(UUID pedidoPublicId);
     CotizacionEfectivoDTO cotizarEfectivo(UUID pedidoPublicId);
     TicketPedidoDTO ticketDePedido(UUID pedidoPublicId);

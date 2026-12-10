@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField } from '@angular/forms/signals';
 import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDialog } from '@angular/material/dialog';
 import { catchError, of } from 'rxjs';
 import { AuthClient } from '../../../auth/data-access/auth-client';
 import { ROUTE_SEGMENTS } from '../../../core/constants/route-segments.constants';
@@ -27,6 +28,9 @@ import {
 import { RecursoService } from '../../data-access/recurso-service';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import { Router, RouterLink } from '@angular/router';
+import { MapaBalneario } from '../../../mapa/data-access/mapa-model';
+import { MapaService } from '../../../mapa/data-access/mapa-service';
+import { MapaDialog, MapaDialogData } from '../../../mapa/ui/mapa-dialog/mapa-dialog';
 
 const POR_PAGINA = 24;
 const MODALIDADES: Modalidad[] = ['DIA', 'QUINCENA', 'MES', 'TEMPORADA'];
@@ -63,7 +67,8 @@ interface Tarjeta {
 const detalleDe = (r: RecursoCatalogo): string => {
   switch (r.tipo) {
     case 'CARPA':
-      return `Pasillo ${r.pasillo} · hasta ${r.capacidad} personas`;
+      // El pasillo va junto al nombre, para ubicarla en el mapa
+      return `Hasta ${r.capacidad} personas`;
     case 'SOMBRILLA':
       return r.tamanio ? `Tamaño ${ETIQUETA_TAMANIO[r.tamanio]}` : 'Sombrilla';
     case 'COCHERA':
@@ -102,6 +107,13 @@ export class Catalogo {
   protected readonly formatoPrecio = formatoPrecio;
 
   private readonly dialogos = inject(Dialogos);
+  private readonly dialog = inject(MatDialog);
+
+  // Mapa del balneario (público). Sin mapa o si falla, no se muestra nada.
+  protected readonly mapa = toSignal(
+    inject(MapaService).obtener().pipe(catchError(() => of(null as MapaBalneario | null))),
+    { initialValue: null as MapaBalneario | null },
+  );
 
   // En pantallas chicas, el calendario se muestra en un modal.
   protected readonly esMovil =
@@ -338,6 +350,19 @@ protected usuarioLogueado(): boolean {
 
   protected verMas(): void {
     this.limite.update((l) => l + POR_PAGINA);
+  }
+
+  protected abrirMapa(): void {
+    const mapa = this.mapa();
+    if (!mapa) return;
+    this.dialog.open<MapaDialog, MapaDialogData>(MapaDialog, {
+      data: { mapa, movil: this.esMovil },
+      autoFocus: 'dialog',
+      // En el celular ocupa toda la pantalla para poder pellizcar cómodo
+      ...(this.esMovil
+        ? { width: '100vw', maxWidth: '100vw', height: '100dvh', maxHeight: '100dvh', panelClass: 'mapa-dialog--completo' }
+        : { width: 'min(64rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', height: 'min(48rem, calc(100dvh - 2rem))' }),
+    });
   }
 
   protected cancelarMostrador(): void {

@@ -13,6 +13,11 @@
   min-width: 0; /* un campo con contenido ancho no puede ensanchar la pantalla */
 }
 
+/* Los comentarios no se agrandan a mano, igual que el resto de los formularios */
+.perfil-form textarea {
+  resize: none;
+}
+
 .nota {
   color: var(--color-texto-suave);
   font-size: 0.9rem;
@@ -44,5 +49,16 @@
 
   .form-acciones > button {
     width: auto;
+  }
+}
+/* Cambio de DNI: frente y dorso, uno debajo del otro en el celular y lado a lado desde 640px */
+.fotos-dni-form {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+@media (min-width: 40rem) {
+  .fotos-dni-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

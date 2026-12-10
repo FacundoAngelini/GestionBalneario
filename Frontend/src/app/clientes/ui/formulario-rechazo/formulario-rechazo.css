@@ -1,0 +1,74 @@
+:host {
+  display: block;
+}
+
+.rechazo > p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.rechazo .field {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.rechazo .field__control {
+  width: 100%;
+  background-color: var(--color-superficie);
+}
+
+.acciones-reserva {
+  padding-top: var(--espacio-3);
+  border-top: 1px solid var(--color-borde);
+}
+
+/* Alto fijo de 3 renglones, con barra si el texto es largo (como el motivo de devolución) */
+.motivo {
+  min-height: 0;
+  resize: none;
+  line-height: 1.5;
+}
+
+.motivo__pie {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.motivo__pie p {
+  margin: 0;
+}
+
+.contador {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 39.999rem) {
+  .rechazo {
+    padding: var(--espacio-3);
+  }
+
+  .motivo__pie {
+    flex-direction: column;
+    gap: var(--espacio-1);
+  }
+
+  .contador {
+    align-self: flex-end;
+  }
+}
+
+@media (min-width: 40rem) {
+  .acciones-reserva {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .acciones-reserva .btn {
+    width: auto;
+  }
+}

@@ -19,6 +19,10 @@ import com.Gestion.MiBalnearioGestion.Recursos.Entity.RecursoEntity;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.SombrillaEntity;
 import org.hibernate.Hibernate;
 
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
+
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -53,6 +57,7 @@ public class PedidoMapper implements IMapperDual<PedidoEntity, PedidoRequest, Pe
                 .publicId(entity.getPublicId())
                 .fechaPedido(entity.getFechaPedido())
                 .fechaCreacion(entity.getFechaCreacion())
+                .vencimientoPago(vencimientoPagoDe(entity))
                 .tipoPedido(entity.getTipoPedido())
                 .estadoPedido(entity.getEstadoPedido())
                 .detalles(mapearDetalles(entity.getDetallePedidos()))
@@ -96,6 +101,17 @@ public class PedidoMapper implements IMapperDual<PedidoEntity, PedidoRequest, Pe
         return empleados.stream()
                 .map(EmpleadoEntity::getPublicId)
                 .toList();
+    }
+
+    /**
+     * Solo un pedido online sin pagar vence: carpa o sombrilla con cliente, PENDIENTE_PAGO y que no paga al entregar
+     * (el pedido para llevar del cajero que paga ahora nace cobrado). Mismo plazo que la preferencia y el scheduler.
+     */
+    private LocalDateTime vencimientoPagoDe(PedidoEntity entity) {
+        if (!(entity instanceof PedidoLugarEntity lugar)) return null;
+        if (lugar.getTipoPedido() == ETipoPedido.MESA || lugar.isPagaAlEntregar() || lugar.getCliente() == null) return null;
+        if (lugar.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO || lugar.getFechaCreacion() == null) return null;
+        return lugar.getFechaCreacion().plusMinutes(PedidoLugarEntity.MINUTOS_PARA_PAGAR_ONLINE);
     }
 
     private String ubicacionDe(PedidoEntity entity) {

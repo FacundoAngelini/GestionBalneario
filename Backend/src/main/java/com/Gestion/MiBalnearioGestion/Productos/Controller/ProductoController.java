@@ -1,7 +1,7 @@
 package com.Gestion.MiBalnearioGestion.Productos.Controller;
 
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import com.Gestion.MiBalnearioGestion.Productos.Service.IProductoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -48,7 +48,7 @@ public class ProductoController {
     })
     public ResponseEntity<List<ProductoDTO>> listarTodos(
             @Parameter(description = "Filtrar por coincidencia o coincidencia parcial en el nombre", example = "Licuado") @RequestParam(required = false) String nombre,
-            @Parameter(description = "Filtrar por la categoría específica del producto") @RequestParam(required = false) ECategoriaProdcuto categoria,
+            @Parameter(description = "Filtrar por la categoría específica del producto") @RequestParam(required = false) ECategoriaProducto categoria,
             @Parameter(description = "Filtrar según si el producto se encuentra habilitado para la venta") @RequestParam(required = false) Boolean disponible) {
         return ResponseEntity.ok(productoService.listarTodos(nombre, categoria, disponible));
     }

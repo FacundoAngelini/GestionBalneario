@@ -52,12 +52,17 @@ public class PedidoController {
     }
 
     @PostMapping("/lugar/online")
-    @PreAuthorize("hasAnyRole('CLIENTE', 'ADMIN', 'GERENTE')")
-    @Operation(summary = "Crear pedido online desde un recurso", description = "Permite a un cliente autenticado autogestionar un pedido desde su ubicación (carpa/sombrilla) mediante la app.")
+    // El cliente solo pide a su nombre (F.6-B); admin y gerente pueden cargarlo para un cliente
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE') or (hasRole('CLIENTE') and #dto.clienteId != null and @securityService.esElPropioCliente(#dto.clienteId))")
+    @Operation(summary = "Crear pedido online desde un recurso",
+            description = "El cliente pide a la carpa o sombrilla que tiene reservada: hace falta una reserva CONFIRMADA de ese recurso que incluya el día de hoy. "
+                    + "El clienteId tiene que ser el del token (admin y gerente pueden indicar otro). Queda PENDIENTE_PAGO con linkPago de Mercado Pago por 10 minutos.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Pedido online registrado con éxito (Listo para pasarela de pago)"),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos o recurso no asignado", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente o clienteId ajeno", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Cliente, carpa, sombrilla o producto no encontrado", content = @Content),
+            @ApiResponse(responseCode = "422", description = "El cliente no tiene una reserva confirmada de ese recurso para hoy", content = @Content)
     })
     public ResponseEntity<PedidoResponse> crearPedidoLugarOnline(@Valid @RequestBody PedidoLugarDTO dto) {
         return ResponseEntity.ok(pedidoService.crearPedidoLugarOnline(dto));
@@ -77,6 +82,19 @@ public class PedidoController {
     })
     public ResponseEntity<PedidoPresencialResponse> crearPedidoLugarPresencial(@Valid @RequestBody PedidoLugarDTO dto) {
         return ResponseEntity.ok(pedidoService.crearPedidoLugarPresencial(dto));
+    }
+
+    @GetMapping("/mios")
+    @PreAuthorize("hasRole('CLIENTE')")
+    @Operation(summary = "Mis pedidos",
+            description = "Pedidos del cliente logueado (sale del token), del más nuevo al más viejo, con estado de pago y de cocina. "
+                    + "Un pedido online sin pagar trae vencimientoPago y, mientras no venció, el linkPago para retomar el pago.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Listado obtenido (vacío si no tiene pedidos)"),
+            @ApiResponse(responseCode = "403", description = "Solo CLIENTE", content = @Content)
+    })
+    public ResponseEntity<List<PedidoResponse>> misPedidos() {
+        return ResponseEntity.ok(pedidoService.listarDelCliente());
     }
 
     @GetMapping("/{publicId}")
