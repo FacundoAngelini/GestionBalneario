@@ -172,8 +172,8 @@ protected async cobrar(p: Pedido): Promise<void> {
 
 ## Pendientes del backend (detectados en F.0)
 
-1. ~~**`PedidoResponse` no trae la hora**~~ (resuelto en F.6-B): trae `fechaCreacion` (AAAA-MM-DDTHH:mm:ss) y, en un pedido online sin pagar, `vencimientoPago` (creación + 10 minutos). `pedido-model.ts` se actualiza en F.6.
-2. ~~**El cliente no tiene un endpoint para listar sus pedidos**~~ (resuelto en F.6-B): `GET /pedidos/mios` (solo CLIENTE, el cliente sale del token, del más nuevo al más viejo). Un online sin pagar trae `linkPago` mientras no venció. `PedidoService.misPedidos()` se agrega en F.6.
+1. ~~**`PedidoResponse` no trae la hora**~~ (resuelto en F.6-B): trae `fechaCreacion` (AAAA-MM-DDTHH:mm:ss) y, en un pedido online sin pagar, `vencimientoPago` (creación + 10 minutos). `pedido-model.ts` ya los tiene (F.6).
+2. ~~**El cliente no tiene un endpoint para listar sus pedidos**~~ (resuelto en F.6-B): `GET /pedidos/mios` (solo CLIENTE, el cliente sale del token, del más nuevo al más viejo). Un online sin pagar trae `linkPago` mientras no venció. Se usa con `PedidoService.misPedidos()` (F.6).
 3. **El cajero no puede listar carpas ni sombrillas:** `GET /recursos-carpas` y `GET /recursos-sombrillas` son solo de ADMIN, GERENTE y ADMINISTRACION. Lo necesita para el pedido para llevar.
 4. ~~**Seguridad del pedido online**~~ (resuelto en F.6-B): el cliente solo pide con su propio `clienteId` (si no, 403) y solo a una carpa o sombrilla que tenga en una reserva `CONFIRMADA` que incluya el día de hoy (si no, 422).
 5. **Descuento por efectivo:** falta decidir si cajero, mozo y repartidor pueden leerlo para mostrar el total antes de cobrar.
