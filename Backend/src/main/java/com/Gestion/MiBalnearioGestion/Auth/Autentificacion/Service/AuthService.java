@@ -14,10 +14,12 @@ import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.EAccionCliente;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Service.ClienteAuditoria;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosBienvenidaClienteEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.CuentaDadaDeBajaException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
+import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Usuarios.DTO.UsuarioDTO;
 import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaEncontradaException;
@@ -26,7 +28,6 @@ import com.Gestion.MiBalnearioGestion.Usuarios.Mapper.UsuarioMapper;
 import com.Gestion.MiBalnearioGestion.Usuarios.Repository.UsuarioRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -40,7 +41,6 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AuthService implements IAuthService {
     private final CredencialRepositorio credentialsRepository;
     private final UsuarioRepository usuarioRepository;
@@ -51,6 +51,7 @@ public class AuthService implements IAuthService {
     private final RolesRepositorio rolesRepositorio;
     private final ClientesRepository clientesRepository;
     private final EmailService emailService;
+    private final Notificador notificador;
     private final TokenRevocadoServicio tokenRevocado;
     private final ClienteAuditoria clienteAuditoria;
 
@@ -141,12 +142,10 @@ public class AuthService implements IAuthService {
         clientesRepository.save(nuevoCliente);
         clienteAuditoria.registrarComo(nuevoCliente, EAccionCliente.ALTA, request.getNombreUsuario(), null, "Registro propio");
 
-        emailService.BienvenidaClienteRegistro(request)
-                .thenRun(() -> log.info("Email de confirmación de pago enviado exitosamente a: {}", request.getEmail()))
-                .exceptionally(throwable -> {
-                    log.error("Fallo el envío del email de confirmación de pago a: {}", request.getEmail(), throwable);
-                    return null;
-                });
+        DatosBienvenidaClienteEmail datosBienvenida =
+                new DatosBienvenidaClienteEmail(nuevoCliente.getEmail(), nuevoCliente.getNombre());
+        notificador.despuesDelCommit("bienvenida de cliente registrado",
+                () -> emailService.BienvenidaClienteRegistro(datosBienvenida));
 
         return usuarioMapper.convertToDTO(nuevoUsuario);
     }

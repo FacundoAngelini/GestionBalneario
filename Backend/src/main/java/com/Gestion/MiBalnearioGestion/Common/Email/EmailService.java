@@ -1,7 +1,6 @@
 
 package com.Gestion.MiBalnearioGestion.Common.Email;
 
-import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.NewAccountRequest;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.ClienteRequest;
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EEstadoEmpleado;
@@ -37,6 +36,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosBienvenidaClienteEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCuentaClienteEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosSolicitudEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosEmpleadoEmail;
@@ -204,33 +204,33 @@ public class EmailService {
     }
 
     @Async("emailExecutor")
-    public CompletableFuture<Void> BienvenidaClienteRegistro(NewAccountRequest cliente) {
+    public CompletableFuture<Void> BienvenidaClienteRegistro(DatosBienvenidaClienteEmail cliente) {
 
         return ejecutarEmail(
-                cliente.getEmail(),
+                cliente.email(),
                 "de bienvenida a cliente registrado",
                 () -> enviarPlantilla(
-                        cliente.getEmail(),
+                        cliente.email(),
                         "Te damos la bienvenida a ARENA",
                         "Tu cuenta ya está creada.",
                         "¡Bienvenido a ARENA!",
                         "Tu experiencia en el balneario empieza acá.",
-                        "¡Hola, " + cliente.getNombre() + "!",
+                        "¡Hola, " + cliente.nombre() + "!",
                         "Tu registro se completó correctamente. Ya podés ingresar al sistema y consultar nuestros servicios.",
                         List.of(
                                 new EmailHtml.Dato(
                                         "Nombre",
-                                        cliente.getNombre()
+                                        cliente.nombre()
                                 ),
                                 new EmailHtml.Dato(
                                         "Correo electrónico",
-                                        cliente.getEmail()
+                                        cliente.email()
                                 )
                         ),
                         null,
                         null,
                         null,
-                        "¡Hola, " + cliente.getNombre() + "!\n\n"
+                        "¡Hola, " + cliente.nombre() + "!\n\n"
                                 + "Tu registro en ARENA se completó correctamente.\n\n"
                                 + "Gracias por elegirnos."
                 )
