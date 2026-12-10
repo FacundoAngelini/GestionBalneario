@@ -79,6 +79,11 @@ export class PedidoService {
     return this.http.get<Pedido[]>(`${this.apiUrl}/reparto`);
   }
 
+  /** Pedidos en estado de cocina LISTO, exclusivamente de mesas (filtro del servidor). */
+  pedidosMesaListos() {
+    return this.http.get<Pedido[]>(`${this.apiUrl}/mesas/pedidos-listos`);
+  }
+
   marcarPreparando(pedidoPublicId: string) {
     return this.http.patch<Pedido>(`${this.apiUrl}/${pedidoPublicId}/preparando`, {});
   }

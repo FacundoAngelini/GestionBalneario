@@ -1,7 +1,86 @@
-/* Mobile first: se usa de pie, en el celular */
-.pantalla-pedidos {
+.pantalla-cocina {
   display: grid;
-  gap: var(--espacio-4);
-  max-width: 70rem;
+  gap: var(--espacio-5);
+  max-width: 90rem;
   margin-inline: auto;
+}
+
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.encabezado p,
+.pedido__tiempo {
+  margin: 0;
+}
+
+.vacio {
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.pedidos,
+.productos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pedidos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: var(--espacio-4);
+}
+
+.pedido {
+  display: grid;
+  gap: var(--espacio-3);
+  align-content: start;
+  padding: var(--espacio-4);
+  border: 3px solid var(--color-borde-campo);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+}
+
+.pedido--procesando {
+  opacity: 0.6;
+}
+
+.pedido__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+  flex-wrap: wrap;
+}
+
+.pedido__cabecera h2 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.pedido__estado {
+  padding: var(--espacio-1) var(--espacio-3);
+  border-radius: var(--radio);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.pedido__tiempo {
+  font-size: 1.25rem;
+  color: var(--color-texto-suave);
+}
+
+.productos {
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: 1.75rem;
+}
+
+.btn--grande {
+  min-height: 4rem;
+  font-size: 1.5rem;
 }

@@ -1,11 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { environment } from '../../core/environments/environment';
-import { MetodoCobroPedido, PagoPedido, TicketPedido } from './pedido-model';
+import { CotizacionEfectivo, MetodoCobroPedido, PagoPedido, TicketPedido } from './pedido-model';
 
 /**
- * Cobros y tickets de pedidos. Quien cobra sale del token; el descuento por efectivo lo pone el backend.
- * Para cobrar en efectivo con confirmación, usar CobroEfectivo (pedidos/ui/confirmar-cobro-efectivo).
+ * Cobros y tickets de pedidos. Quien cobra sale del token; la cotización y el descuento por efectivo
+ * los calcula el backend. Para cobrar en efectivo con confirmación, usar CobroEfectivo.
  */
 @Service()
 export class CobroPedidoService {
@@ -20,6 +20,11 @@ export class CobroPedidoService {
   /** Cobro en efectivo de un pedido sin pagar. 409 si ya está cobrado o tiene un pago en curso. */
   cobrarEfectivo(pedidoPublicId: string) {
     return this.http.post<TicketPedido>(`${this.pedidosUrl}/${pedidoPublicId}/cobrar-efectivo`, {});
+  }
+
+  /** Total de efectivo calculado en el servidor con el descuento vigente. */
+  cotizarEfectivo(pedidoPublicId: string) {
+    return this.http.get<CotizacionEfectivo>(`${this.pedidosUrl}/${pedidoPublicId}/cotizacion-efectivo`);
   }
 
   /** Ticket para reimprimir. 404 si todavía no tiene. MOZO, CAJERO, REPARTIDOR, GERENTE, ADMIN. */

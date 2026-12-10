@@ -158,6 +158,11 @@ public class GlobalExcepcionHandler {
         return respuesta(409, "La entidad ya existe: " + ex.getMessage(), request);
     }
 
+    @ExceptionHandler(ConflictoEstadoException.class)
+    public ResponseEntity<ErrorResponse> handleConflictoEstado(ConflictoEstadoException ex, HttpServletRequest request) {
+        return respuesta(409, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(DatosInvalidoException.class)
     public ResponseEntity<ErrorResponse> handleDatosInvalidos(DatosInvalidoException ex, HttpServletRequest request) {
         return respuesta(400, "Los datos son inválidos: " + ex.getMessage(), request);

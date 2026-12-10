@@ -1,0 +1,55 @@
+<section class="nuevo card" aria-labelledby="titulo-nuevo">
+  <h2 id="titulo-nuevo">Nuevo pedido para llevar</h2>
+
+  <fieldset class="bloque" [disabled]="procesando()">
+    <legend>1. Lugar</legend>
+    <div class="opciones">
+      <button type="button" class="btn opcion" [class.opcion--activa]="tipo() === 'CARPA'"
+              [attr.aria-pressed]="tipo() === 'CARPA'" (click)="elegirTipo('CARPA')">Carpa</button>
+      <button type="button" class="btn opcion" [class.opcion--activa]="tipo() === 'SOMBRILLA'"
+              [attr.aria-pressed]="tipo() === 'SOMBRILLA'" (click)="elegirTipo('SOMBRILLA')">Sombrilla</button>
+    </div>
+    @if (errorRecursos()) {
+      <p class="mensaje-error" role="alert">No se pudo cargar la lista. Cambiá de lugar o actualizá la página para reintentar.</p>
+    } @else if (cargandoRecursos()) {
+      <p role="status">Cargando…</p>
+    } @else {
+      <label class="field__label" for="recurso-llevar">{{ tipo() === 'CARPA' ? 'Carpa' : 'Sombrilla' }}</label>
+      <select id="recurso-llevar" class="field__control" [value]="recursoId()" (change)="elegirRecurso($event)">
+        <option value="">Elegí una opción…</option>
+        @for (recurso of recursos(); track recurso.publicId) {
+          <option [value]="recurso.publicId">{{ etiquetaRecurso(recurso) }}</option>
+        }
+      </select>
+    }
+  </fieldset>
+
+  <section class="bloque" aria-labelledby="titulo-productos-llevar">
+    <h3 id="titulo-productos-llevar">2. Productos</h3>
+    @if (cargandoProductos()) {
+      <p role="status">Cargando productos…</p>
+    } @else if (errorProductos()) {
+      <p class="mensaje-error" role="alert">No se pudo cargar el catálogo de productos. Actualizá la página para intentar de nuevo.</p>
+    } @else {
+      <app-selector-productos [productos]="productos()" [(seleccion)]="seleccion" [deshabilitado]="procesando()" />
+    }
+    @if (lineas().length > 0) {
+      <app-resumen-cuenta [lineas]="lineas()" />
+    }
+  </section>
+
+  <fieldset class="bloque" [disabled]="procesando()">
+    <legend>3. Cómo se paga</legend>
+    <div class="opciones opciones--pago">
+      @for (opcion of opcionesPago; track opcion.valor) {
+        <button type="button" class="btn opcion" [class.opcion--activa]="forma() === opcion.valor"
+                [attr.aria-pressed]="forma() === opcion.valor" (click)="forma.set(opcion.valor)">{{ opcion.titulo }}</button>
+      }
+    </div>
+    <p class="ayuda">{{ ayudaPago() }}</p>
+  </fieldset>
+
+  <button type="button" class="btn btn--primary btn--grande" [disabled]="!puedeCrear()" (click)="crear()">
+    {{ procesando() ? 'Cargando…' : forma() === 'AL_ENTREGAR' ? 'Cargar pedido' : 'Cobrar y cargar pedido' }}
+  </button>
+</section>

@@ -152,6 +152,22 @@ export interface Mesa {
   capacidad: number;
 }
 
+/** Estado de cuenta de una mesa, calculado y filtrado por el backend. */
+export interface EstadoMesa {
+  mesaPublicId: string;
+  numero: number;
+  cuentaPublicId: string | null;
+  cuentaCerrada: boolean;
+}
+
+/** Cotización autoritativa del cobro en efectivo; ningún importe se envía al cobrar. */
+export interface CotizacionEfectivo {
+  subtotal: number;
+  descuentoPorcentaje: number;
+  descuentoMonto: number;
+  total: number;
+}
+
 /** Ticket de pago dentro de PagoDTO (TicketDTO). */
 export interface TicketPago {
   publicId: string;
@@ -222,6 +238,16 @@ export const ETIQUETA_METODO_COBRO_PEDIDO: Record<MetodoCobroPedido, string> = {
   EFECTIVO: 'Efectivo',
   MERCADO_PAGO: 'Mercado Pago (posnet)',
 };
+
+/** Separa "Carpa 12 — Pasillo 3" en lugar ("Carpa 12") y pasillo ("Pasillo 3" o null). */
+export const partirUbicacion = (ubicacion: string | null): { lugar: string; pasillo: string | null } => {
+  const [lugar, pasillo] = (ubicacion ?? '').split(' — ');
+  return { lugar: lugar ?? '', pasillo: pasillo ?? null };
+};
+
+/** Minutos transcurridos desde la creación (nunca negativo). */
+export const minutosDesde = (fechaCreacion: string, ahora: Date = new Date()): number =>
+  Math.max(0, Math.floor((ahora.getTime() - new Date(fechaCreacion).getTime()) / 60000));
 
 /** Los primeros 8 caracteres del publicId, como en reservas y pagos. */
 export const codigoPedido = (publicId: string): string => publicId.slice(0, 8);

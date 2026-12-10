@@ -1,4 +1,45 @@
-<section class="pantalla-pedidos">
-  <h1>Cocina</h1>
-  <p class="card vacio">Pantalla en construcción.</p>
+<section class="pantalla-cocina">
+  <header class="encabezado">
+    <div>
+      <h1>Cocina</h1>
+      <p>Del pedido más antiguo al más nuevo. Se actualiza sola.</p>
+    </div>
+    @if (pedidos.cargando()) { <span role="status">Actualizando…</span> }
+  </header>
+
+  @if (pedidos.error()) {
+    <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
+  }
+
+  @if (pedidos.datos(); as lista) {
+    @if (lista.length === 0) {
+      <p class="vacio">No hay pedidos en cocina.</p>
+    } @else {
+      <ul class="pedidos">
+        @for (pedido of lista; track pedido.publicId) {
+          <li class="pedido" [class.pedido--procesando]="procesando() === pedido.publicId">
+            <div class="pedido__cabecera">
+              <h2>{{ pedido.ubicacion }}</h2>
+              <span class="pedido__estado {{ clase[estado(pedido)] }}">{{ etiqueta[estado(pedido)] }}</span>
+            </div>
+            <p class="pedido__tiempo">{{ hora(pedido) }} · {{ antiguedad(pedido) }}</p>
+            <ul class="productos">
+              @for (detalle of pedido.detalles; track detalle.publicId) {
+                <li><strong>{{ detalle.cantidad }} ×</strong> {{ detalle.producto.nombre }}</li>
+              }
+            </ul>
+            @if (estado(pedido) === 'PENDIENTE') {
+              <button type="button" class="btn btn--primary btn--grande"
+                      [disabled]="procesando() !== null" (click)="preparando(pedido)">Empezar a preparar</button>
+            } @else if (estado(pedido) === 'PREPARANDO') {
+              <button type="button" class="btn btn--primary btn--grande"
+                      [disabled]="procesando() !== null" (click)="listo(pedido)">Marcar listo</button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  } @else if (pedidos.cargando()) {
+    <p role="status">Cargando pedidos…</p>
+  }
 </section>

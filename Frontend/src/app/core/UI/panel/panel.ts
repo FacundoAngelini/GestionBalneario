@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthClient } from '../../../auth/data-access/auth-client';
+import { ROLES } from '../../../auth/data-access/roles.constants';
 import { EstadoEmpleado, ETIQUETA_ESTADO_EMPLEADO } from '../../../empleados/data-access/empleado-model';
 import { PendientesReservas } from '../../../reservas/data-access/pendientes-reservas';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -48,7 +49,17 @@ protected readonly perfil = rxResource({
     return estado ? ETIQUETA_ESTADO_EMPLEADO[estado] : '';
   });
 
+  // Mozo, cocinero, repartidor y cajero ya tienen su pantalla de pedidos en el menú lateral
+  private readonly tienePantallaDePedidos = computed(() =>
+    this.auth.tieneAlgunRol([ROLES.MOZO, ROLES.COCINERO, ROLES.REPARTIDOR, ROLES.CAJERO]),
+  );
+
   protected readonly sinFunciones = computed(
-    () => !this.esCliente() && !this.esPersonal() && !this.esCarpero() && !this.restringido(),
+    () =>
+      !this.esCliente() &&
+      !this.esPersonal() &&
+      !this.esCarpero() &&
+      !this.restringido() &&
+      !this.tienePantallaDePedidos(),
   );
 }
