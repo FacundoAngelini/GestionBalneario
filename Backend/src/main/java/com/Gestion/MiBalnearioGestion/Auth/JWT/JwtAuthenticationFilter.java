@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Auth.JWT;
 
+import com.Gestion.MiBalnearioGestion.Common.Handlers.EscritorErrorJson;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -20,6 +21,8 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    static final String MENSAJE_TOKEN_INVALIDO = "Token JWT inválido o expirado";
 
     private final JwtService jwtService;
     private final TokenRevocadoServicio tokenRevocado;
@@ -57,12 +60,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
         } catch (JwtException e) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-            response.getWriter().write(String.format("{\"error\":\"Token JWT invalido o expirado\", \"status\": %d, \"path\": \"%s\"}",
-                    HttpServletResponse.SC_UNAUTHORIZED,
-                    request.getRequestURI()));
-            response.getWriter().flush();
+            EscritorErrorJson.escribir(request, response, HttpServletResponse.SC_UNAUTHORIZED, MENSAJE_TOKEN_INVALIDO);
             return;
         }
         filterChain.doFilter(request, response);

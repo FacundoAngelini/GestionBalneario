@@ -1,4 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Common.MercadoPago;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.MercadoPagoException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.client.preference.*;
@@ -12,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+@Slf4j
 @Service
 public class MercadoPagoService {
 
@@ -88,13 +91,13 @@ public class MercadoPagoService {
             return new PreferenciaMP(preference.getId(), preference.getInitPoint());
 
         } catch (com.mercadopago.exceptions.MPApiException e) {
-            System.err.println("CODIGO DE ERROR MP: " + e.getApiResponse().getStatusCode());
-            System.err.println("DETALLE DE LA API DE MP: " + e.getApiResponse().getContent());
-            throw new RuntimeException("Mercado Pago rechazó los datos: " + e.getApiResponse().getContent(), e);
+            // La respuesta de la API queda solo en el log: nunca viaja al cliente
+            log.error("Mercado Pago rechazó la preferencia del pago {}: código {}, respuesta {}", publicIdPago,
+                    e.getApiResponse() != null ? e.getApiResponse().getStatusCode() : null,
+                    e.getApiResponse() != null ? e.getApiResponse().getContent() : e.getMessage());
+            throw new MercadoPagoException("Mercado Pago rechazó la preferencia del pago " + publicIdPago, e);
         } catch (Exception e) {
-            System.err.println("ERROR EN LA GENERACIÓN DE PREFERENCIA MERCADO PAGO:");
-            e.printStackTrace();
-            throw new RuntimeException("Error al conectar con Mercado Pago mediante SDK: " + e.getMessage(), e);
+            throw new MercadoPagoException("No se pudo crear la preferencia del pago " + publicIdPago + " en Mercado Pago", e);
         }
     }
 
@@ -123,7 +126,7 @@ public class MercadoPagoService {
                     payment.getTransactionAmount(),
                     payment.getCurrencyId());
         } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
-            throw new RuntimeException("Error de comunicación con la API externa de Mercado Pago", e);
+            throw new MercadoPagoException("No se pudo consultar el pago " + paymentId + " en Mercado Pago", e);
         }
     }
 

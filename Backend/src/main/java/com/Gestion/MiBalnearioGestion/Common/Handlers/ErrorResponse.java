@@ -21,6 +21,10 @@ public class ErrorResponse {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private String codigo;
 
+    /** Identificador de un error inesperado: el mismo queda en el log del servidor junto con el detalle. Sin error inesperado no sale. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String idError;
+
     public ErrorResponse(int status, String message) {
         this.status = status;
         this.message = message;
