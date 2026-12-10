@@ -104,4 +104,24 @@ class LimitadorSolicitudesTest {
         limitador.limpiarVencidas();
         assertEquals(0, limitador.cantidadDeClaves());
     }
+
+    @Test
+    void laReactivacionTieneContadoresPropios() {
+        // Agotar la recuperación de la IP no frena la reactivación, y al revés
+        limitador.verificarRecuperacion("4.4.4.4", "a@x.com");
+        limitador.verificarRecuperacion("4.4.4.4", "b@x.com");
+        assertThrows(DemasiadasSolicitudesException.class, () -> limitador.verificarRecuperacion("4.4.4.4", "c@x.com"));
+
+        assertDoesNotThrow(() -> limitador.verificarReactivacion("4.4.4.4", "mgomez"));
+        assertDoesNotThrow(() -> limitador.verificarReactivacion("4.4.4.4", "otro"));
+        assertThrows(DemasiadasSolicitudesException.class, () -> limitador.verificarReactivacion("4.4.4.4", "tercero"));
+    }
+
+    @Test
+    void laReactivacionLimitaPorUsuarioSinDistinguirMayusculas() {
+        limitador.verificarReactivacion("5.5.5.1", "MGomez");
+        limitador.verificarReactivacion("5.5.5.2", "mgomez ");
+        limitador.verificarReactivacion("5.5.5.3", "mgomez");
+        assertThrows(DemasiadasSolicitudesException.class, () -> limitador.verificarReactivacion("5.5.5.4", "mgomez"));
+    }
 }

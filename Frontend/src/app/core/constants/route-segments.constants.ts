@@ -31,6 +31,8 @@ export const ROUTE_SEGMENTS = {
   editar: 'editar',
   //clientes
   clientes: 'clientes',
+  //solicitudes de los clientes (ADMIN, GERENTE y ADMINISTRACION)
+  solicitudes: 'solicitudes',
   //galería del balneario
   galeria: 'galeria',
   //pagos (ADMIN, GERENTE, ADMINISTRACION y CAJERO)

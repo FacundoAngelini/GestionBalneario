@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosUsuarioOlvidadoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCuentaClienteEmail;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosSolicitudEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosEmpleadoEmail;
 
 @Service
@@ -963,6 +964,38 @@ public class EmailService {
                                 + "Usuario: " + d.nombreUsuario() + "\n"
                                 + "Cuenta: " + d.email() + "\n\n"
                                 + "Para ingresar: " + link + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /** Solicitud de reactivación rechazada (G.2). El motivo lo escribió el personal para el cliente. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> solicitudReactivacionRechazada(DatosSolicitudEmail d) {
+        String advertencia = "Si tenés dudas, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de solicitud de reactivación rechazada",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu solicitud de reactivación no fue aceptada",
+                        "Revisamos tu pedido para reactivar la cuenta.",
+                        "Solicitud no aceptada",
+                        "Tu cuenta sigue dada de baja.",
+                        "Hola, " + d.nombre() + ".",
+                        "Revisamos tu pedido para reactivar la cuenta y no pudimos aceptarlo.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Motivo", d.motivo())
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Revisamos tu pedido para reactivar la cuenta y no pudimos aceptarlo.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Motivo: " + d.motivo() + "\n\n"
                                 + advertencia
                 )
         );

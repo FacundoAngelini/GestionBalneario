@@ -9,7 +9,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -33,9 +36,22 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * Login: primero se compara la contraseña y recién después se mira el estado de la cuenta.
+     * El proveedor estándar revisa "deshabilitada" antes de la contraseña, y eso le contaba a
+     * cualquiera con solo el nombre de usuario que la cuenta existe y está dada de baja (G.2).
+     */
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
-        return config.getAuthenticationManager();
+    public AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+        return new ProviderManager(proveedorDeCredenciales(userDetailsService, passwordEncoder));
+    }
+
+    static DaoAuthenticationProvider proveedorDeCredenciales(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider proveedor = new DaoAuthenticationProvider(userDetailsService);
+        proveedor.setPasswordEncoder(passwordEncoder);
+        proveedor.setPreAuthenticationChecks(usuario -> { });
+        proveedor.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
+        return proveedor;
     }
     @Bean
     public SecurityFilterChain filterChain (HttpSecurity http) throws

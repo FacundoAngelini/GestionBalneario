@@ -15,6 +15,7 @@ import com.Gestion.MiBalnearioGestion.Clientes.Entity.EAccionCliente;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Service.ClienteAuditoria;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.CuentaDadaDeBajaException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
 import com.Gestion.MiBalnearioGestion.Usuarios.DTO.UsuarioDTO;
@@ -56,9 +57,17 @@ public class AuthService implements IAuthService {
     @Transactional
     @Override
     public AuthResponse authenticate(AuthRequest input) {
-        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
-                input.nombreUsuario(),
-                input.contrasenia()));
+        try {
+            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
+                    input.nombreUsuario(),
+                    input.contrasenia()));
+        } catch (DisabledException e) {
+            // Llega acá solo con la contraseña correcta (SecurityConfig compara la contraseña primero)
+            if (esClienteDadoDeBaja(input.nombreUsuario())) {
+                throw new CuentaDadaDeBajaException();
+            }
+            throw e;
+        }
 
         CredencialEntity credencial = credentialsRepository.findByNombreUsuario(input.nombreUsuario())
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
@@ -70,6 +79,14 @@ public class AuthService implements IAuthService {
         credentialsRepository.save(credencial);
 
         return new AuthResponse(accessToken, refreshToken);
+    }
+
+    private boolean esClienteDadoDeBaja(String nombreUsuario) {
+        return credentialsRepository.findByNombreUsuario(nombreUsuario)
+                .map(CredencialEntity::getUsuario)
+                .map(UsuarioEntity::getCliente)
+                .map(cliente -> !cliente.isEstado())
+                .orElse(false);
     }
 
     @Transactional

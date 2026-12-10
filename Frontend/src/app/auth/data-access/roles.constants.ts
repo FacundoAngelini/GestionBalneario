@@ -17,6 +17,8 @@ export const ROLES_RESUELVEN_RESERVAS = ROLES_PERSONAL;
 // El carpero también ve las reservas, pero sin ninguna acción
 export const ROLES_VER_RESERVAS = [...ROLES_PERSONAL, ROLES.CARPERO];
 export const ROLES_GESTION_EMPLEADOS = [ROLES.ADMIN, ROLES.GERENTE];
+// Solicitudes de los clientes (G.2): igual que SolicitudClienteController
+export const ROLES_SOLICITUDES = [ROLES.ADMIN, ROLES.GERENTE, ROLES.ADMINISTRACION];
 // Pagos (C.7): administración ve los de reservas y el cajero los de pedidos; el backend aplica ese alcance
 export const ROLES_VER_PAGOS = [ROLES.ADMIN, ROLES.GERENTE, ROLES.ADMINISTRACION, ROLES.CAJERO];
 // Registrar una devolución: solo ADMIN y GERENTE (PUT /pagos/a-devolver/{id}/devolucion)

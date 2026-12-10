@@ -1,4 +1,5 @@
 package com.Gestion.MiBalnearioGestion.Common.Handlers;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 import org.springframework.http.HttpStatus;
 
@@ -15,6 +16,10 @@ public class ErrorResponse {
     private String message;
     private String path;
     private LocalDateTime timestamp;
+
+    /** Código para que el frontend distinga un caso puntual (por ejemplo, CUENTA_DADA_DE_BAJA). Sin código no sale. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String codigo;
 
     public ErrorResponse(int status, String message) {
         this.status = status;

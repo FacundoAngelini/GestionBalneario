@@ -3,7 +3,12 @@ package com.Gestion.MiBalnearioGestion.Clientes.Service;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Entity.CredencialEntity;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.CredencialRepositorio;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
+import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.EAccionCliente;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.EEstadoSolicitud;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.ETipoSolicitud;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.SolicitudClienteEntity;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Mapper.ClienteMapper;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.CambioEstadoClienteDTO;
@@ -46,6 +51,8 @@ class ClienteGestionServiceEstadoTest {
     @Mock private ClienteAuditoria auditoria;
     @Mock private Notificador notificador;
     @Mock private EmailService emailService;
+    @Mock private SolicitudClienteRepository solicitudRepository;
+    @Mock private ActorActual actorActual;
 
     @InjectMocks private ClienteGestionService servicio;
 
@@ -124,6 +131,27 @@ class ClienteGestionServiceEstadoTest {
 
         accionProgramada("cuenta de cliente reactivada").run();
         verify(emailService).cuentaReactivada(DATOS);
+    }
+
+    @Test
+    void reactivarDesdeLaFichaApruebaLaSolicitudPendienteConUnSoloMail() {
+        ClienteEntity cliente = cliente(false);
+        cliente.setId(7L);
+        SolicitudClienteEntity pendiente = SolicitudClienteEntity.builder()
+                .tipo(ETipoSolicitud.REACTIVACION).estado(EEstadoSolicitud.PENDIENTE).cliente(cliente).build();
+        when(clienteRepository.findByPublicId(ID)).thenReturn(Optional.of(cliente));
+        when(solicitudRepository.findFirstByCliente_IdAndTipoAndEstado(7L, ETipoSolicitud.REACTIVACION, EEstadoSolicitud.PENDIENTE))
+                .thenReturn(Optional.of(pendiente));
+        when(actorActual.obtener()).thenReturn(new ActorActual.Actor("gerente1", null));
+
+        servicio.cambiarEstado(ID, new CambioEstadoClienteDTO(true, "Volvió a pedirla"));
+
+        assertEquals(EEstadoSolicitud.APROBADA, pendiente.getEstado());
+        assertEquals("gerente1", pendiente.getRevisorUsuario());
+        assertNotNull(pendiente.getFechaResolucion());
+        verify(solicitudRepository).save(pendiente);
+        accionProgramada("cuenta de cliente reactivada").run();
+        verify(emailService, times(1)).cuentaReactivada(DATOS);
     }
 
     @Test

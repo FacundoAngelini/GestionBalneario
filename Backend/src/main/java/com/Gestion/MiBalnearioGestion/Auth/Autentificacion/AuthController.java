@@ -4,6 +4,7 @@ import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.DTO.AuthRequest;
 import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.DTO.AuthResponse;
 import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.Service.IAuthService;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.*;
+import com.Gestion.MiBalnearioGestion.Common.Seguridad.LimitadorLogin;
 import com.Gestion.MiBalnearioGestion.Common.Seguridad.LimitadorSolicitudes;
 import com.Gestion.MiBalnearioGestion.Usuarios.DTO.UsuarioDTO;
 import com.Gestion.MiBalnearioGestion.Usuarios.Service.IUsuarioService;
@@ -20,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.*;
 
 @Slf4j
@@ -32,16 +34,29 @@ public class AuthController {
     private final IAuthService authService;
     private final IUsuarioService usuarioService;
     private final LimitadorSolicitudes limitador;
+    private final LimitadorLogin limitadorLogin;
 
     @PostMapping("/login")
     @Operation(summary = "Inicio de sesión de usuarios", description = "Autentica las credenciales del usuario (username/password) y retorna un par de tokens criptográficos (Access Token y Refresh Token) si el acceso es válido.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Autenticación exitosa. Se retornan los tokens JWT"),
             @ApiResponse( responseCode = "400", description = "Formato de payload inválido", content = @Content),
-            @ApiResponse(responseCode = "401", description = "Credenciales de acceso incorrectas o usuario inexistente", content = @Content)
+            @ApiResponse(responseCode = "401", description = "Credenciales de acceso incorrectas o usuario inexistente", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Cliente dado de baja con la contraseña correcta (código CUENTA_DADA_DE_BAJA)", content = @Content),
+            @ApiResponse(responseCode = "429", description = "Demasiados intentos fallidos para el usuario o desde la IP", content = @Content)
     })
-    public ResponseEntity<AuthResponse> authenticateUser(@Valid @RequestBody AuthRequest authRequest) {
-        return ResponseEntity.ok(authService.authenticate(authRequest));
+    public ResponseEntity<AuthResponse> authenticateUser(@Valid @RequestBody AuthRequest authRequest, HttpServletRequest http) {
+        String ip = http.getRemoteAddr();
+        limitadorLogin.verificar(ip, authRequest.nombreUsuario());
+        try {
+            AuthResponse respuesta = authService.authenticate(authRequest);
+            limitadorLogin.registrarExitoso(authRequest.nombreUsuario());
+            return ResponseEntity.ok(respuesta);
+        } catch (BadCredentialsException e) {
+            // Solo las credenciales incorrectas cuentan; el 403 de cuenta de baja ya tenía la contraseña bien
+            limitadorLogin.registrarFallido(ip, authRequest.nombreUsuario());
+            throw e;
+        }
     }
 
     @PostMapping("/refresh")

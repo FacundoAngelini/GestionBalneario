@@ -46,13 +46,21 @@ export interface CambioEstadoClienteRequest {
   motivo: string;
 }
 
-export type AccionCliente = 'ALTA' | 'DATOS_MODIFICADOS' | 'BAJA' | 'REACTIVADO';
+export type AccionCliente =
+  | 'ALTA'
+  | 'DATOS_MODIFICADOS'
+  | 'BAJA'
+  | 'REACTIVADO'
+  | 'SOLICITUD_REACTIVACION'
+  | 'SOLICITUD_RECHAZADA';
 
 export const ETIQUETA_ACCION_CLIENTE: Record<AccionCliente, string> = {
   ALTA: 'Alta',
   DATOS_MODIFICADOS: 'Datos modificados',
   BAJA: 'Baja',
   REACTIVADO: 'Reactivación',
+  SOLICITUD_REACTIVACION: 'Pidió la reactivación',
+  SOLICITUD_RECHAZADA: 'Reactivación rechazada',
 };
 
 export interface EventoCliente {

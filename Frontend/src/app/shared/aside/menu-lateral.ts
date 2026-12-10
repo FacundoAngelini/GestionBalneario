@@ -11,6 +11,7 @@ import {
   ROLES_PEDIDOS_MESAS,
   ROLES_PEDIDOS_REPARTO,
   ROLES_PERSONAL,
+  ROLES_SOLICITUDES,
   ROLES_VER_PAGOS,
   ROLES_VER_RESERVAS,
 } from '../../auth/data-access/roles.constants';
@@ -83,6 +84,12 @@ export class MenuLateral {
       icono: 'groups',
       ruta: `/${ROUTE_SEGMENTS.clientes}`,
       roles: ROLES_PERSONAL,
+    },
+    {
+      etiqueta: 'Solicitudes',
+      icono: 'how_to_reg',
+      ruta: `/${ROUTE_SEGMENTS.solicitudes}`,
+      roles: ROLES_SOLICITUDES,
     },
     {
       etiqueta: 'Empleados',
