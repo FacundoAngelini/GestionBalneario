@@ -314,11 +314,6 @@ public class ReservaServicio implements IReservaServicio{
         DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
         notificador.despuesDelCommit("reserva cancelada por el cliente",
                 () -> emailService.cancelacionReserva(datosEmail));
-
-        // 5. Se conserva el historial: la reserva queda CANCELADA en vez de borrarse
-        marcarCancelada(reserva, "Cancelada por el cliente");
-
-
     }
 
     @Transactional(readOnly = true)
