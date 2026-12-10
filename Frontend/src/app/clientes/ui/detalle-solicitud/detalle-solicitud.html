@@ -1,0 +1,15 @@
+@let s = solicitud();
+@switch (s.tipo) {
+  @case ('REACTIVACION') {
+    <dt>Cuenta</dt>
+    <dd>
+      @if (s.clienteActivo) {
+        Activa
+      } @else {
+        Dada de baja
+      }
+    </dd>
+    <dt>Comentario del cliente</dt>
+    <dd>{{ s.comentario || 'Sin comentario' }}</dd>
+  }
+}

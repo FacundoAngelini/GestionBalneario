@@ -3,6 +3,16 @@ export interface LoginRequest {
   contrasenia: string;
 }
 
+/** Código del 403 del login cuando un cliente dado de baja ingresa con la contraseña correcta (G.2). */
+export const CODIGO_CUENTA_DADA_DE_BAJA = 'CUENTA_DADA_DE_BAJA';
+/** Igual que SolicitudReactivacionDTO.comentario (@Size(max = 300)). */
+export const MAX_COMENTARIO_REACTIVACION = 300;
+
+/** POST /auth/reactivacion: exige las credenciales de la cuenta dada de baja. */
+export interface SolicitudReactivacionRequest extends LoginRequest {
+  comentario: string | null;
+}
+
 export interface RegistroClienteRequest {
   nombreUsuario: string;
   contrasenia: string;

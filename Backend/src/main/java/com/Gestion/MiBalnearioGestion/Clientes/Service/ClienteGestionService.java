@@ -7,7 +7,11 @@ import com.Gestion.MiBalnearioGestion.Auth.Roles.Repositorio.RolesRepositorio;
 import com.Gestion.MiBalnearioGestion.Auth.Roles.Roles;
 import com.Gestion.MiBalnearioGestion.Auth.Roles.RolesEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
+import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.EAccionCliente;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.EEstadoSolicitud;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.ETipoSolicitud;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Mapper.ClienteMapper;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.*;
@@ -57,6 +61,8 @@ public class ClienteGestionService {
     private final ClienteAuditoria auditoria;
     private final Notificador notificador;
     private final EmailService emailService;
+    private final SolicitudClienteRepository solicitudRepository;
+    private final ActorActual actorActual;
 
     @Transactional(readOnly = true)
     public List<ClienteResponse> listar(String texto, Boolean activo) {
@@ -157,19 +163,40 @@ public class ClienteGestionService {
         String motivo = dto.motivo().trim();
 
         if (dto.activo()) {
-            if (cliente.isEstado()) {
-                throw new DatosInvalidoException("El cliente ya está activo", "ClienteEntity");
-            }
-            cliente.setEstado(true);
-            clienteRepository.save(cliente);
-            usuarioService.reactivarCuenta(cliente.getUsuario());
-            auditoria.registrar(cliente, EAccionCliente.REACTIVADO, motivo, "Cuenta reactivada por el personal");
-            DatosCuentaClienteEmail datos = datosEmail(cliente);
-            notificador.despuesDelCommit("cuenta de cliente reactivada", () -> emailService.cuentaReactivada(datos));
+            reactivar(cliente, motivo, "Cuenta reactivada por el personal");
         } else {
             darDeBaja(cliente, motivo, false);
         }
         return aFicha(cliente);
+    }
+
+    /**
+     * Reactiva la cuenta, la audita y avisa al cliente tras el commit. La usan la ficha del cliente
+     * y la aprobación de una solicitud (G.2). Si había una solicitud de reactivación pendiente,
+     * queda aprobada por quien reactivó: así el cliente recibe un solo mail.
+     */
+    @Transactional
+    public void reactivar(ClienteEntity cliente, String motivo, String detalle) {
+        if (cliente.isEstado()) {
+            throw new DatosInvalidoException("El cliente ya está activo", "ClienteEntity");
+        }
+        cliente.setEstado(true);
+        clienteRepository.save(cliente);
+        usuarioService.reactivarCuenta(cliente.getUsuario());
+        auditoria.registrar(cliente, EAccionCliente.REACTIVADO, motivo, detalle);
+        aprobarSolicitudPendiente(cliente);
+        DatosCuentaClienteEmail datos = datosEmail(cliente);
+        notificador.despuesDelCommit("cuenta de cliente reactivada", () -> emailService.cuentaReactivada(datos));
+    }
+
+    private void aprobarSolicitudPendiente(ClienteEntity cliente) {
+        solicitudRepository.findFirstByCliente_IdAndTipoAndEstado(
+                        cliente.getId(), ETipoSolicitud.REACTIVACION, EEstadoSolicitud.PENDIENTE)
+                .ifPresent(solicitud -> {
+                    ActorActual.Actor actor = actorActual.obtener();
+                    solicitud.resolver(EEstadoSolicitud.APROBADA, actor.usuario(), actor.empleado(), null);
+                    solicitudRepository.save(solicitud);
+                });
     }
 
     /** Baja pedida por el propio cliente desde "Mi perfil". */

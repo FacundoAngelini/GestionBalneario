@@ -1,0 +1,28 @@
+@let s = solicitud();
+<div class="confirmacion rechazo">
+  <p><strong>Rechazar la solicitud</strong></p>
+
+  <div class="field">
+    <label class="field__label" for="motivo-rechazo-{{ s.publicId }}">Motivo (obligatorio)</label>
+    <textarea id="motivo-rechazo-{{ s.publicId }}" rows="3" class="field__control motivo"
+              [formField]="f.motivo" [attr.aria-invalid]="errorMotivo()"
+              [attr.aria-describedby]="'ayuda-rechazo-' + s.publicId"></textarea>
+    <div class="motivo__pie" [id]="'ayuda-rechazo-' + s.publicId">
+      <p [class]="errorMotivo() ? 'field__error' : 'field__hint'">
+        Entre {{ minMotivo }} y {{ maxMotivo }} caracteres. <strong>El cliente lo recibe por mail.</strong>
+      </p>
+      <span [class]="errorMotivo() ? 'contador field__error' : 'contador field__hint'" aria-live="polite">
+        {{ largoMotivo() }} / {{ maxMotivo }}
+      </span>
+    </div>
+  </div>
+
+  <div class="acciones-reserva">
+    <button type="button" class="btn btn--secundario" [disabled]="procesando()" (click)="descartar()">
+      Cancelar
+    </button>
+    <button type="button" class="btn btn--primary" [disabled]="procesando() || !valido()" (click)="confirmar()">
+      @if (procesando()) { Rechazando… } @else { Confirmar rechazo }
+    </button>
+  </div>
+</div>

@@ -170,6 +170,11 @@ public class GlobalExcepcionHandler {
         return respuesta(404, "Esta cuenta no se encuentra: " + ex.getMessage(), request);
     }
 
+    @ExceptionHandler(ConflictoException.class)
+    public ResponseEntity<ErrorResponse> handleConflicto(ConflictoException ex, HttpServletRequest request) {
+        return respuesta(409, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleIntegridad(DataIntegrityViolationException ex, HttpServletRequest request) {
         log.warn("Violación de integridad en {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
@@ -184,6 +189,14 @@ public class GlobalExcepcionHandler {
         if (ex instanceof DisabledException) mensaje = "Esta cuenta ha sido deshabilitada. Contacte al administrador.";
         else if (ex instanceof LockedException) mensaje = "Esta cuenta se encuentra bloqueada.";
         return respuesta(401, mensaje, request);
+    }
+
+    @ExceptionHandler(CuentaDadaDeBajaException.class)
+    public ResponseEntity<ErrorResponse> handleCuentaDadaDeBaja(CuentaDadaDeBajaException ex, HttpServletRequest request) {
+        ErrorResponse error = new ErrorResponse(403, ex.getMessage());
+        error.setPath(request.getRequestURI());
+        error.setCodigo(CuentaDadaDeBajaException.CODIGO);
+        return ResponseEntity.status(403).body(error);
     }
 
     @ExceptionHandler(AuthenticationException.class)

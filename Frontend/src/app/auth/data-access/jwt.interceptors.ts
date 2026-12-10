@@ -9,6 +9,7 @@ const RUTAS_PUBLICAS = [
   '/auth/refresh',
   '/auth/contrasenia-olvidada',
   '/auth/usuario-olvidado',
+  '/auth/reactivacion',
   '/auth/resetear-contrasenia',
 ];
 

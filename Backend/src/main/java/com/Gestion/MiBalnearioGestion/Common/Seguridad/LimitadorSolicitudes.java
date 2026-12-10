@@ -16,7 +16,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Límite de solicitudes de los endpoints públicos de recuperación de cuenta
- * ("olvidé mi usuario" y "olvidé mi contraseña"), en memoria y con ventanas fijas.
+ * ("olvidé mi usuario" y "olvidé mi contraseña") y de la solicitud de reactivación,
+ * en memoria y con ventanas fijas. La reactivación lleva sus propios contadores (mismos valores):
+ * recibe usuario y contraseña, así que el límite también frena a quien quiera probar contraseñas.
  *
  * - Por IP: suma los dos endpoints (por defecto 5 cada 15 minutos).
  * - Por destino (email o nombre de usuario, en minúsculas): por defecto 3 por hora.
@@ -62,9 +64,18 @@ public class LimitadorSolicitudes {
 
     /** Cuenta una solicitud de recuperación; lanza {@link DemasiadasSolicitudesException} si se pasa. */
     public void verificarRecuperacion(String ip, String destino) {
-        verificar("ip:" + ip, maximoPorIp, ventanaPorIp);
+        verificarPar("", ip, destino);
+    }
+
+    /** Cuenta una solicitud de reactivación (por IP y por nombre de usuario), con contadores propios. */
+    public void verificarReactivacion(String ip, String nombreUsuario) {
+        verificarPar("reactivacion-", ip, nombreUsuario);
+    }
+
+    private void verificarPar(String prefijo, String ip, String destino) {
+        verificar(prefijo + "ip:" + ip, maximoPorIp, ventanaPorIp);
         String normalizado = destino == null ? "" : destino.trim().toLowerCase(Locale.ROOT);
-        verificar("destino:" + normalizado, maximoPorDestino, ventanaPorDestino);
+        verificar(prefijo + "destino:" + normalizado, maximoPorDestino, ventanaPorDestino);
     }
 
     private void verificar(String clave, int maximo, Duration duracion) {
@@ -75,7 +86,7 @@ public class LimitadorSolicitudes {
                         : new Ventana(actual.inicio(), actual.duracion(), actual.cantidad() + 1));
         if (ventana.cantidad() > maximo) {
             long segundos = Math.max(1, Duration.between(ahora, ventana.inicio().plus(duracion)).toSeconds());
-            log.warn("Límite de recuperación superado ({})", clave.startsWith("ip:") ? clave : "destino");
+            log.warn("Límite de solicitudes superado ({})", clave.contains("destino:") ? "destino" : clave);
             throw new DemasiadasSolicitudesException(segundos);
         }
     }
