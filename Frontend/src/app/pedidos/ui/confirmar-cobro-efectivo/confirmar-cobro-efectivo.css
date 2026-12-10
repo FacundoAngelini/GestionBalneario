@@ -28,10 +28,20 @@
 }
 
 .cobro__lugar,
+.cobro__descuento,
 .cobro__a-cobrar {
   margin: 0;
 }
 
+.cobro__descuento {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
 .cobro__a-cobrar {
   font-size: 1.1rem;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espacio-3);
 }

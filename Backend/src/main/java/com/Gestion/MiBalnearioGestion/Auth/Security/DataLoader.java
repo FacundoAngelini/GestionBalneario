@@ -135,17 +135,18 @@ public class DataLoader implements CommandLineRunner {
             sectorSalon = sectorRepository.findByNombreIgnoreCase("Salon")
                     .orElseGet(() -> sectorRepository.save(
                             SectorEntity.builder().nombre("Salon").build()));
-            // mesas del salón: de la 1 a la 50 (las que ya existan no se tocan)
-            for (int n = 1; n <= 50; n++) {
-                if (mesaRepositorio.findByNumero(n).isEmpty()) {
-                    mesaRepositorio.save(MesaEntity.builder()
-                            .nombre("Mesa " + n)
-                            .esReservable(false)
-                            .sector(sectorSalon)
-                            .numero(n)
-                            .capacidad(4)
-                            .build());
-                }
+        }
+
+        // mesas del salón: de la 1 a la 50 (las que ya existan no se tocan)
+        for (int n = 1; n <= 50; n++) {
+            if (mesaRepositorio.findByNumero(n).isEmpty()) {
+                mesaRepositorio.save(MesaEntity.builder()
+                        .nombre("Mesa " + n)
+                        .esReservable(false)
+                        .sector(sectorSalon)
+                        .numero(n)
+                        .capacidad(4)
+                        .build());
             }
         }
 

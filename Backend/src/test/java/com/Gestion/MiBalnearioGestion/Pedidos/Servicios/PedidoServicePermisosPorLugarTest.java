@@ -130,7 +130,7 @@ class PedidoServicePermisosPorLugarTest {
         PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
         pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
         pedido.setEstadoCocina(EEstadoCocina.LISTO);
-        when(pedidoRepository.findByPublicId(id)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
         // Ejecuta y verifica: marcarlo ENTREGADO lanza "acceso denegado" (403)
         assertThrows(AccessDeniedException.class,
                 () -> pedidoService.cambiarEstadoCocina(id, EEstadoCocina.ENTREGADO));

@@ -34,6 +34,14 @@ describe('CobroPedidoService', () => {
     req.flush({});
   });
 
+  it('pide al servidor la cotización de efectivo sin enviar importes', () => {
+    servicio.cotizarEfectivo('p1').subscribe();
+    const req = http.expectOne(`${URL}/p1/cotizacion-efectivo`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.body).toBeNull();
+    req.flush({ subtotal: 1000, descuentoPorcentaje: 10, descuentoMonto: 100, total: 900 });
+  });
+
   it('pide el ticket para reimprimir', () => {
     servicio.ticket('p1').subscribe();
     const req = http.expectOne(`${URL}/p1/ticket`);

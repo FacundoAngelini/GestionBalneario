@@ -8,6 +8,7 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +23,14 @@ import java.util.UUID;
 @Repository
 public interface IPedidoRepository extends JpaRepository<PedidoEntity, Long>, JpaSpecificationExecutor<PedidoEntity> {
     Optional<PedidoEntity> findByPublicId(UUID publicId);
+
+    @EntityGraph(attributePaths = "pedido")
+    List<PedidoLugarEntity> findByTipoPedidoAndEstadoPedidoOrderByFechaCreacionDesc(
+            ETipoPedido tipoPedido, EEstadoPedido estadoPedido);
+
+    @EntityGraph(attributePaths = {"detallePedidos", "detallePedidos.producto"})
+    List<PedidoEntity> findByTipoPedidoAndEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
+            ETipoPedido tipoPedido, EEstadoCocina estadoCocina, EEstadoPedido estadoExcluido);
 
     // Lee y bloquea la fila del pedido hasta el fin de la transacción (6C.3).
     // Usarlo como primera lectura del pedido en la transacción: si ya estaba cargado, se devuelve la copia en memoria.

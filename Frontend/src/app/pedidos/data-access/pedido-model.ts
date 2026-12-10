@@ -148,6 +148,22 @@ export interface Mesa {
   capacidad: number;
 }
 
+/** Estado de cuenta de una mesa, calculado y filtrado por el backend. */
+export interface EstadoMesa {
+  mesaPublicId: string;
+  numero: number;
+  cuentaPublicId: string | null;
+  cuentaCerrada: boolean;
+}
+
+/** Cotización autoritativa del cobro en efectivo; ningún importe se envía al cobrar. */
+export interface CotizacionEfectivo {
+  subtotal: number;
+  descuentoPorcentaje: number;
+  descuentoMonto: number;
+  total: number;
+}
+
 /** Ticket de pago dentro de PagoDTO (TicketDTO). */
 export interface TicketPago {
   publicId: string;

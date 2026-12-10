@@ -1,8 +1,10 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Servicios.Interfaces;
 
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoPresencialResponse;
+import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.CotizacionEfectivoDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoResponse;
+import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.EstadoMesaDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoLugarDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoResponse;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.TicketPedidoDTO;
@@ -19,6 +21,7 @@ public interface IPedidoService {
     PedidoResponse buscarPorPublicId(UUID publicId);
     List<PedidoResponse> buscarTodos(ETipoPedido tipoPedido, EEstadoPedido estadoPedido, LocalDate fecha);
     PedidoResponse crearPedidoMesa(PedidoLugarDTO dto);
+    PedidoResponse abrirCuentaMesa(UUID mesaPublicId);
     DetallePedidoResponse agregarDetalleAMesa(UUID pedidoPublicId, DetallePedidoRequest request);
     void cancelarPedido(UUID publicId);
     void cancelarPedidoPagadoConReembolso(UUID pedidoPublicId, String motivo);
@@ -27,14 +30,18 @@ public interface IPedidoService {
     PedidoPresencialResponse crearPedidoLugarPresencial(PedidoLugarDTO dto);
     PedidoResponse cambiarEstadoCocina(UUID publicId, EEstadoCocina nuevo);
     List<PedidoResponse> listarCocina();
+    List<PedidoResponse> listarPedidosMesaListos();
+    List<EstadoMesaDTO> listarEstadoMesas();
     List<PedidoResponse> listarReparto();
     // Cuenta de mesa
     PedidoResponse buscarCuentaDeMesa(int numeroMesa);
     PedidoResponse cerrarCuentaMesa(UUID pedidoPublicId);
+    void liberarMesa(UUID pedidoPublicId);
     PedidoResponse reabrirCuentaMesa(UUID pedidoPublicId);
     List<PedidoResponse> historialDeMesa(int numeroMesa, LocalDate fecha);
     TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago);
     // Cobro en efectivo de cualquier pedido (6C.3)
     TicketPedidoDTO cobrarEfectivo(UUID pedidoPublicId);
+    CotizacionEfectivoDTO cotizarEfectivo(UUID pedidoPublicId);
     TicketPedidoDTO ticketDePedido(UUID pedidoPublicId);
 }

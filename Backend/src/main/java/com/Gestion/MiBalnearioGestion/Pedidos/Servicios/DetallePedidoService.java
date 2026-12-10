@@ -1,6 +1,7 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Servicios;
 
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoEstadoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
@@ -10,6 +11,7 @@ import org.hibernate.Hibernate;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IDetallePedidoRepository;
+import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import com.Gestion.MiBalnearioGestion.Pedidos.Servicios.Interfaces.IDetallePedidoService;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
 import com.Gestion.MiBalnearioGestion.Productos.Repository.ProductoRepository;
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class DetallePedidoService implements IDetallePedidoService {
 
     private final IDetallePedidoRepository detallePedidoRepository;
+    private final IPedidoRepository pedidoRepository;
     private final ProductoRepository productoRepository;
     private final AlcancePedidos alcancePedidos;
 
@@ -58,6 +61,10 @@ public class DetallePedidoService implements IDetallePedidoService {
 
         // La relación puede venir como proxy: se desenvuelve para poder preguntar el tipo real
         PedidoEntity pedido = (PedidoEntity) Hibernate.unproxy(detalle.getPedido());
+        UUID pedidoPublicId = pedido.getPublicId();
+        pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException(
+                        "Pedido no encontrado", pedidoPublicId.toString()));
         alcancePedidos.verificar(pedido);
 
         // Solo se quitan productos de una mesa sin cobrar y con la cuenta abierta
@@ -67,10 +74,10 @@ public class DetallePedidoService implements IDetallePedidoService {
                     "Solo se quitan productos de un pedido de mesa. Para carpa o sombrilla, cancelá el pedido y cargalo de nuevo", "DetallesPedidoEntity");
         }
         if (pedido instanceof PedidoLugarEntity lugar && lugar.isCuentaCerrada()) {
-            throw new DatosInvalidoException("La cuenta de la mesa está cerrada. No se pueden quitar productos", "DetallesPedidoEntity");
+            throw new ConflictoEstadoException("La cuenta de la mesa está cerrada. No se pueden quitar productos.");
         }
         if (pedido.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO) {
-            throw new DatosInvalidoException("La mesa ya fue cobrada o cancelada. No se pueden quitar productos", "DetallesPedidoEntity");
+            throw new ConflictoEstadoException("La mesa ya fue cobrada o cancelada. No se pueden quitar productos.");
         }
 
         pedido.getDetallePedidos().remove(detalle);

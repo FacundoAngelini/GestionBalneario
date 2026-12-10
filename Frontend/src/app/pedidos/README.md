@@ -73,6 +73,8 @@ cancelarPagado(id, motivo): Observable<void>                        // pagado: q
 **`CuentaMesaService`**
 ```ts
 listarMesas(): Observable<Mesa[]>                                   // GET /recursos-mesas
+listarEstados(): Observable<EstadoMesa[]>                           // GET /pedidos/mesas (estado calculado en servidor)
+abrirCuenta(mesaPublicId): Observable<Pedido>                        // POST /pedidos/mesa/{mesaPublicId}/cuenta
 cuentaAbierta(numero): Observable<Pedido>                           // 404 = la mesa no tiene cuenta abierta
 cerrarCuenta(id) / reabrirCuenta(id): Observable<Pedido>
 historial(numero, fecha?): Observable<Pedido[]>
@@ -82,8 +84,14 @@ historial(numero, fecha?): Observable<Pedido[]>
 ```ts
 cobrarMesa(id, metodo: MetodoCobroPedido): Observable<TicketPedido> // exige la cuenta cerrada
 cobrarEfectivo(id): Observable<TicketPedido>                         // 409 si ya está cobrado
+cotizarEfectivo(id): Observable<CotizacionEfectivo>                  // cotización autoritativa del servidor
 ticket(id): Observable<TicketPedido>                                 // reimprimir
 pagoDelPedido(id): Observable<PagoPedido>                            // GET /pagos/pedido/{id}
+```
+
+**`PedidoService`**
+```ts
+pedidosMesaListos(): Observable<Pedido[]>                            // GET /pedidos/mesas/pedidos-listos
 ```
 
 ## Errores (`data-access/errores-pedido.ts`)
@@ -122,7 +130,7 @@ actualizacionPeriodica<T>(fuente: () => Observable<T>, { intervaloMs, activa?: S
 | `SelectorProductos` | `<app-selector-productos [productos]="lista" [(seleccion)]="seleccion" [deshabilitado]="false" />`. La lista la elige la pantalla: `ProductoService.disponibles()` para el cliente, `ProductoService.listar()` para el personal. `aDetallesRequest(seleccion)` arma `pedidos` para el backend. |
 | `ResumenCuenta` | `<app-resumen-cuenta [lineas]="lineasDePedido(p)" [total]="p.total" [editable]="!p.cuentaCerrada" [quitando]="clave" (quitar)="quitar($event)" />`. Con una selección: `lineasDeSeleccion(sel)` y sin `total`, que se suma solo (`totalDeLineas`). Al quitar emite el publicId del detalle. |
 | `TicketPedidoVista` | `<app-ticket-pedido [ticket]="t" />`. El botón "Imprimir" usa `window.print()`. Va dentro de la página, nunca en un diálogo, porque la impresión los oculta. Lo que no deba imprimirse lleva `class="no-imprimir"`. |
-| `CobroEfectivo` (servicio) y `ConfirmarCobroEfectivo` (diálogo) | `const ticket = await cobroEfectivo.cobrar(pedido, descuentoPorcentaje?)`. Confirma, cobra, muestra el error si falla y devuelve `TicketPedido \| null`. Con `null`, recargá la lista. |
+| `CobroEfectivo` (servicio) y `ConfirmarCobroEfectivo` (diálogo) | `const ticket = await cobroEfectivo.cobrar(pedido)`. Primero pide la cotización al servidor, confirma y cobra sin enviar importes; devuelve `TicketPedido \| null`. Con `null`, recargá la lista. |
 
 Ejemplo, lista de cocina:
 ```ts
@@ -158,7 +166,8 @@ protected async cobrar(p: Pedido): Promise<void> {
 - **Alcance por lugar:** el mozo opera solo mesas y el repartidor solo carpas y sombrillas. Fuera de eso, 403.
 - **Paga al entregar:** se cobra (`cobrarEfectivo`) antes de marcarlo entregado; si no, 400.
 - **Cuenta de mesa:** se agregan o quitan productos solo con la cuenta abierta y sin cobrar. Se cobra solo con la cuenta cerrada. Un pedido de carpa o sombrilla no se edita: se cancela y se carga de nuevo.
-- **Descuento por efectivo:** lo pone el backend. Ningún cobro manda porcentaje ni monto. Cajero, mozo y repartidor no pueden leerlo (`GET /configuracion/pagos`), así que el diálogo de cobro avisa que el total final sale en el ticket.
+- **Descuento por efectivo:** lo calcula el backend. La cotización (`GET /pedidos/{id}/cotizacion-efectivo`) y el cobro no reciben importes ni porcentajes del cliente; la pantalla muestra el total de la cotización y el ticket confirma el importe aplicado.
+- **Pantalla de mesas:** el resumen `GET /pedidos/mesas` solo incluye mesas 1–50 y sus cuentas pendientes; `GET /pedidos/mesas/pedidos-listos` filtra tipo MESA y estado de cocina LISTO en la consulta del servidor.
 - **Errores y confirmaciones:** van en `shared/mensaje-dialog` (`Dialogos`, `ErroresPedido`). Los avisos cortos de éxito, en snackbar, como en Gestión de reservas.
 
 ## Pendientes del backend (detectados en F.0, sin resolver)

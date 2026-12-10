@@ -103,6 +103,13 @@ describe('PedidoService', () => {
     expect(http.expectOne(`${URL}/reparto`).request.method).toBe('GET');
   });
 
+  it('pide únicamente pedidos de mesa listos', () => {
+    servicio.pedidosMesaListos().subscribe();
+    const req = http.expectOne(`${URL}/mesas/pedidos-listos`);
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
   it.each([
     ['marcarPreparando', 'preparando'],
     ['marcarListo', 'listo'],
