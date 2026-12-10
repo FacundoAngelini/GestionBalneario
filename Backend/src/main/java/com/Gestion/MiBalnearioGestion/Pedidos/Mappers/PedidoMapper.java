@@ -52,6 +52,7 @@ public class PedidoMapper implements IMapperDual<PedidoEntity, PedidoRequest, Pe
         return PedidoResponse.builder()
                 .publicId(entity.getPublicId())
                 .fechaPedido(entity.getFechaPedido())
+                .fechaCreacion(entity.getFechaCreacion())
                 .tipoPedido(entity.getTipoPedido())
                 .estadoPedido(entity.getEstadoPedido())
                 .detalles(mapearDetalles(entity.getDetallePedidos()))

@@ -168,11 +168,12 @@ protected async cobrar(p: Pedido): Promise<void> {
 - **Cuenta de mesa:** se agregan o quitan productos solo con la cuenta abierta y sin cobrar. Se cobra solo con la cuenta cerrada. Un pedido de carpa o sombrilla no se edita: se cancela y se carga de nuevo.
 - **Descuento por efectivo:** lo calcula el backend. La cotización (`GET /pedidos/{id}/cotizacion-efectivo`) y el cobro no reciben importes ni porcentajes del cliente; la pantalla muestra el total de la cotización y el ticket confirma el importe aplicado.
 - **Pantalla de mesas:** el resumen `GET /pedidos/mesas` solo incluye mesas 1–50 y sus cuentas pendientes; `GET /pedidos/mesas/pedidos-listos` filtra tipo MESA y estado de cocina LISTO en la consulta del servidor.
+- **Cocina y reparto:** `GET /pedidos/cocina` va del más antiguo al más nuevo y `GET /pedidos/reparto` excluye mesas en el servidor. `PedidoResponse.fechaCreacion` trae la hora de ingreso. El repartidor solo cobra (cotiza y cobra) pedidos `pagaAlEntregar`; otro pedido da 403.
 - **Errores y confirmaciones:** van en `shared/mensaje-dialog` (`Dialogos`, `ErroresPedido`). Los avisos cortos de éxito, en snackbar, como en Gestión de reservas.
 
 ## Pendientes del backend (detectados en F.0, sin resolver)
 
-1. **`PedidoResponse` no trae la hora:** `fechaPedido` es solo la fecha. Cocina y reparto no pueden mostrar cuánto hace que entró un pedido.
+1. ~~`PedidoResponse` no trae la hora~~ — resuelto: `fechaCreacion`.
 2. **El cliente no tiene un endpoint para listar sus pedidos:** `GET /pedidos` es solo del personal. Lo necesita `feature/mis-pedidos`, también para mostrar sus devoluciones de pedidos.
 3. **El cajero no puede listar carpas ni sombrillas:** `GET /recursos-carpas` y `GET /recursos-sombrillas` son solo de ADMIN, GERENTE y ADMINISTRACION. Lo necesita para el pedido para llevar.
 4. **Seguridad:** `POST /pedidos/lugar/online` toma `clienteId` del body y no verifica `esElPropioCliente`. Tampoco valida que el cliente tenga reservada esa carpa o sombrilla.

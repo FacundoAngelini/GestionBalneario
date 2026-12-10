@@ -678,6 +678,7 @@ public class PedidoService implements IPedidoService {
 
         // Mozo: solo mesas. Repartidor: solo carpas y sombrillas
         alcancePedidos.verificar(pedido);
+        verificarCobroDelRepartidor(pedido);
 
         TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, empleadoLogueado(), MetodoPago.EFECTIVO);
         return armarTicket(ticket, pedido);
@@ -689,7 +690,15 @@ public class PedidoService implements IPedidoService {
         PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
         alcancePedidos.verificar(pedido);
+        verificarCobroDelRepartidor(pedido);
         return pagoPedidoGastronomicoService.cotizarEfectivo(pedido);
+    }
+
+    /** El repartidor solo cobra en la entrega los pedidos que pagan al entregar; el resto lo cobra caja o MP. */
+    private void verificarCobroDelRepartidor(PedidoEntity pedido) {
+        if (tieneRol("ROLE_REPARTIDOR") && alcancePedidos.tiposPermitidos().isPresent() && !esPagaAlEntregar(pedido)) {
+            throw new AccessDeniedException("El repartidor solo cobra los pedidos que pagan al entregar");
+        }
     }
 
     @Transactional(readOnly = true)

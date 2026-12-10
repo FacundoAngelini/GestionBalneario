@@ -31,6 +31,9 @@ public class PedidoResponse {
     @Schema(description = "Fecha en la que se registró y dio de alta el pedido", example = "2026-06-16")
     private LocalDate fechaPedido;
 
+    @Schema(description = "Momento en que se creó el pedido, para ordenar y mostrar la antigüedad en cocina y reparto", example = "2026-12-10T13:22:00")
+    private LocalDateTime fechaCreacion;
+
     @Schema(description = "Modalidad o tipo de pedido registrado", implementation = ETipoPedido.class)
     private ETipoPedido tipoPedido;
 

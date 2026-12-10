@@ -1,4 +1,55 @@
-<section class="pantalla-pedidos">
-  <h1>Reparto</h1>
-  <p class="card vacio">Pantalla en construcción.</p>
+<section class="pantalla-reparto">
+  <header class="encabezado">
+    <div>
+      <h1>Reparto</h1>
+      <p>Pedidos listos para llevar. Se actualiza sola.</p>
+    </div>
+    @if (pedidos.cargando()) { <span role="status">Actualizando…</span> }
+  </header>
+
+  @if (ticket(); as ticketActual) {
+    <section class="ticket-resultado" aria-label="Ticket del pedido cobrado">
+      <app-ticket-pedido [ticket]="ticketActual" />
+      <button type="button" class="btn btn--secundario no-imprimir" (click)="cerrarTicket()">Cerrar ticket</button>
+    </section>
+  }
+
+  @if (pedidos.error()) {
+    <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
+  }
+
+  @if (pedidos.datos(); as lista) {
+    @if (lista.length === 0) {
+      <p class="vacio">No hay pedidos listos para repartir.</p>
+    } @else {
+      <ul class="pedidos">
+        @for (pedido of lista; track pedido.publicId) {
+          @let destino = partirUbicacion(pedido.ubicacion);
+          <li class="pedido" [class.pedido--procesando]="procesando() === pedido.publicId">
+            <div class="destino">
+              <h2>{{ destino.lugar }}</h2>
+              @if (destino.pasillo) { <p class="destino__pasillo">{{ destino.pasillo }}</p> }
+            </div>
+            @if (pedido.clienteNombre) { <p class="cliente">{{ pedido.clienteNombre }}</p> }
+            <ul class="productos">
+              @for (detalle of pedido.detalles; track detalle.publicId) {
+                <li><strong>{{ detalle.cantidad }} ×</strong> {{ detalle.producto.nombre }}</li>
+              }
+            </ul>
+            @if (debeCobrarse(pedido)) {
+              <p class="total">Cobrar al entregar</p>
+              <button type="button" class="btn btn--primary btn--grande"
+                      [disabled]="procesando() !== null" (click)="cobrar(pedido)">Cobrar en efectivo</button>
+            } @else {
+              @if (pedido.pagaAlEntregar) { <p class="total total--pagado">Cobrado</p> }
+              <button type="button" class="btn btn--primary btn--grande"
+                      [disabled]="procesando() !== null" (click)="entregar(pedido)">Marcar entregado</button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  } @else if (pedidos.cargando()) {
+    <p role="status">Cargando pedidos…</p>
+  }
 </section>
