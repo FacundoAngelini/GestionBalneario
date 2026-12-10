@@ -1,4 +1,5 @@
 package com.Gestion.MiBalnearioGestion.Common.MercadoPago;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.AvisoPagoNoProcesableException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.MercadoPagoException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -115,18 +116,39 @@ public class MercadoPagoService {
         }
     }
 
-    /** Consulta un pago en la API de Mercado Pago. Si la API falla, lanza una excepción (el webhook no registra nada). */
+    /**
+     * Consulta un pago en la API de Mercado Pago. Si falla, lanza una excepción y el webhook no registra nada:
+     * <ul>
+     *   <li>{@link AvisoPagoNoProcesableException}: el id no es numérico; reintentar no sirve.</li>
+     *   <li>{@link MercadoPagoException}: cualquier respuesta de error de la API o falla de comunicación; se
+     *       reintenta. Incluye el 404 (el pago puede no estar disponible todavía, o el token ser de otra cuenta)
+     *       y el 400 (el SDK también informa así algunas fallas de red).</li>
+     * </ul>
+     */
     public PagoMP consultarPago(String paymentId) {
+        long id;
         try {
-            Payment payment = new PaymentClient().get(Long.parseLong(paymentId));
+            id = Long.parseLong(paymentId);
+        } catch (NumberFormatException e) {
+            throw new AvisoPagoNoProcesableException("El id del pago de Mercado Pago no es numérico", e);
+        }
+        try {
+            Payment payment = new PaymentClient().get(id);
             return new PagoMP(
                     payment.getId() == null ? paymentId : payment.getId().toString(),
                     payment.getStatus(),
                     payment.getExternalReference(),
                     payment.getTransactionAmount(),
                     payment.getCurrencyId());
-        } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
-            throw new MercadoPagoException("No se pudo consultar el pago " + paymentId + " en Mercado Pago", e);
+        } catch (com.mercadopago.exceptions.MPApiException e) {
+            String motivo = e.getStatusCode() == 404
+                    ? "Mercado Pago no encuentra el pago " + paymentId
+                            + " (404): puede no estar disponible todavía o el token ser de otra cuenta"
+                    : "No se pudo consultar el pago " + paymentId + " en Mercado Pago (código " + e.getStatusCode() + ")";
+            throw new MercadoPagoException(motivo, e);
+        } catch (com.mercadopago.exceptions.MPException e) {
+            throw new MercadoPagoException("No se pudo consultar el pago " + paymentId
+                    + " en Mercado Pago (falla de comunicación: " + e.getMessage() + ")", e);
         }
     }
 

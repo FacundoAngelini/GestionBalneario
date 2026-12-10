@@ -7,6 +7,7 @@ import com.Gestion.MiBalnearioGestion.Empleados.Entities.EEstadoEmpleado;
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EmpleadoEntity;
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EtipoRol;
 import com.Gestion.MiBalnearioGestion.Empleados.Repositorio.EmpleadosRepositorio;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.MercadoPagoException;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService.PagoMP;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
@@ -136,6 +137,33 @@ class PagoServiceWebhookTest {
 
         verify(pagoADevolverRepository, never()).save(any());
         verifyNoInteractions(ticketRepository, notificador, auditoria);
+    }
+
+    @Test
+    void unReintentoDelMismoPagoNoDuplicaElCobroNiElTicketNiElMail() {
+        PagoReservaEntity pago = pagoReserva(EReservaEstado.PENDIENTE, EestadoPago.PENDIENTE);
+        when(mercadoPagoService.consultarPago("555")).thenReturn(aprobado("555", pago.getPublicId(), TOTAL));
+        when(pagoRepository.findByPublicId(pago.getPublicId())).thenReturn(Optional.of(pago));
+        when(pagoRepository.existsByPaymentIdMp("555")).thenAnswer(i -> "555".equals(pago.getPaymentIdMp()));
+        when(ticketRepository.save(any(TicketEntity.class))).thenAnswer(t -> t.getArgument(0));
+
+        pagoService.procesarNotificacionPago("555");
+        pagoService.procesarNotificacionPago("555");
+
+        assertEquals(EReservaEstado.CONFIRMADA, pago.getReserva().getEstadoReserva());
+        verify(pagoRepository, times(1)).save(any());
+        verify(ticketRepository, times(1)).save(any());
+        verify(notificador, times(1)).despuesDelCommit(any(), any());
+        verify(pagoADevolverRepository, never()).save(any());
+    }
+
+    @Test
+    void siFallaLaConsultaElErrorSaleYNoSeRegistraNada() {
+        when(mercadoPagoService.consultarPago("555")).thenThrow(new MercadoPagoException("404", null));
+
+        assertThrows(MercadoPagoException.class, () -> pagoService.procesarNotificacionPago("555"));
+
+        verifyNoInteractions(pagoRepository, pagoADevolverRepository, ticketRepository, notificador, auditoria);
     }
 
     // ---- Pago que coincide ----
