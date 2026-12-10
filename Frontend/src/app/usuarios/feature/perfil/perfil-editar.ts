@@ -141,8 +141,8 @@ export class PerfilEditar implements OnInit {
   protected avisarDni(): void {
     void this.dialogos.avisar(
       'advertencia',
-      'No podés modificar tu DNI',
-      'Tu DNI no se puede cambiar desde esta pantalla. Si necesitás modificarlo, comunicate con Administración.',
+      'No podés modificar tu DNI desde acá',
+      'Para cambiarlo, cancelá la edición y usá "Solicitar cambio de DNI" en tu perfil: vas a tener que subir fotos del frente y del dorso del documento.',
     );
   }
 

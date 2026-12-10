@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.CredencialRe
 import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.*;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.FotoDniSolicitudRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.SolicitudClienteDTO;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosSolicitudEmail;
@@ -52,6 +53,8 @@ class SolicitudClienteServiceTest {
     @Mock private ActorActual actorActual;
     @Mock private Notificador notificador;
     @Mock private EmailService emailService;
+    @Mock private SolicitudCambioDniService cambioDniService;
+    @Mock private FotoDniSolicitudRepository fotoRepository;
 
     @InjectMocks private SolicitudClienteService servicio;
 
@@ -229,6 +232,74 @@ class SolicitudClienteServiceTest {
         when(solicitudRepository.bloquearPorPublicId(SOLICITUD_ID)).thenReturn(Optional.of(solicitud(EEstadoSolicitud.APROBADA)));
         assertThrows(ConflictoException.class, () -> servicio.rechazar(SOLICITUD_ID, "Motivo válido"));
         verifyNoInteractions(notificador, auditoria);
+    }
+
+    // ---- Cambio de DNI (G.3) ----
+
+    @Test
+    void aprobarUnCambioDeDniLoDelegaSinReactivar() {
+        SolicitudClienteEntity solicitud = cambioDni(EEstadoSolicitud.PENDIENTE);
+        when(solicitudRepository.bloquearPorPublicId(SOLICITUD_ID)).thenReturn(Optional.of(solicitud));
+
+        servicio.aprobar(SOLICITUD_ID);
+
+        verify(cambioDniService).aprobar(solicitud);
+        verifyNoInteractions(clienteGestionService);
+    }
+
+    @Test
+    void aprobarUnCambioDeDniYaResueltoEs409() {
+        when(solicitudRepository.bloquearPorPublicId(SOLICITUD_ID)).thenReturn(Optional.of(cambioDni(EEstadoSolicitud.APROBADA)));
+        assertThrows(ConflictoException.class, () -> servicio.aprobar(SOLICITUD_ID));
+        verifyNoInteractions(cambioDniService);
+    }
+
+    @Test
+    void rechazarUnCambioDeDniBorraLasFotosYAvisaConSuMail() {
+        SolicitudClienteEntity solicitud = cambioDni(EEstadoSolicitud.PENDIENTE);
+        when(solicitudRepository.bloquearPorPublicId(SOLICITUD_ID)).thenReturn(Optional.of(solicitud));
+
+        SolicitudClienteDTO dto = servicio.rechazar(SOLICITUD_ID, " La foto no se lee ");
+
+        assertEquals(EEstadoSolicitud.RECHAZADA, solicitud.getEstado());
+        assertEquals(30111222, cliente.getDni(), "el DNI no cambia");
+        assertFalse(dto.tieneFotos());
+        verify(fotoRepository).borrarDeLaSolicitud(1L);
+        verify(auditoria).registrar(cliente, EAccionCliente.SOLICITUD_RECHAZADA,
+                "La foto no se lee", "Solicitud de cambio de DNI rechazada");
+
+        ArgumentCaptor<Runnable> accion = ArgumentCaptor.forClass(Runnable.class);
+        verify(notificador).despuesDelCommit(eq("solicitud de cambio de DNI rechazada"), accion.capture());
+        accion.getValue().run();
+        verify(emailService).solicitudCambioDniRechazada(new DatosSolicitudEmail(
+                "mgomez@example.com", "María", "mgomez", "La foto no se lee"));
+        verify(emailService, never()).solicitudReactivacionRechazada(any());
+    }
+
+    @Test
+    void rechazarUnaReactivacionNoTocaFotos() {
+        when(solicitudRepository.bloquearPorPublicId(SOLICITUD_ID)).thenReturn(Optional.of(solicitud(EEstadoSolicitud.PENDIENTE)));
+        servicio.rechazar(SOLICITUD_ID, "Motivo válido");
+        verifyNoInteractions(fotoRepository);
+    }
+
+    @Test
+    void elListadoMuestraElDniPedidoYFotosSoloMientrasEstaPendiente() {
+        when(solicitudRepository.buscar(any(), any(), any())).thenReturn(java.util.List.of(
+                cambioDni(EEstadoSolicitud.PENDIENTE), cambioDni(EEstadoSolicitud.RECHAZADA), solicitud(EEstadoSolicitud.PENDIENTE)));
+
+        var lista = servicio.listar(null, null);
+
+        assertEquals(30999888, lista.get(0).dniSolicitado());
+        assertTrue(lista.get(0).tieneFotos());
+        assertFalse(lista.get(1).tieneFotos());
+        assertFalse(lista.get(2).tieneFotos());
+        assertNull(lista.get(2).dniSolicitado());
+    }
+
+    private SolicitudClienteEntity cambioDni(EEstadoSolicitud estado) {
+        return SolicitudClienteEntity.builder().id(1L).publicId(SOLICITUD_ID).tipo(ETipoSolicitud.CAMBIO_DNI)
+                .estado(estado).cliente(cliente).fechaSolicitud(LocalDateTime.now()).dniSolicitado(30999888).build();
     }
 
     private SolicitudClienteEntity solicitud(EEstadoSolicitud estado) {

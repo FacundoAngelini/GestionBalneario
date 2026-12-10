@@ -52,7 +52,9 @@ export type AccionCliente =
   | 'BAJA'
   | 'REACTIVADO'
   | 'SOLICITUD_REACTIVACION'
-  | 'SOLICITUD_RECHAZADA';
+  | 'SOLICITUD_RECHAZADA'
+  | 'SOLICITUD_CAMBIO_DNI'
+  | 'DNI_CAMBIADO';
 
 export const ETIQUETA_ACCION_CLIENTE: Record<AccionCliente, string> = {
   ALTA: 'Alta',
@@ -60,7 +62,9 @@ export const ETIQUETA_ACCION_CLIENTE: Record<AccionCliente, string> = {
   BAJA: 'Baja',
   REACTIVADO: 'Reactivación',
   SOLICITUD_REACTIVACION: 'Pidió la reactivación',
-  SOLICITUD_RECHAZADA: 'Reactivación rechazada',
+  SOLICITUD_RECHAZADA: 'Solicitud rechazada',
+  SOLICITUD_CAMBIO_DNI: 'Pidió cambiar el DNI',
+  DNI_CAMBIADO: 'DNI cambiado',
 };
 
 export interface EventoCliente {

@@ -28,6 +28,12 @@ public interface SolicitudClienteRepository extends JpaRepository<SolicitudClien
     long countByCliente_IdAndTipoAndEstadoAndFechaResolucionAfter(
             Long clienteId, ETipoSolicitud tipo, EEstadoSolicitud estado, LocalDateTime desde);
 
+    /** La más nueva de un tipo, para que el cliente vea cómo quedó su última solicitud. */
+    Optional<SolicitudClienteEntity> findFirstByCliente_IdAndTipoOrderByFechaSolicitudDescIdDesc(
+            Long clienteId, ETipoSolicitud tipo);
+
+    Optional<SolicitudClienteEntity> findByPublicId(UUID publicId);
+
     @Query("""
             SELECT s FROM SolicitudClienteEntity s JOIN FETCH s.cliente
             WHERE (:estado IS NULL OR s.estado = :estado) AND (:tipo IS NULL OR s.tipo = :tipo)

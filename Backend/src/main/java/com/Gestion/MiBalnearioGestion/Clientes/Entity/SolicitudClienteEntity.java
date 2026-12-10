@@ -12,8 +12,9 @@ import java.util.UUID;
 
 /**
  * Solicitud de un cliente que revisa el personal (ADMIN, GERENTE o ADMINISTRACION).
- * Hoy solo existe la reactivación de la cuenta; el tipo deja lugar al cambio de DNI,
- * que sumaría sus propios datos (por ejemplo, el DNI pedido) en columnas que admiten null.
+ * Tipos: reactivación de la cuenta (G.2) y cambio de DNI (G.3). Los datos propios de un tipo van en
+ * columnas que admiten null (el DNI pedido y el anterior). Las fotos del DNI están en
+ * {@link FotoDniSolicitudEntity} y se borran al resolver.
  * Una sola pendiente por cliente y tipo: lo garantiza el servicio bloqueando la fila del cliente.
  */
 @Entity
@@ -72,6 +73,14 @@ public class SolicitudClienteEntity {
     /** Motivo del rechazo: el cliente lo recibe por mail. */
     @Column(name = "motivo_rechazo", length = 300)
     private String motivoRechazo;
+
+    /** Cambio de DNI: el número que pide el cliente. */
+    @Column(name = "dni_solicitado")
+    private Integer dniSolicitado;
+
+    /** Cambio de DNI aprobado: el número que tenía el cliente antes del cambio. */
+    @Column(name = "dni_anterior")
+    private Integer dniAnterior;
 
     public boolean estaPendiente() {
         return estado == EEstadoSolicitud.PENDIENTE;

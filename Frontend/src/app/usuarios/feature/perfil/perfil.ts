@@ -16,8 +16,10 @@ import { CambiarUsuario } from './cambiar-usuario';
 import { PerfilEditar } from './perfil-editar';
 import { PerfilEditarEmpleado } from './perfil-editar-empleado';
 import { SolicitarBaja } from './solicitar-baja';
+import { SolicitarCambioDni } from './solicitar-cambio-dni';
+import { SolicitudCambioDni } from '../../data-access/usuario-model';
 
-type ModoPerfil = 'ver' | 'editar' | 'contrasenia' | 'usuario' | 'baja';
+type ModoPerfil = 'ver' | 'editar' | 'contrasenia' | 'usuario' | 'baja' | 'dni';
 
 @Component({
   selector: 'app-perfil',
@@ -31,6 +33,7 @@ type ModoPerfil = 'ver' | 'editar' | 'contrasenia' | 'usuario' | 'baja';
     CambiarUsuario,
     HistorialEmpleado,
     SolicitarBaja,
+    SolicitarCambioDni,
   ],
   templateUrl: './perfil.html',
   styleUrl: './perfil.css',
@@ -50,6 +53,13 @@ export class Perfil {
   protected readonly cliente = computed(() => this.perfil.value()?.cliente ?? null);
   protected readonly empleado = computed(() => this.perfil.value()?.empleado ?? null);
   protected readonly ficha = computed(() => this.cliente() ?? this.empleado());
+
+  /** Última solicitud de cambio de DNI (G.3), solo para un cliente. */
+  protected readonly cambioDni = rxResource({
+    params: () => this.cliente()?.publicId,
+    stream: () => this.usuarioClient.miSolicitudCambioDni(),
+  });
+  protected readonly cambioDniPendiente = computed(() => this.cambioDni.value()?.estado === 'PENDIENTE');
 
   // Un empleado suspendido, de vacaciones o de licencia ve su perfil pero no puede modificarlo
   protected readonly restringido = this.auth.restringido;
@@ -100,6 +110,11 @@ export class Perfil {
 
   protected alGuardar(clienteActualizado: PerfilCliente): void {
     this.perfil.value.update((actual) => (actual ? { ...actual, cliente: clienteActualizado } : actual));
+    this.modo.set('ver');
+  }
+
+  protected alPedirCambioDni(solicitud: SolicitudCambioDni): void {
+    this.cambioDni.value.set(solicitud);
     this.modo.set('ver');
   }
 

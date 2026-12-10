@@ -12,4 +12,18 @@
     <dt>Comentario del cliente</dt>
     <dd>{{ s.comentario || 'Sin comentario' }}</dd>
   }
+  @case ('CAMBIO_DNI') {
+    <dt>DNI pedido</dt>
+    <dd><strong>{{ s.dniSolicitado ?? '—' }}</strong></dd>
+    <dt>Comentario del cliente</dt>
+    <dd>{{ s.comentario || 'Sin comentario' }}</dd>
+    <dt>Fotos del DNI</dt>
+    <dd>
+      @if (s.tieneFotos) {
+        <app-fotos-dni [solicitud]="s" />
+      } @else {
+        Eliminadas al resolver la solicitud
+      }
+    </dd>
+  }
 }

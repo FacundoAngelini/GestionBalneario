@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.CredencialRe
 import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.*;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.FotoDniSolicitudRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.SolicitudClienteDTO;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosSolicitudEmail;
@@ -27,11 +28,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Solicitudes de los clientes (G.2): hoy, la reactivación de una cuenta dada de baja.
+ * Solicitudes de los clientes: reactivación de una cuenta dada de baja (G.2) y cambio de DNI (G.3).
  *
- * Pedirla exige usuario y contraseña. Usuario inexistente y contraseña incorrecta responden
+ * Pedir la reactivación exige usuario y contraseña. Usuario inexistente y contraseña incorrecta responden
  * exactamente lo mismo que el login, así nadie sin las credenciales sabe si la cuenta existe.
- * Aprobar usa la reactivación de la ficha ({@link ClienteGestionService#reactivar}).
+ * Aprobar una reactivación usa la de la ficha ({@link ClienteGestionService#reactivar}); aprobar un cambio
+ * de DNI, {@link SolicitudCambioDniService#aprobar}. Rechazar es común: con motivo, mail y, en un cambio
+ * de DNI, borrado de las fotos en la misma transacción.
  */
 @Service
 @RequiredArgsConstructor
@@ -54,6 +57,8 @@ public class SolicitudClienteService {
     private final ActorActual actorActual;
     private final Notificador notificador;
     private final EmailService emailService;
+    private final SolicitudCambioDniService cambioDniService;
+    private final FotoDniSolicitudRepository fotoRepository;
 
     // ---- Pedido del cliente (público) ----
 
@@ -129,6 +134,11 @@ public class SolicitudClienteService {
     @Transactional
     public SolicitudClienteDTO aprobar(UUID id) {
         SolicitudClienteEntity solicitud = bloquearPendiente(id);
+        if (solicitud.getTipo() == ETipoSolicitud.CAMBIO_DNI) {
+            // Cambia el DNI, deja aprobada la solicitud, borra las fotos, audita y programa el mail
+            cambioDniService.aprobar(solicitud);
+            return aDto(solicitud);
+        }
         ClienteEntity cliente = solicitud.getCliente();
         if (cliente.isEstado()) {
             throw new ConflictoException("El cliente ya está activo. Rechazá la solicitud indicando que ya puede ingresar");
@@ -148,11 +158,19 @@ public class SolicitudClienteService {
         solicitudRepository.save(solicitud);
 
         ClienteEntity cliente = solicitud.getCliente();
-        auditoria.registrar(cliente, EAccionCliente.SOLICITUD_RECHAZADA, texto, "Solicitud de reactivación rechazada");
         DatosSolicitudEmail datos = new DatosSolicitudEmail(
                 cliente.getEmail(), cliente.getNombre(), nombreUsuario(cliente), texto);
-        notificador.despuesDelCommit("solicitud de reactivación rechazada",
-                () -> emailService.solicitudReactivacionRechazada(datos));
+        if (solicitud.getTipo() == ETipoSolicitud.CAMBIO_DNI) {
+            // Las fotos se borran en esta misma transacción: si algo falla, no se resuelve ni se borra nada
+            fotoRepository.borrarDeLaSolicitud(solicitud.getId());
+            auditoria.registrar(cliente, EAccionCliente.SOLICITUD_RECHAZADA, texto, "Solicitud de cambio de DNI rechazada");
+            notificador.despuesDelCommit("solicitud de cambio de DNI rechazada",
+                    () -> emailService.solicitudCambioDniRechazada(datos));
+        } else {
+            auditoria.registrar(cliente, EAccionCliente.SOLICITUD_RECHAZADA, texto, "Solicitud de reactivación rechazada");
+            notificador.despuesDelCommit("solicitud de reactivación rechazada",
+                    () -> emailService.solicitudReactivacionRechazada(datos));
+        }
         return aDto(solicitud);
     }
 
@@ -173,7 +191,9 @@ public class SolicitudClienteService {
         return new SolicitudClienteDTO(
                 s.getPublicId(), s.getTipo(), s.getEstado(), s.getFechaSolicitud(), s.getComentario(),
                 c.getPublicId(), c.getNombre(), c.getApellido(), c.getDni(), c.getEmail(), nombreUsuario(c),
-                c.isEstado(), s.getFechaResolucion(), revisor, s.getMotivoRechazo());
+                c.isEstado(), s.getFechaResolucion(), revisor, s.getMotivoRechazo(), s.getDniSolicitado(),
+                // Las fotos existen solo mientras el cambio de DNI está pendiente: al resolverlo se borran
+                s.getTipo() == ETipoSolicitud.CAMBIO_DNI && s.estaPendiente());
     }
 
     private static String nombreUsuario(ClienteEntity cliente) {

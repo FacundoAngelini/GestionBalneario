@@ -32,6 +32,8 @@ const solicitud = (cambios: Partial<SolicitudCliente> = {}): SolicitudCliente =>
   fechaResolucion: null,
   revisor: null,
   motivoRechazo: null,
+  dniSolicitado: null,
+  tieneFotos: false,
   ...cambios,
 });
 
@@ -75,10 +77,45 @@ describe('Solicitudes', () => {
     expect(texto()).toContain('Rechazar');
   });
 
-  it('con un solo tipo no muestra el filtro por tipo', async () => {
+  it('con reactivación y cambio de DNI muestra el filtro por tipo', async () => {
     pedidoDeLista().flush([solicitud()]);
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('[aria-label="Tipo de solicitud"]')).toBeNull();
+    const filtro = fixture.nativeElement.querySelector('[aria-label="Tipo de solicitud"]') as HTMLElement;
+    expect(filtro).not.toBeNull();
+    expect(filtro.textContent).toContain('Reactivación de cuenta (1)');
+    expect(filtro.textContent).toContain('Cambio de DNI (0)');
+  });
+
+  it('un cambio de DNI pendiente muestra el DNI actual, el pedido y el botón de las fotos', async () => {
+    pedidoDeLista().flush([solicitud({ tipo: 'CAMBIO_DNI', clienteActivo: true, dniSolicitado: 30999888, tieneFotos: true, comentario: null })]);
+    await fixture.whenStable();
+
+    expect(texto()).toContain('Cambio de DNI · María Gómez');
+    expect(texto()).toContain('DNI actual');
+    expect(texto()).toContain('30111222');
+    expect(texto()).toContain('30999888');
+    expect(texto()).toContain('Ver fotos');
+    // Las fotos no se piden hasta que alguien las quiere ver
+    http.expectNone((r) => r.url.includes('/fotos/'));
+  });
+
+  it('un cambio de DNI resuelto avisa que las fotos se borraron', async () => {
+    pedidoDeLista().flush([]);
+    prueba.verEstado('APROBADA');
+    pedidoDeLista().flush([solicitud({ tipo: 'CAMBIO_DNI', estado: 'APROBADA', dniSolicitado: 30999888, tieneFotos: false })]);
+    await fixture.whenStable();
+    expect(texto()).toContain('Eliminadas al resolver la solicitud');
+    expect(texto()).not.toContain('Ver fotos');
+  });
+
+  it('aprobar un cambio de DNI confirma con el número viejo y el nuevo', async () => {
+    const s = solicitud({ tipo: 'CAMBIO_DNI', dniSolicitado: 30999888, tieneFotos: true });
+    pedidoDeLista().flush([s]);
+    await prueba.aprobar(s);
+
+    expect(confirmar.mock.calls[0][1]).toContain('pasa de 30111222 a 30999888');
+    http.expectOne(`${URL}/s1/aprobar`).flush(solicitud({ tipo: 'CAMBIO_DNI', estado: 'APROBADA' }));
+    expect(prueba.solicitudes()).toEqual([]);
   });
 
   it('sin pendientes lo avisa', async () => {

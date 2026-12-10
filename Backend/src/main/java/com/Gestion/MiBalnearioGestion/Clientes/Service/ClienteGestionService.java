@@ -12,6 +12,7 @@ import com.Gestion.MiBalnearioGestion.Clientes.Entity.EAccionCliente;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.EEstadoSolicitud;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ETipoSolicitud;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.FotoDniSolicitudRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Mapper.ClienteMapper;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.*;
@@ -63,6 +64,10 @@ public class ClienteGestionService {
     private final EmailService emailService;
     private final SolicitudClienteRepository solicitudRepository;
     private final ActorActual actorActual;
+    private final FotoDniSolicitudRepository fotoDniRepository;
+
+    /** Motivo con el que se cierra un cambio de DNI pendiente cuando la cuenta se da de baja (G.3). */
+    static final String MOTIVO_CAMBIO_DNI_POR_BAJA = "La cuenta se dio de baja";
 
     @Transactional(readOnly = true)
     public List<ClienteResponse> listar(String texto, Boolean activo) {
@@ -227,8 +232,24 @@ public class ClienteGestionService {
         usuarioService.desactivarCuenta(cliente.getUsuario());
         auditoria.registrar(cliente, EAccionCliente.BAJA, motivo,
                 propia ? "Baja pedida por el cliente" : "Baja realizada por el personal");
+        cerrarCambioDniPendiente(cliente);
         DatosCuentaClienteEmail datos = datosEmail(cliente);
         notificador.despuesDelCommit("cuenta de cliente dada de baja", () -> emailService.cuentaDadaDeBaja(datos, propia));
+    }
+
+    /**
+     * Un cambio de DNI pendiente no sigue abierto en una cuenta de baja: queda rechazado y sus fotos se borran
+     * en esta transacción. Sin mail propio: el cliente ya recibe el de la baja.
+     */
+    private void cerrarCambioDniPendiente(ClienteEntity cliente) {
+        solicitudRepository.findFirstByCliente_IdAndTipoAndEstado(
+                        cliente.getId(), ETipoSolicitud.CAMBIO_DNI, EEstadoSolicitud.PENDIENTE)
+                .ifPresent(solicitud -> {
+                    ActorActual.Actor actor = actorActual.obtener();
+                    solicitud.resolver(EEstadoSolicitud.RECHAZADA, actor.usuario(), actor.empleado(), MOTIVO_CAMBIO_DNI_POR_BAJA);
+                    solicitudRepository.save(solicitud);
+                    fotoDniRepository.borrarDeLaSolicitud(solicitud.getId());
+                });
     }
 
     /** Datos planos, armados dentro de la transacción: el hilo del mail no lee relaciones perezosas. */

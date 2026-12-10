@@ -17,7 +17,7 @@ import java.util.Properties;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Mail de solicitud de reactivación rechazada (G.2), sin SMTP real. */
+/** Mails de solicitudes: reactivación rechazada (G.2) y cambio de DNI aprobado o rechazado (G.3), sin SMTP real. */
 class EmailServiceSolicitudTest {
 
     private JavaMailSender mailSender;
@@ -47,6 +47,38 @@ class EmailServiceSolicitudTest {
         assertTrue(contenido.contains("mgomez.2026"));
         assertTrue(contenido.contains("Motivo: Deuda <pendiente>"), "texto plano con el motivo");
         assertTrue(contenido.contains("Deuda &lt;pendiente&gt;"), "en el HTML el motivo va escapado");
+    }
+
+    @Test
+    void cambioDeDniAprobadoNoIncluyeElNumero() throws Exception {
+        DatosSolicitudEmail datos = new DatosSolicitudEmail("mgomez@example.com", "María", "mgomez.2026", null);
+
+        assertFalse(emailService.cambioDniAprobado(datos).isCompletedExceptionally());
+
+        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(captor.capture());
+        MimeMessage mensaje = captor.getValue();
+        assertEquals("mgomez@example.com", mensaje.getRecipients(Message.RecipientType.TO)[0].toString());
+        assertEquals("Actualizamos tu DNI", mensaje.getSubject());
+        String contenido = texto(mensaje);
+        assertTrue(contenido.contains("mgomez.2026"));
+        assertTrue(contenido.contains("fotos que enviaste ya fueron eliminadas"));
+        assertFalse(contenido.contains("Motivo"));
+    }
+
+    @Test
+    void cambioDeDniRechazadoLlegaConElMotivo() throws Exception {
+        DatosSolicitudEmail datos = new DatosSolicitudEmail("mgomez@example.com", "María", "mgomez.2026", "Foto <borrosa>");
+
+        assertFalse(emailService.solicitudCambioDniRechazada(datos).isCompletedExceptionally());
+
+        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(captor.capture());
+        MimeMessage mensaje = captor.getValue();
+        assertEquals("Tu solicitud de cambio de DNI no fue aceptada", mensaje.getSubject());
+        String contenido = texto(mensaje);
+        assertTrue(contenido.contains("Motivo: Foto <borrosa>"), "texto plano con el motivo");
+        assertTrue(contenido.contains("Foto &lt;borrosa&gt;"), "en el HTML el motivo va escapado");
     }
 
     private static String texto(Part parte) throws Exception {

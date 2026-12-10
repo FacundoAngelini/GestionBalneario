@@ -1001,6 +1001,70 @@ public class EmailService {
         );
     }
 
+    /** Cambio de DNI aprobado (G.3). No incluye el número: el cliente lo ve en su perfil. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cambioDniAprobado(DatosSolicitudEmail d) {
+        String advertencia = "Si no pediste este cambio, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de cambio de DNI aprobado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Actualizamos tu DNI",
+                        "Revisamos tu pedido para cambiar el DNI.",
+                        "Cambio de DNI aprobado",
+                        "Tu cuenta ya tiene el DNI nuevo.",
+                        "Hola, " + d.nombre() + ".",
+                        "Revisamos tu pedido y actualizamos el DNI de tu cuenta. Podés verlo en tu perfil. "
+                                + "Las fotos que enviaste ya fueron eliminadas.",
+                        List.of(new EmailHtml.Dato("Usuario", d.nombreUsuario())),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Revisamos tu pedido y actualizamos el DNI de tu cuenta. Podés verlo en tu perfil. "
+                                + "Las fotos que enviaste ya fueron eliminadas.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /** Solicitud de cambio de DNI rechazada (G.3). El motivo lo escribió el personal para el cliente. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> solicitudCambioDniRechazada(DatosSolicitudEmail d) {
+        String advertencia = "Podés enviar una nueva solicitud desde tu perfil. Si tenés dudas, comunicate con el balneario.";
+
+        return ejecutarEmail(
+                d.email(),
+                "de cambio de DNI rechazado",
+                () -> enviarPlantilla(
+                        d.email(),
+                        "Tu solicitud de cambio de DNI no fue aceptada",
+                        "Revisamos tu pedido para cambiar el DNI.",
+                        "Solicitud no aceptada",
+                        "Tu DNI sigue sin cambios.",
+                        "Hola, " + d.nombre() + ".",
+                        "Revisamos tu pedido para cambiar el DNI y no pudimos aceptarlo. "
+                                + "Las fotos que enviaste ya fueron eliminadas.",
+                        List.of(
+                                new EmailHtml.Dato("Usuario", d.nombreUsuario()),
+                                new EmailHtml.Dato("Motivo", d.motivo())
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + d.nombre() + ".\n\n"
+                                + "Revisamos tu pedido para cambiar el DNI y no pudimos aceptarlo. "
+                                + "Las fotos que enviaste ya fueron eliminadas.\n\n"
+                                + "Usuario: " + d.nombreUsuario() + "\n"
+                                + "Motivo: " + d.motivo() + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
     // =========================================================
     // OLVIDÉ MI USUARIO
     // =========================================================

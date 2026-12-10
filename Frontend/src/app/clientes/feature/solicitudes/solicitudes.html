@@ -7,7 +7,8 @@
   </header>
 
   <p class="solicitudes__ayuda">
-    Pedidos que hacen los clientes desde la pantalla de ingreso. Al aprobar o rechazar, el cliente recibe un mail.
+    Pedidos que hacen los clientes: la reactivación, desde la pantalla de ingreso; el cambio de DNI, desde su perfil.
+    Al aprobar o rechazar, el cliente recibe un mail. Las fotos del DNI se borran al resolver la solicitud.
   </p>
 
   <div class="vistas" role="group" aria-label="Estado de la solicitud">
@@ -62,7 +63,7 @@
           <dl class="datos">
             <dt>Usuario</dt>
             <dd>{{ s.nombreUsuario ?? '—' }}</dd>
-            <dt>DNI</dt>
+            <dt>{{ s.tipo === 'CAMBIO_DNI' ? 'DNI actual' : 'DNI' }}</dt>
             <dd>{{ s.dni }}</dd>
             <dt>Email</dt>
             <dd class="dato-largo">{{ s.email }}</dd>
