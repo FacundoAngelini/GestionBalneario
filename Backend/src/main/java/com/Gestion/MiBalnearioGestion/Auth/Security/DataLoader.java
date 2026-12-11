@@ -178,8 +178,11 @@ public class DataLoader implements CommandLineRunner {
             log.info("Admin supremo creado: admin_supremo");
         }
 
-        // hacemos un gerente de prueba para que al probar sea mas facil
-        if (!credentialsRepository.existsByNombreUsuario("gerente_prueba")) {
+        // Gerente de prueba, para que al probar sea más fácil: solo si se pide con SEED_GERENTE_PASSWORD.
+        // En producción se deja sin definir.
+        if (seedGerentePassword == null || seedGerentePassword.isBlank()) {
+            log.info("SEED_GERENTE_PASSWORD sin valor: no se crea la cuenta gerente_prueba.");
+        } else if (!credentialsRepository.existsByNombreUsuario("gerente_prueba")) {
             UsuarioEntity usuarioGerente = new UsuarioEntity();
             usuarioGerente = usuarioRepository.save(usuarioGerente);
 

@@ -44,7 +44,9 @@ class RespuestasErrorSeguridadTest {
     void filtroJwtConTokenInvalido() throws Exception {
         TokenRevocadoServicio tokenRevocado = mock(TokenRevocadoServicio.class);
         when(tokenRevocado.estaRevocado("token")).thenReturn(true);
-        JwtAuthenticationFilter filtro = new JwtAuthenticationFilter(mock(JwtService.class), tokenRevocado);
+        JwtService jwtService = mock(JwtService.class);
+        when(jwtService.esTokenDeAcceso("token")).thenReturn(true);
+        JwtAuthenticationFilter filtro = new JwtAuthenticationFilter(jwtService, tokenRevocado);
         MockHttpServletRequest request = new MockHttpServletRequest("GET", URI_MALICIOSA);
         request.addHeader("Authorization", "Bearer token");
         MockHttpServletResponse respuesta = new MockHttpServletResponse();

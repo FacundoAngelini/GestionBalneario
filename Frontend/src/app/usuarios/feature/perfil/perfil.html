@@ -148,7 +148,7 @@
       @if (modo() === 'contrasenia' && puedeModificar()) {
         <section aria-labelledby="titulo-contrasenia">
           <h3 id="titulo-contrasenia" class="seccion-titulo">Cambiar contraseña</h3>
-          <app-cambiar-contrasenia (cambiada)="modo.set('ver')" (cancelada)="modo.set('ver')" />
+          <app-cambiar-contrasenia (cancelada)="modo.set('ver')" />
         </section>
       }
 

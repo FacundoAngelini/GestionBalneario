@@ -165,7 +165,7 @@ El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activ
 ### Configuración Inicial
 1. Copiar `.envExample` como `.env` en la raíz y completar los valores. Docker Compose lo lee; **Spring Boot no**: al ejecutar el backend por separado, las mismas variables van en la configuración de ejecución o en el entorno. El `.env` nunca se sube al repositorio.
 2. `JWT_SECRET` tiene que ser aleatorio y de al menos 32 bytes (`openssl rand -base64 48`): con uno vacío, corto o de ejemplo el backend no arranca. Tampoco arranca sin las variables de Cloudinary.
-3. En el primer arranque, el `DataLoader` crea roles, permisos, sectores, temporada, las mesas y las cuentas de administrador y gerente. Sus contraseñas salen de `SEED_ADMIN_PASSWORD` y `SEED_GERENTE_PASSWORD`: no hay credenciales por defecto.
+3. En el primer arranque, el `DataLoader` crea roles, permisos, sectores, temporada, las mesas y la cuenta de administrador (`admin_supremo`), con la contraseña de `SEED_ADMIN_PASSWORD`, que es obligatoria. `SEED_GERENTE_PASSWORD` es opcional: solo si tiene valor se crea también la cuenta de desarrollo `gerente_prueba`; en producción se deja vacía. No hay credenciales por defecto.
 
 ### Opción 1: Desarrollo (base en Docker, backend y frontend por separado)
 

@@ -98,7 +98,7 @@ public class ClienteController {
 
     @PatchMapping("/{id}/contrasenia")
     @PreAuthorize("@securityService.esElPropioCliente(#id)")
-    @Operation(summary = "Actualizar contraseña del cliente", description = "Operación crítica y privada. Permite al cliente autenticado renovar su clave de seguridad personal. Por motivos de privacidad, el personal administrativo no tiene acceso a este endpoint.")
+    @Operation(summary = "Actualizar contraseña del cliente", description = "Operación crítica y privada. Permite al cliente autenticado renovar su clave de seguridad personal. Por motivos de privacidad, el personal administrativo no tiene acceso a este endpoint. Cierra todas las sesiones de la cuenta: después del cambio hay que volver a iniciar sesión.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Contraseña modificada con éxito (Sin contenido)", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - No es el titular legítimo de la cuenta", content = @Content)

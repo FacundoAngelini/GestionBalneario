@@ -29,9 +29,10 @@ spring:
           auth: true
           starttls:
             enable: true
-          connectiontimeout: 5000
-          timeout: 5000
-          writetimeout: 5000
+          # Tiempos máximos en milisegundos. Los aplica EmailConfig, que arma el JavaMailSender.
+          connectiontimeout: ${MAIL_CONNECTION_TIMEOUT_MS:5000}
+          timeout: ${MAIL_READ_TIMEOUT_MS:10000}
+          writetimeout: ${MAIL_WRITE_TIMEOUT_MS:10000}
 
   # Imágenes: hasta 5 MB por archivo (el request deja margen para las otras partes del formulario).
   servlet:
@@ -99,7 +100,8 @@ app:
 
   seed:
     admin-password: ${SEED_ADMIN_PASSWORD}
-    gerente-password: ${SEED_GERENTE_PASSWORD}
+    # Opcional: sin valor no se crea la cuenta gerente_prueba (DataLoader)
+    gerente-password: ${SEED_GERENTE_PASSWORD:}
 
 # Nivel del log de Spring Security: INFO por defecto. Para depurar, LOG_LEVEL_SECURITY=DEBUG en la configuración de ejecución.
 logging:

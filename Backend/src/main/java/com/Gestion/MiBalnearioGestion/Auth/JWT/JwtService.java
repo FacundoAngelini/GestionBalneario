@@ -26,6 +26,12 @@ import java.util.stream.Collectors;
 @Service
 public class JwtService {
 
+    /** Para qué sirve el token: el filtro solo acepta "access" y POST /auth/refresh solo "refresh". */
+    private static final String CLAIM_TIPO = "type";
+    private static final String TIPO_ACCESO = "access";
+    private static final String TIPO_REFRESH = "refresh";
+    private static final String CLAIM_PUBLIC_ID = "publicId";
+
     @Value("${jwt.refresh-expiration}")
     private long refreshTokenExpiration;
 
@@ -51,6 +57,24 @@ public class JwtService {
         return extractClaim(token, Claims::getIssuedAt);
     }
 
+    /** ID público del cliente o empleado; null en una cuenta sin ficha (admin_supremo). */
+    public String extractPublicId(String token) {
+        return extractClaim(token, claims -> claims.get(CLAIM_PUBLIC_ID, String.class));
+    }
+
+    /** Un token sin tipo (emitido antes de E.3b) no es de acceso: el usuario vuelve a iniciar sesión. */
+    public boolean esTokenDeAcceso(String token) {
+        return TIPO_ACCESO.equals(extractTipo(token));
+    }
+
+    public boolean esRefreshToken(String token) {
+        return TIPO_REFRESH.equals(extractTipo(token));
+    }
+
+    private String extractTipo(String token) {
+        return extractClaim(token, claims -> claims.get(CLAIM_TIPO, String.class));
+    }
+
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
 
@@ -62,10 +86,10 @@ public class JwtService {
         if (userDetails instanceof CredencialEntity credencial && credencial.getUsuario() != null) {
             UsuarioEntity usuario = credencial.getUsuario();
             if (usuario.getCliente() != null) {
-                claims.put("publicId", usuario.getCliente().getPublicId().toString());
+                claims.put(CLAIM_PUBLIC_ID, usuario.getCliente().getPublicId().toString());
             } else if (usuario.getEmpleado() != null) {
                 EmpleadoEntity empleado = usuario.getEmpleado();
-                claims.put("publicId", empleado.getPublicId().toString());
+                claims.put(CLAIM_PUBLIC_ID, empleado.getPublicId().toString());
                 claims.put("estadoEmpleado", empleado.getEstadoEmpleado().name());
                 // Suspendido, de vacaciones o de licencia: entra, pero solo puede ver su perfil y su historial.
                 // Se aplica al emitir el token; el cambio de estado corta los tokens anteriores
@@ -78,6 +102,7 @@ public class JwtService {
             }
         }
         claims.put("authorities", authorities);
+        claims.put(CLAIM_TIPO, TIPO_ACCESO);
         return buildToken(claims, userDetails, jwtExpiration);
     }
 
@@ -145,7 +170,7 @@ public class JwtService {
 
     public String generateRefreshToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("type", "refresh");
+        claims.put(CLAIM_TIPO, TIPO_REFRESH);
         return buildToken(claims, userDetails, refreshTokenExpiration);
     }
 

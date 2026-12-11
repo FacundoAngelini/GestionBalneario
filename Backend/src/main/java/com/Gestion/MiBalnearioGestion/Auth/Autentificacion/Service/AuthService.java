@@ -154,6 +154,9 @@ public class AuthService implements IAuthService {
     @Transactional
     @Override
     public AuthResponse refreshAccessToken(String refreshToken) {
+        if (!jwtService.esRefreshToken(refreshToken)) {
+            throw new DatosInvalidoException("El token enviado no es un Refresh Token", "CredencialEntity");
+        }
         String username = jwtService.extractUsername(refreshToken);
 
         CredencialEntity credencial = credentialsRepository.findByNombreUsuario(username)
