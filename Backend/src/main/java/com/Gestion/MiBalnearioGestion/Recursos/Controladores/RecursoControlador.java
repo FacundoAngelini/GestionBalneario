@@ -115,7 +115,8 @@ public class RecursoControlador {
     }
 
     @GetMapping("/disponibles")
-    @Operation(summary = "Obtener recursos disponibles por rango de fechas", description = "Endpoint público/general que devuelve el listado de recursos libres que un cliente puede seleccionar para reservar en un período de tiempo determinado.")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Obtener recursos disponibles por rango de fechas", description = "Requiere sesión (cualquier usuario). Devuelve el listado de recursos libres que un cliente puede seleccionar para reservar en un período de tiempo determinado.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Listado de recursos disponibles obtenido con éxito"),
             @ApiResponse(responseCode = "400", description = "Formatos de fecha inválidos o inconsistencia en el rango (Ej: fechaFin anterior a fechaInicio)", content = @Content)

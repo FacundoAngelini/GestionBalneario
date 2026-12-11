@@ -103,6 +103,14 @@ app:
     # Opcional: sin valor no se crea la cuenta gerente_prueba (DataLoader)
     gerente-password: ${SEED_GERENTE_PASSWORD:}
 
+# Swagger / OpenAPI: apagado por defecto. Solo para desarrollo, SWAGGER_ENABLED=true en la configuración de ejecución.
+# Con la variable vacía el backend no arranca (springdoc la tomaría como encendida): true, false o no definirla.
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
 # Nivel del log de Spring Security: INFO por defecto. Para depurar, LOG_LEVEL_SECURITY=DEBUG en la configuración de ejecución.
 logging:
   level:

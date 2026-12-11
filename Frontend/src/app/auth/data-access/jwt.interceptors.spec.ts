@@ -8,7 +8,7 @@ import { jwtInterceptor } from './jwt.interceptors';
 
 const API = environment.apiUrl;
 
-/** jwtInterceptor: el token va solo a nuestra API y nunca a las rutas públicas de auth. */
+/** jwtInterceptor: el token va solo a nuestra API y nunca a las rutas públicas (método y ruta exactos). */
 describe('jwtInterceptor', () => {
   const token = signal<string | null>(null);
   let http: HttpClient;
@@ -29,8 +29,8 @@ describe('jwtInterceptor', () => {
 
   afterEach(() => backend.verify());
 
-  function autorizacionEn(url: string): string | null {
-    http.get(url).subscribe();
+  function autorizacionEn(url: string, metodo = 'GET'): string | null {
+    http.request(metodo, url).subscribe();
     const req = backend.expectOne(url);
     req.flush({});
     return req.request.headers.get('Authorization');
@@ -40,10 +40,39 @@ describe('jwtInterceptor', () => {
     expect(autorizacionEn(`${API}/reservas`)).toBe('Bearer token-de-prueba');
   });
 
-  it('no lo agrega a las rutas públicas de auth', () => {
-    expect(autorizacionEn(`${API}/auth/login`)).toBeNull();
-    expect(autorizacionEn(`${API}/auth/refresh`)).toBeNull();
-    expect(autorizacionEn(`${API}/auth/reactivacion`)).toBeNull();
+  // La misma lista que SecurityConfig (RutasPublicasTest en el backend), menos el webhook
+  it.each([
+    ['POST', '/auth/login'],
+    ['POST', '/auth/register'],
+    ['POST', '/auth/refresh'],
+    ['POST', '/auth/contrasenia-olvidada'],
+    ['POST', '/auth/resetear-contrasenia'],
+    ['POST', '/auth/usuario-olvidado'],
+    ['POST', '/auth/reactivacion'],
+    ['GET', '/productos/disponibles'],
+    ['GET', '/recursos/catalogo'],
+    ['GET', '/temporada'],
+    ['GET', '/galeria'],
+    ['GET', '/mapa'],
+  ])('no lo agrega a la ruta pública %s %s', (metodo, ruta) => {
+    expect(autorizacionEn(`${API}${ruta}`, metodo)).toBeNull();
+  });
+
+  it('los parámetros de la URL no cambian que una ruta sea pública', () => {
+    expect(autorizacionEn(`${API}/recursos/catalogo?fechaInicio=2027-01-10`)).toBeNull();
+  });
+
+  it.each([
+    ['POST', '/auth/logout'],
+    ['PUT', '/temporada'],
+    ['POST', '/galeria'],
+    ['DELETE', '/galeria/1'],
+    ['PUT', '/mapa'],
+    ['DELETE', '/mapa'],
+    ['GET', '/productos'],
+    ['GET', '/recursos/disponibles'],
+  ])('lo agrega a %s %s, vecina de una pública', (metodo, ruta) => {
+    expect(autorizacionEn(`${API}${ruta}`, metodo)).toBe('Bearer token-de-prueba');
   });
 
   it('no lo manda a otro sitio', () => {

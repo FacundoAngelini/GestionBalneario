@@ -122,7 +122,7 @@ Los permisos efectivos se validan en el backend para cada operación:
 
 El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activo, la documentación completa y ejecutable está disponible en:
 
-* **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+* **Swagger UI:** `http://localhost:8080/swagger-ui.html`. Está apagado por defecto: para verlo en desarrollo, agregar `SWAGGER_ENABLED=true` a la configuración de ejecución del backend. No activarlo en producción.
 
 ### Endpoints Principales de Referencia
 
@@ -136,7 +136,7 @@ El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activ
 | **Auth** | `POST /api/v1/auth/usuario-olvidado` | Mail con el nombre de usuario. |
 | **Auth** | `POST /api/v1/auth/reactivacion` | Solicitud de reactivación de una cuenta dada de baja. |
 | **Recursos** | `GET /api/v1/recursos/catalogo` | Consulta general del catálogo de recursos. |
-| **Recursos** | `GET /api/v1/recursos/disponibles` | Consulta de disponibilidad por rango de fechas. |
+| **Recursos** | `GET /api/v1/recursos/disponibles` | Consulta de disponibilidad por rango de fechas (requiere sesión). |
 | **Recursos** | `POST /api/v1/recursos/lote` | Carga masiva de recursos. |
 | **Reservas** | `POST /api/v1/reservas/checkout-online` | Reserva con pago online por Mercado Pago. |
 | **Reservas** | `POST /api/v1/reservas/sin-pago` | Reserva web que se paga en el balneario. |

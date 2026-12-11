@@ -6,6 +6,7 @@ import com.Gestion.MiBalnearioGestion.Common.Handlers.EscritorErrorJson;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -58,30 +59,47 @@ public class SecurityConfig {
         proveedor.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
         return proveedor;
     }
+
+    /**
+     * Las únicas rutas sin sesión, con su método exacto y sin comodines (E.1). Todo lo demás pide token.
+     * Agregar una exige justificarla en docs/roles-y-permisos.md, sumarla a RutasPublicasTest y, si la
+     * usa el frontend, a RUTAS_PUBLICAS de jwt.interceptors.ts.
+     */
+    private static final String[] POST_PUBLICOS = {
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/contrasenia-olvidada",
+            "/api/v1/auth/resetear-contrasenia",
+            "/api/v1/auth/usuario-olvidado",
+            "/api/v1/auth/reactivacion",
+            // Lo llama Mercado Pago: la protección es la firma (WebhookFirmaValidador)
+            "/api/v1/public/webhooks/mercadopago"
+    };
+
+    private static final String[] GET_PUBLICOS = {
+            "/api/v1/productos/disponibles",
+            "/api/v1/recursos/catalogo",
+            "/api/v1/temporada",
+            "/api/v1/galeria",
+            "/api/v1/mapa"
+    };
+
+    /** Solo se abren con SWAGGER_ENABLED=true (desarrollo). */
+    private static final String[] SWAGGER = {"/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"};
+
     @Bean
-    public SecurityFilterChain filterChain (HttpSecurity http) throws
-            Exception {
-        http.csrf(csrf -> csrf.disable()).authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html"
-                        ).permitAll()
-                        .requestMatchers("/api/v1/auth/**").permitAll()
-                        .requestMatchers("/api/v1/reservas/**").permitAll()
-                        .requestMatchers("/api/v1/pagos/**").permitAll()
-                        .requestMatchers("/api/v1/public/**").permitAll()
-                        .requestMatchers("/api/v1/productos/**").permitAll()
-                        .requestMatchers("/api/v1/pagos-reservas/**").authenticated()
-                        .requestMatchers("/api/v1/pedidos/**").permitAll()
-                        .requestMatchers("/api/v1/recursos/**").permitAll()
-                        .requestMatchers("/api/v1/public/webhooks/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/temporada").permitAll()
-                        // Galería: solo el listado es público; subir, quitar y portada piden sesión
-                        .requestMatchers(HttpMethod.GET, "/api/v1/galeria").permitAll()
-                        // Mapa: solo la lectura es pública; subir y quitar piden sesión
-                        .requestMatchers(HttpMethod.GET, "/api/v1/mapa").permitAll()
-                        .anyRequest().authenticated())
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                           @Value("${springdoc.api-docs.enabled}") boolean swaggerHabilitado)
+            throws Exception {
+        http.csrf(csrf -> csrf.disable()).authorizeHttpRequests(auth -> {
+                    if (swaggerHabilitado) {
+                        auth.requestMatchers(HttpMethod.GET, SWAGGER).permitAll();
+                    }
+                    auth.requestMatchers(HttpMethod.POST, POST_PUBLICOS).permitAll()
+                            .requestMatchers(HttpMethod.GET, GET_PUBLICOS).permitAll()
+                            .anyRequest().authenticated();
+                })
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .headers(headers
