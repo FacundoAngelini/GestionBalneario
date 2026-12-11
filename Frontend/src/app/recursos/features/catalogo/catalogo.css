@@ -19,7 +19,6 @@
   color: var(--color-primario);
 }
 
-.catalogo__paso,
 .catalogo__etiqueta {
   color: var(--color-acento-oscuro);
   font-size: 0.75rem;
@@ -297,6 +296,19 @@ button.chip[aria-pressed='true']:hover:not(:disabled) {
 .aviso--mostrador {
   display: grid;
   gap: var(--espacio-3);
+}
+
+.aviso__datos {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.aviso__cliente {
+  margin: 0;
+  color: var(--color-texto);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 

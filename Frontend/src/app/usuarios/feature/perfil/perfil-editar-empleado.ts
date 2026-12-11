@@ -12,7 +12,6 @@ import {
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { firstValueFrom } from 'rxjs';
 import { buscarPais, PAISES, separarTelefono } from '../../../core/constants/paises.constants';
@@ -31,7 +30,7 @@ interface EditarEmpleadoForm {
 /** Un empleado modifica solo su email y su teléfono: el resto de su ficha lo gestiona el administrador. */
 @Component({
   selector: 'app-perfil-editar-empleado',
-  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, MatProgressSpinnerModule, MatSelectModule],
+  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, MatSelectModule],
   templateUrl: './perfil-editar-empleado.html',
   styleUrl: './perfil-form.css',
 })

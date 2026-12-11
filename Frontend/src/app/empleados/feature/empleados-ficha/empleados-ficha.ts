@@ -4,7 +4,7 @@ import { form, FormField } from '@angular/forms/signals';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ETIQUETA_ROL } from '../../../auth/data-access/auth-model';
-import { mensajeAmigable } from '../../../core/utils/errores';
+import { mensajeAmigable, sePuedeReintentar } from '../../../core/utils/errores';
 import { formatoPrecio } from '../../../core/utils/moneda';
 import {
   CLASE_ESTADO_EMPLEADO,
@@ -39,6 +39,7 @@ export class EmpleadoFicha {
   protected readonly empleado = signal<Empleado | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal('');
+  protected readonly reintentable = signal(false);
 
   // ---- Cambio de estado ----
   protected readonly panelAbierto = signal(false);
@@ -80,7 +81,7 @@ export class EmpleadoFicha {
     this.cargar();
   }
 
-  private cargar(): void {
+  protected cargar(): void {
     this.cargando.set(true);
     this.error.set('');
     this.empleadoService.buscar(this.id).subscribe({
@@ -90,6 +91,7 @@ export class EmpleadoFicha {
       },
       error: (e: HttpErrorResponse) => {
         this.cargando.set(false);
+        this.reintentable.set(sePuedeReintentar(e));
         this.error.set(
           e.status === 404
             ? 'No se encontró al empleado.'

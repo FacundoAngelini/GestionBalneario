@@ -11,7 +11,7 @@ import {
   ETIQUETA_TIPO_RECURSO,
   RecursoCatalogo,
 } from '../../../recursos/data-access/recurso-model';
-import { totalRecurso } from '../../data-access/periodo-reserva';
+import { diasEntre, totalRecurso } from '../../data-access/periodo-reserva';
 import {
   DIAS_ANTICIPACION_PAGO_EN_BALNEARIO,
   ETIQUETA_ESTADO_RESERVA,
@@ -22,7 +22,7 @@ import {
   TEXTO_PAGO,
 } from '../../data-access/reserva-model';
 import { ReservaService } from '../../data-access/reserva-service';
-import { SeleccionReserva } from '../../data-access/seleccion-reserva';
+import { Periodo, SeleccionReserva } from '../../data-access/seleccion-reserva';
 
 export type FormaPago = 'ONLINE' | 'BALNEARIO';
 
@@ -54,7 +54,7 @@ interface Resultado {
 export class ConfirmarSolicitud {
   private readonly auth = inject(AuthClient);
   private readonly reservaService = inject(ReservaService);
-  protected readonly seleccion = inject(SeleccionReserva);
+  private readonly seleccion = inject(SeleccionReserva);
 
   protected readonly etiquetaTipo = ETIQUETA_TIPO_RECURSO;
   protected readonly etiquetaModalidad = ETIQUETA_MODALIDAD;
@@ -70,9 +70,18 @@ export class ConfirmarSolicitud {
   protected readonly modelo = signal<{ formaPago: FormaPago }>({ formaPago: 'ONLINE' });
   protected readonly f = form(this.modelo);
 
+  // Lo enviado a Mercado Pago sigue en pantalla hasta que el navegador cambia de página, aunque la selección se vacíe
+  private readonly enviado = signal<{ periodo: Periodo; elegidos: RecursoCatalogo[] } | null>(null);
+  private readonly periodo = computed(() => this.enviado()?.periodo ?? this.seleccion.periodo());
+  private readonly elegidos = computed(() => this.enviado()?.elegidos ?? this.seleccion.elegidos());
+  private readonly dias = computed(() => {
+    const p = this.periodo();
+    return p ? diasEntre(p.fechaInicio, p.fechaFin) : 0;
+  });
+
   // Misma regla que el backend: en el balneario solo si empieza dentro de los próximos 2 días
   protected readonly puedePagarEnBalneario = computed(() => {
-    const p = this.seleccion.periodo();
+    const p = this.periodo();
     return p !== null && p.fechaInicio <= limitePagoEnBalneario();
   });
   protected readonly fechaLimiteBalneario = computed(() => formatoFecha(limitePagoEnBalneario()));
@@ -86,28 +95,30 @@ export class ConfirmarSolicitud {
   private readonly clienteId = this.auth.publicId;
   protected readonly sinIdCliente = computed(() => this.clienteId() === null);
 
-  protected readonly periodoTexto = computed(() => {
-    const p = this.seleccion.periodo();
-    if (!p) return '';
-    const dias = this.seleccion.dias();
-    return `${formatoRango(p.fechaInicio, p.fechaFin)} (${dias} ${dias === 1 ? 'día' : 'días'})`;
-  });
-
-  protected readonly modalidadTexto = computed(() => {
-    const p = this.seleccion.periodo();
-    return p ? ETIQUETA_MODALIDAD[p.modalidad] : '';
+  protected readonly estadia = computed(() => {
+    const p = this.periodo();
+    if (!p) return null;
+    const dias = this.dias();
+    return {
+      entrada: formatoFecha(p.fechaInicio),
+      salida: formatoFecha(p.fechaFin),
+      duracion: `${dias} ${dias === 1 ? 'día' : 'días'}`,
+      modalidad: ETIQUETA_MODALIDAD[p.modalidad],
+    };
   });
 
   // Cada recurso con su total, calculado con la regla del backend
   protected readonly lineas = computed(() => {
-    const p = this.seleccion.periodo();
+    const p = this.periodo();
     if (!p) return [];
-    const dias = this.seleccion.dias();
-    return this.seleccion.elegidos().map((recurso) => ({
+    const dias = this.dias();
+    return this.elegidos().map((recurso) => ({
       recurso,
       total: totalRecurso(recurso, p.modalidad, p.fechaInicio, dias) ?? 0,
     }));
   });
+
+  protected readonly total = computed(() => this.lineas().reduce((suma, l) => suma + l.total, 0));
 
   protected readonly puedeEnviar = computed(
     () =>
@@ -124,6 +135,11 @@ export class ConfirmarSolicitud {
         this.modelo.set({ formaPago: 'ONLINE' });
       }
     });
+  }
+
+  /** Código corto, el mismo que muestran Mis reservas y Gestión. */
+  protected codigo(r: Reserva): string {
+    return r.publicId.slice(0, 8);
   }
 
   protected async confirmar(evento: Event): Promise<void> {
@@ -150,6 +166,7 @@ export class ConfirmarSolicitud {
       if (this.esOnline()) {
         // La reserva queda pendiente y se paga en Mercado Pago; la vuelta la muestra /pago-exitoso (o fallido)
         const checkout = await firstValueFrom(this.reservaService.checkoutOnline(pedido));
+        this.enviado.set({ periodo, elegidos: recursos });
         this.seleccion.limpiar();
         irAMercadoPago.abrir(checkout.urlMercadoPago);
         return; // sigue "enviando" hasta que el navegador cambia de página

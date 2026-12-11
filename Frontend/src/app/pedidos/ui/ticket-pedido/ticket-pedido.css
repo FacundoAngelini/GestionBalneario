@@ -1,5 +1,11 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
 .ticket {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* el contenido no puede ensanchar el ticket */
   gap: var(--espacio-4);
   max-width: 26rem;
   margin-inline: auto;
@@ -33,9 +39,19 @@
   text-align: left;
 }
 
-.ticket__numero {
-  text-align: right !important;
+.ticket__tabla .ticket__numero {
+  padding-left: var(--espacio-2);
+  text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ticket__producto {
+  overflow-wrap: break-word;
+}
+
+.ticket__unitario {
+  display: none;
 }
 
 .ticket__totales {
@@ -51,13 +67,38 @@
 }
 
 .ticket__totales dd {
+  min-width: 0;
   margin: 0;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.ticket__totales .ticket__importe {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .ticket__total {
   font-size: 1.2rem;
   font-weight: 700;
+}
+
+/* Celular (o papel angosto): la cantidad y el precio van debajo del producto */
+@media (max-width: 29.99rem) {
+  .ticket {
+    padding: var(--espacio-4);
+  }
+
+  .ticket__columna {
+    display: none;
+  }
+
+  .ticket__unitario {
+    display: block;
+    color: var(--color-texto-suave);
+    font-size: 0.85rem;
+  }
 }
 
 @media print {

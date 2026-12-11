@@ -3,7 +3,6 @@ import { Component, inject, signal } from '@angular/core';
 import { disabled, email, form, FormField, FormRoot } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ROUTE_SEGMENTS } from '../../core/constants/route-segments.constants';
@@ -20,7 +19,7 @@ const MENSAJE_GENERICO = 'Si el email está registrado, recibirás un correo con
  */
 @Component({
   selector: 'app-olvide-usuario',
-  imports: [FormRoot, FormField, RouterLink, MatInputModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [FormRoot, FormField, RouterLink, MatInputModule, MatButtonModule],
   templateUrl: './auth-olvide-usuario.html',
   styleUrl: './auth-form.css',
 })

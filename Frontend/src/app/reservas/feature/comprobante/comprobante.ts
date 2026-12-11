@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthClient } from '../../../auth/data-access/auth-client';
+import { sePuedeReintentar } from '../../../core/utils/errores';
 import { formatoFechaHora, formatoRango } from '../../../core/utils/fechas';
 import { formatoPrecio } from '../../../core/utils/moneda';
 import { ETIQUETA_MODALIDAD, ETIQUETA_TIPO_RECURSO } from '../../../recursos/data-access/recurso-model';
@@ -29,6 +30,7 @@ export class ComprobanteReserva {
   protected readonly comprobante = signal<Comprobante | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal('');
+  protected readonly reintentable = signal(false);
 
   protected readonly volverA = computed(() =>
     this.auth.esPersonal() ? '/reservas/gestion' : '/reservas/mis-reservas',
@@ -38,6 +40,12 @@ export class ComprobanteReserva {
   );
 
   constructor() {
+    this.cargar();
+  }
+
+  protected cargar(): void {
+    this.cargando.set(true);
+    this.error.set('');
     this.reservaService.comprobante(this.reservaId).subscribe({
       next: (c) => {
         this.comprobante.set(c);
@@ -45,6 +53,7 @@ export class ComprobanteReserva {
       },
       error: (e: HttpErrorResponse) => {
         this.cargando.set(false);
+        this.reintentable.set(sePuedeReintentar(e));
         this.error.set(
           e.status === 404
             ? 'Esta reserva no tiene un cobro vigente.'

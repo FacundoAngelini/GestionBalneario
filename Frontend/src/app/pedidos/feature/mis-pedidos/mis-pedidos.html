@@ -20,8 +20,14 @@
 
     @if (vista() === 'pedir') {
       @if (errorReservas()) {
-        <p class="field__error" role="alert">No pudimos consultar tus reservas.</p>
-        <button type="button" class="btn btn--secundario" (click)="cargarReservas()">Reintentar</button>
+        <div class="card vacio" role="alert">
+          <p class="field__error">
+            No pudimos consultar tus reservas y sin ese dato no podés pedir. Mientras tanto, podés mirar el menú.
+          </p>
+          <button type="button" class="btn btn--secundario" (click)="cargarReservas()">Reintentar</button>
+        </div>
+      } @else if (!reservasListas()) {
+        <p role="status">Consultando tus reservas…</p>
       }
       @if (errorProductos()) {
         <p class="field__error" role="alert">No se pudo cargar el menú.</p>
@@ -32,6 +38,7 @@
         <app-nuevo-pedido
           [productos]="productos()!"
           [lugares]="lugares()"
+          [lugaresListos]="reservasListas()"
           [clienteId]="clienteId()"
           (creadoSinLink)="alCrearSinLink()" />
       }

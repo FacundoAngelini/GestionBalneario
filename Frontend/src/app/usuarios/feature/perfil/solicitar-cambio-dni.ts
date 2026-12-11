@@ -15,7 +15,6 @@ import {
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom } from 'rxjs';
 import { mensajeAmigable } from '../../../core/utils/errores';
 import { ElegirImagen } from '../../../shared/elegir-imagen/elegir-imagen';
@@ -40,7 +39,7 @@ interface CambioDniForm {
  */
 @Component({
   selector: 'app-solicitar-cambio-dni',
-  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, MatProgressSpinnerModule, ElegirImagen],
+  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, ElegirImagen],
   templateUrl: './solicitar-cambio-dni.html',
   styleUrl: './perfil-form.css',
 })

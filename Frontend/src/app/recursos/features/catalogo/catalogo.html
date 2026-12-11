@@ -1,8 +1,8 @@
 <section class="catalogo">
-  
-<header class="catalogo__cabecera">
-  <span class="catalogo__paso">PASO 02 / 03</span>
+  <!-- Con un cliente elegido en el mostrador, los textos le hablan al personal -->
+  @let mostrador = seleccion.clienteMostrador();
 
+<header class="catalogo__cabecera">
   <h1>Catálogo de recursos</h1>
 
   @if (usuarioLogueado()) {
@@ -16,7 +16,9 @@
   }
 
   <p class="field__hint">
-    Seleccioná los recursos disponibles para tu reserva.
+    {{ mostrador
+      ? 'Paso 2 de 3: elegí los recursos para el cliente.'
+      : 'Seleccioná los recursos disponibles para tu reserva.' }}
   </p>
 
   @if (temporadaTexto()) {
@@ -24,12 +26,13 @@
   }
 </header>
 
-@if (seleccion.clienteMostrador(); as c) {
+@if (mostrador; as c) {
   <div class="aviso aviso--mostrador" role="status">
     <div class="aviso__datos">
       <span class="catalogo__etiqueta">RESERVA PRESENCIAL</span>
-      <strong>{{ c.nombre }} {{ c.apellido }}</strong>
-      <span class="field__hint">DNI {{ c.dni.toLocaleString('es-AR') }}</span>
+      <p class="aviso__cliente">
+        Estás reservando para <strong>{{ c.nombre }} {{ c.apellido }}</strong> · DNI {{ c.dni.toLocaleString('es-AR') }}
+      </p>
     </div>
 
     <button
@@ -45,8 +48,8 @@
 
   <form class="card busqueda" (submit)="enviar($event)" novalidate>
   <div class="busqueda__cabecera">
-    <h2>¿Cuándo querés venir?</h2>
-    <p class="field__hint">Indicá la modalidad y las fechas de tu estadía.</p>
+    <h2>{{ mostrador ? '¿Para qué fechas es la reserva?' : '¿Cuándo querés venir?' }}</h2>
+    <p class="field__hint">Indicá la modalidad y las fechas de {{ mostrador ? 'la' : 'tu' }} estadía.</p>
   </div>
 
     <div class="busqueda__campos">
@@ -96,7 +99,7 @@
     </div>
 
     @if (periodoPrevio()) {
-      <p class="periodo-previo">Tu reserva: <strong>{{ periodoPrevio() }}</strong></p>
+      <p class="periodo-previo">{{ mostrador ? 'Reserva' : 'Tu reserva' }}: <strong>{{ periodoPrevio() }}</strong></p>
     }
 
     <button type="submit" class="btn btn--primary" [disabled]="!valido() || cargando()">

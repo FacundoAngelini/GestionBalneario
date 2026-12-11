@@ -62,6 +62,11 @@ describe('SolicitarCambioDni', () => {
 
   afterEach(() => http.verify());
 
+  it('explica qué hace falta, qué pasa después y qué se hace con las fotos', () => {
+    const puntos = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.aviso-dni dt'));
+    expect(puntos.map((p) => p.textContent)).toEqual(['Qué necesitás', 'Qué pasa después', 'Tus fotos']);
+  });
+
   it('sin las dos fotos no se puede enviar', () => {
     prueba.formulario.dni().value.set(30999888);
     prueba.frente.set(foto('frente.jpg'));
@@ -101,6 +106,20 @@ describe('SolicitarCambioDni', () => {
 
     expect(avisar).toHaveBeenCalledWith('exito', 'Solicitud enviada', expect.any(String));
     expect(enviadas).toHaveLength(1);
+  });
+
+  it('mientras envía, el botón dice "Enviando…" y queda deshabilitado sin perder el foco', async () => {
+    completar(30999888);
+    await mandar();
+    fixture.detectChanges();
+    expect(enviar().textContent).toContain('Enviando…');
+    expect(enviar().getAttribute('aria-disabled')).toBe('true');
+    expect(enviar().disabled).toBe(false); // con el atributo nativo perdería el foco
+
+    http.expectOne((r) => r.url.includes('cambio-dni')).flush(null, { status: 500, statusText: 'Error' });
+    await asentar();
+    fixture.detectChanges();
+    expect(enviar().textContent).toContain('Enviar solicitud');
   });
 
   it('un DNI de otra cuenta (409) se muestra en el campo', async () => {

@@ -25,10 +25,15 @@
       <ul class="pedidos">
         @for (tarjeta of visibles(); track tarjeta.clave) {
           <li class="pedido pedido--{{ tarjeta.estado.toLowerCase() }}"
-              [class.pedido--procesando]="procesando() === tarjeta.pedido.publicId">
+              [class.pedido--procesando]="procesando() === tarjeta.pedido.publicId"
+              [attr.aria-busy]="procesando() === tarjeta.pedido.publicId">
             <div class="pedido__cabecera">
               <h2>{{ tarjeta.pedido.ubicacion }}</h2>
-              <span class="pedido__estado">{{ etiqueta[tarjeta.estado] }}</span>
+              @if (procesando() === tarjeta.pedido.publicId) {
+                <span class="pedido__estado" role="status">Procesando…</span>
+              } @else {
+                <span class="pedido__estado">{{ etiqueta[tarjeta.estado] }}</span>
+              }
             </div>
             <ul class="productos">
               @for (detalle of tarjeta.detalles; track detalle.publicId) {

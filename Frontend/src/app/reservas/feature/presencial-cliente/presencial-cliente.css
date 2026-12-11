@@ -26,7 +26,6 @@
   color: var(--color-primario);
 }
 
-.presencial__paso,
 .presencial__etiqueta {
   color: var(--color-acento-oscuro);
   font-size: 0.75rem;

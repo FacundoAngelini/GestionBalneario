@@ -59,6 +59,8 @@ export class MisPedidos {
   protected readonly errorProductos = signal(false);
   private readonly reservas = signal<Reserva[] | null>(null);
   protected readonly errorReservas = signal(false);
+  /** Sin esta respuesta no se sabe si puede pedir: no hay que decirle que le falta una reserva. */
+  protected readonly reservasListas = computed(() => this.reservas() !== null);
   protected readonly lugares = computed(() => lugaresParaPedir(this.reservas() ?? [], hoyIso()));
 
   // ---- Seguimiento ----
@@ -140,10 +142,7 @@ export class MisPedidos {
     this.errorReservas.set(false);
     this.reservaService.misReservas(id).subscribe({
       next: (lista) => this.reservas.set(lista),
-      error: () => {
-        this.reservas.set([]);
-        this.errorReservas.set(true);
-      },
+      error: () => this.errorReservas.set(true),
     });
   }
 

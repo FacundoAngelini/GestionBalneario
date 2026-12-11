@@ -14,14 +14,13 @@ import {
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LIMITES } from '../../../core/constants/limites.constants';
 import { buscarPais, PAISES, separarTelefono } from '../../../core/constants/paises.constants';
-import { mensajeAmigable } from '../../../core/utils/errores';
+import { mensajeAmigable, sePuedeReintentar } from '../../../core/utils/errores';
 import { errorContrasenia, errorEmail } from '../../../core/utils/validaciones';
 import { noBlanco, regla, telefonoSegunPais, tope } from '../../../core/validators/validadores';
 import { SeleccionReserva } from '../../../reservas/data-access/seleccion-reserva';
@@ -61,7 +60,6 @@ const MODELO_INICIAL: ClienteFormModelo = {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
-    MatProgressSpinnerModule,
     OjoContrasenia,
   ],
   templateUrl: './cliente-form.html',
@@ -85,6 +83,7 @@ export class ClienteForm {
 
   protected readonly cargando = signal(!this.esAlta);
   protected readonly errorCarga = signal('');
+  protected readonly reintentable = signal(false);
   protected readonly errorEnvio = signal('');
 
   private readonly modelo = signal<ClienteFormModelo>({ ...MODELO_INICIAL, dni: this.dniInicial() });
@@ -204,7 +203,7 @@ export class ClienteForm {
   });
 
   constructor() {
-    if (this.id) this.cargarFicha(this.id);
+    this.cargarFicha();
   }
 
   // DNI que llega desde la búsqueda de la reserva presencial
@@ -213,7 +212,12 @@ export class ClienteForm {
     return this.esAlta && Number.isInteger(dni) && dni > 0 ? dni : null;
   }
 
-  private cargarFicha(id: string): void {
+  protected cargarFicha(): void {
+    const id = this.id;
+    if (!id) return;
+    this.cargando.set(true);
+    this.errorCarga.set('');
+    this.reintentable.set(false);
     this.clienteService.ficha(id).subscribe({
       next: (c) => {
         const { pais, numero } = separarTelefono(c.telefono);
@@ -230,6 +234,7 @@ export class ClienteForm {
       },
       error: (e: HttpErrorResponse) => {
         this.cargando.set(false);
+        this.reintentable.set(sePuedeReintentar(e));
         this.errorCarga.set(
           e.status === 404 ? 'No se encontró al cliente.' : mensajeAmigable(e, 'No se pudo cargar la ficha.'),
         );

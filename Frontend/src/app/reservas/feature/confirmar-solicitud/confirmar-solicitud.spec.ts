@@ -17,7 +17,7 @@ function enDias(n: number): string {
   return aIso(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + n));
 }
 
-const recurso = { publicId: 'recurso-1', nombre: 'Carpa 1', tipo: 'CARPA', sectorNombre: 'Norte', precios: [] } as unknown as RecursoCatalogo;
+const recurso = { publicId: 'recurso-1', nombre: 'Carpa 1', tipo: 'CARPA', sectorNombre: 'Norte', precios: [{ modalidad: 'DIA', precio: 1000, fechaVigencia: '2000-01-01', fechaCaducada: '2100-12-31' }] } as unknown as RecursoCatalogo;
 
 describe('ConfirmarSolicitud', () => {
   let fixture: ComponentFixture<ConfirmarSolicitud>;
@@ -68,6 +68,8 @@ describe('ConfirmarSolicitud', () => {
     const abrirMp = vi.spyOn(irAMercadoPago, 'abrir').mockImplementation(() => undefined);
     const raiz = await abrir(enDias(1));
     expect(radio(raiz, 'ONLINE')!.checked).toBe(true);
+    const totalAntes = raiz.querySelector('.total')!.textContent;
+    expect(totalAntes).toContain('1.000');
 
     enviar(raiz);
     const req = http.expectOne(`${URL_RESERVAS}/checkout-online`);
@@ -77,6 +79,14 @@ describe('ConfirmarSolicitud', () => {
 
     expect(abrirMp).toHaveBeenCalledWith('https://mp.test/pagar');
     expect(seleccion.elegidos()).toEqual([]);
+
+    // Hasta que el navegador cambia de página, la pantalla sigue mostrando lo reservado
+    fixture.detectChanges();
+    expect(raiz.querySelector('.lista-recursos')!.textContent).toContain('Carpa 1');
+    expect(raiz.querySelector('.datos')!.textContent).toContain('1 día');
+    expect(raiz.querySelector('.total')!.textContent).toBe(totalAntes);
+    expect(radio(raiz, 'BALNEARIO')).not.toBeNull();
+    expect(raiz.querySelector('button[type=submit]')!.textContent).toContain('Abriendo Mercado Pago…');
   });
 
   it('con inicio dentro de 2 días se puede elegir pagar en el balneario', async () => {
@@ -87,16 +97,39 @@ describe('ConfirmarSolicitud', () => {
 
     enviar(raiz);
     const req = http.expectOne(`${URL_RESERVAS}/sin-pago`);
-    req.flush({ publicId: 'r1', estadoReserva: 'PENDIENTE', modalidad: 'DIA', fechaInicio: enDias(2), fechaFin: enDias(2), montoTotal: 1000 });
+    req.flush({ publicId: 'abcdef12-3456-7890-abcd-ef1234567890', estadoReserva: 'PENDIENTE', modalidad: 'DIA', fechaInicio: enDias(2), fechaFin: enDias(2), montoTotal: 1000 });
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(raiz.textContent).toContain('¡Reserva registrada!');
+    // El código corto, el mismo que se busca en Gestión
+    expect(raiz.querySelector('.codigo')!.textContent).toBe('abcdef12');
   });
 
   it('con inicio a más de 2 días solo se ofrece el pago online', async () => {
     const raiz = await abrir(enDias(3));
     expect(radio(raiz, 'BALNEARIO')).toBeNull();
     expect(raiz.textContent).toContain('Para estas fechas, pagá online');
+  });
+
+  it('ordena la información: reserva, recursos, pago y condiciones', async () => {
+    const raiz = await abrir(enDias(1));
+    const titulos = Array.from(raiz.querySelectorAll('form h2')).map((h) => h.textContent!.trim());
+    expect(titulos).toEqual(['Tu reserva', 'Recursos', '¿Cómo querés pagar?', 'Condiciones']);
+
+    const datos = Array.from(raiz.querySelectorAll('.datos dt')).map((d) => d.textContent!.trim());
+    expect(datos).toEqual(['Entrada', 'Salida', 'Duración', 'Modalidad']);
+    expect(raiz.querySelector('.datos')!.textContent).toContain('1 día');
+  });
+
+  it('el vencimiento por no presentarse solo se avisa al pagar en el balneario', async () => {
+    const raiz = await abrir(enDias(1));
+    const condiciones = () => raiz.querySelector('.condiciones')!.textContent;
+    expect(condiciones()).toContain('48 horas antes');
+    expect(condiciones()).not.toContain('Si no te presentás');
+
+    radio(raiz, 'BALNEARIO')!.click();
+    fixture.detectChanges();
+    expect(condiciones()).toContain('Si no te presentás a pagar el día de inicio');
   });
 });

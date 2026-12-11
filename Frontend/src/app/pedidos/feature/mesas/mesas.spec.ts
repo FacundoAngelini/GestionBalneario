@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ProductoService } from '../../../productos/data-access/producto-service';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import { CobroPosnet } from '../../data-access/cobro-posnet';
@@ -64,6 +64,25 @@ describe('Mesas', () => {
 
   const productos = (fixture: { nativeElement: HTMLElement }) =>
     [...fixture.nativeElement.querySelectorAll('.tarjeta__lineas span')].map((e) => e.textContent);
+
+  it('si fallan los productos ofrece reintentar, sin salir de la cuenta', () => {
+    const listar = vi.fn().mockReturnValueOnce(throwError(() => new Error())).mockReturnValue(of([]));
+    TestBed.overrideProvider(ProductoService, { useValue: { listar } });
+    const { fixture, mesas } = crear();
+    mesas.mesaActual.set({ numero: 5 });
+    mesas.cuentaActual.set({ ...CUENTA, cuentaCerrada: false });
+    fixture.detectChanges();
+
+    const raiz = fixture.nativeElement as HTMLElement;
+    const alerta = raiz.querySelector('.cuenta [role="alert"]')!;
+    expect(alerta.textContent).toContain('No se pudo cargar el catálogo de productos');
+    (alerta.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(listar).toHaveBeenCalledTimes(2);
+    expect(raiz.querySelector('.cuenta [role="alert"]')).toBeNull();
+    expect(raiz.querySelector('app-selector-productos')).not.toBeNull();
+  });
 
   it('en los listos muestra solo los productos para llevar', () => {
     const { fixture } = crear();

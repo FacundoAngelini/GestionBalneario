@@ -35,10 +35,6 @@
   width: 100%;
 }
 
-.form-acciones mat-spinner {
-  --mat-progress-spinner-active-indicator-color: var(--color-texto-sobre-primario);
-}
-
 /* Desde 480px los botones van en fila, a la derecha */
 @media (min-width: 30rem) {
   .form-acciones {
@@ -51,8 +47,27 @@
     width: auto;
   }
 }
+/* Cambio de DNI: qué hace falta, qué pasa después y qué se hace con las fotos */
+.aviso-dni {
+  display: grid;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4);
+  border-left: 4px solid var(--color-info);
+  border-radius: var(--radio-chico);
+  background: var(--color-info-fondo);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.aviso-dni dt {
+  color: var(--color-primario);
+  font-weight: 700;
+}
+
 /* Cambio de DNI: frente y dorso, uno debajo del otro en el celular y lado a lado desde 640px */
 .fotos-dni-form {
+  --mat-button-outlined-container-height: 2.75rem;
+
   display: grid;
   gap: var(--espacio-4);
 }

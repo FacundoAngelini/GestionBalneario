@@ -4,7 +4,7 @@
       <h3 class="tarjeta__lugar">{{ lugar().nombre }}</h3>
       @if (lugar().pasillo) { <p class="tarjeta__pasillo">{{ lugar().pasillo }}</p> }
     </div>
-    <span class="tarjeta__estado">{{ textoEstado() }}</span>
+    <span class="tarjeta__estado" [attr.role]="procesando() ? 'status' : null">{{ procesando() ? 'Procesando…' : textoEstado() }}</span>
   </header>
 
   <p class="tarjeta__meta">
