@@ -26,6 +26,7 @@ import com.Gestion.MiBalnearioGestion.Reservas.Entity.ConfiguracionTemporadaEnti
 import com.Gestion.MiBalnearioGestion.Sector.Entity.SectorEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Repository.UsuarioRepository;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -63,6 +64,15 @@ public class DataLoader implements CommandLineRunner {
 
     @org.springframework.beans.factory.annotation.Value("${app.seed.gerente-password}")
     private String seedGerentePassword;
+
+    /** Fail-fast: sin SEED_ADMIN_PASSWORD la aplicación no arranca, para no crear admin_supremo con contraseña vacía. */
+    @PostConstruct
+    void validarContraseniaAdmin() {
+        if (seedAdminPassword == null || seedAdminPassword.isBlank()) {
+            throw new IllegalStateException("SEED_ADMIN_PASSWORD no está configurada o está vacía. "
+                    + "Definí la contraseña de la cuenta admin_supremo antes de arrancar el backend.");
+        }
+    }
 
     @Override
     public void run(String... args) throws Exception {
