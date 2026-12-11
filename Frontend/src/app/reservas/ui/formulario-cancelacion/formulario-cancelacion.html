@@ -1,0 +1,32 @@
+@let r = reserva();
+<div class="confirmacion cancelacion">
+  <p><strong>Solicitar la cancelación</strong></p>
+  <p>
+    Administración la revisa y te responde por mail. Mientras tanto, la reserva sigue vigente.
+    Si la aprueba, te devolvemos {{ formatoPrecio(montoADevolver()) }}.
+  </p>
+  @if (cocheras().length > 0) {
+    <p role="note">
+      También se cancela la cochera asociada ({{ nombresCocheras() }}): sin carpa ni sombrilla, no puede mantenerse.
+    </p>
+  }
+
+  <div class="field">
+    <label class="field__label" for="comentario-{{ r.publicId }}">Comentario (opcional)</label>
+    <textarea id="comentario-{{ r.publicId }}" rows="3" class="field__control comentario"
+              [formField]="f.comentario" [attr.aria-invalid]="excedido()"
+              [attr.aria-describedby]="'ayuda-comentario-' + r.publicId"></textarea>
+    <p [id]="'ayuda-comentario-' + r.publicId" [class]="excedido() ? 'field__error' : 'field__hint'">
+      Hasta {{ maxComentario }} caracteres ({{ largo() }} / {{ maxComentario }}).
+    </p>
+  </div>
+
+  <div class="acciones-reserva">
+    <button type="button" class="btn btn--secundario" [disabled]="procesando()" (click)="descartada.emit()">
+      Volver
+    </button>
+    <button type="button" class="btn btn--primary" [disabled]="procesando() || excedido()" (click)="enviar()">
+      @if (procesando()) { Enviando… } @else { Enviar solicitud }
+    </button>
+  </div>
+</div>

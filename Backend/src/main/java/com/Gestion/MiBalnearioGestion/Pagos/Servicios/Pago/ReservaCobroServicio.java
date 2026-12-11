@@ -1,6 +1,7 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago;
 
 import com.Gestion.MiBalnearioGestion.Auth.Security.ActorActual;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
@@ -28,6 +29,7 @@ import com.Gestion.MiBalnearioGestion.Reservas.Servicio.ReservaAuditoriaServicio
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosCobroEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
@@ -35,7 +37,9 @@ import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -100,19 +104,8 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
         if (pago == null || pago.getEestadoPago() != EestadoPago.PAGADO) {
             throw new DatosInvalidoException("Esta reserva no tiene un cobro vigente para anular", "PagoReservaEntity");
         }
-        String motivoLimpio = motivo.trim();
-        pago.setEestadoPago(EestadoPago.ANULADO);
-        pagoRepository.save(pago);
-
-        // C.6d: si hay que devolver el dinero, queda en pagos a devolver (la devolución se hace a mano)
-        String medioDevolucion = null;
-        if (devolverDinero) {
-            medioDevolucion = registrarCobroADevolver(pago, motivoLimpio);
-        }
-
         // La reserva sigue como está (confirmada), pero ahora figura sin cobrar
-        auditoria.registrar(reserva, EAccionReserva.COBRO_ANULADO, motivoLimpio,
-                "Se anuló el cobro de $" + pago.getMonto() + (devolverDinero ? " (queda para devolver)" : ""));
+        String medioDevolucion = anularPago(reserva, pago, motivo.trim(), devolverDinero);
         DatosReservaEmail datosReserva = DatosReservaEmail.de(reserva);
         double montoAnulado = pago.getMonto();
         String medio = medioDevolucion;
@@ -148,7 +141,61 @@ public class ReservaCobroServicio implements IReservaCobroServicio {
         return new ReservaPresencialResponseDTO(reservaServicio.buscarPorPublicId(reserva.getPublicId()), comprobante);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED) // ver ReservaServicio.bloquearYReleer
+    @Override
+    public List<ReservaEntity> cancelarConDevolucion(UUID reservaPublicId, String motivo) {
+        List<ReservaEntity> reservas = reservaServicio.bloquearConCocheras(reservaPublicId);
+        ReservaEntity reserva = reservas.getFirst();
+        if (reserva.getEstadoReserva() != EReservaEstado.CONFIRMADA || !estaPagada(reserva)) {
+            throw new ConflictoException("La reserva ya no está confirmada y pagada (estado actual: "
+                    + reserva.getEstadoReserva() + "). Rechazá la solicitud indicando el motivo");
+        }
+        if (!reserva.getFechaInicio().isAfter(LocalDate.now())) {
+            throw new ConflictoException("La reserva ya empezó. Rechazá la solicitud indicando el motivo");
+        }
+
+        // Primero los cobros: al cancelar, un pago ANULADO conserva ese estado (ReservaServicio.marcarCancelada)
+        Map<ReservaEntity, String> medios = new IdentityHashMap<>();
+        for (ReservaEntity r : reservas) {
+            if (estaPagada(r)) medios.put(r, anularPago(r, r.getPagosReservaaa(), motivo, true));
+        }
+        reservaServicio.marcarCanceladas(reservas, motivo + " (reserva "
+                + reserva.getPublicId().toString().substring(0, 8) + ")");
+
+        for (ReservaEntity r : reservas) {
+            DatosReservaEmail datos = DatosReservaEmail.de(r);
+            String medio = medios.get(r);
+            if (medio == null) { // cochera sin cobrar
+                notificador.despuesDelCommit("cochera cancelada con su reserva", () -> emailService.cancelacionReserva(datos));
+            } else {
+                double monto = r.getPagosReservaaa().getMonto();
+                notificador.despuesDelCommit("reserva pagada cancelada por solicitud",
+                        () -> emailService.cancelacionConDevolucion(datos, monto, medio));
+            }
+        }
+        return reservas;
+    }
+
     // ---- Interno ----
+
+    private static boolean estaPagada(ReservaEntity reserva) {
+        PagoReservaEntity pago = reserva.getPagosReservaaa();
+        return pago != null && pago.getEestadoPago() == EestadoPago.PAGADO;
+    }
+
+    /**
+     * Anula el cobro y lo audita. Si hay que devolver el dinero, queda en pagos a devolver (C.6d): se devuelve a mano.
+     *
+     * @return cómo se devuelve, en palabras del cliente; null si no hay nada para devolver
+     */
+    private String anularPago(ReservaEntity reserva, PagoReservaEntity pago, String motivo, boolean devolverDinero) {
+        pago.setEestadoPago(EestadoPago.ANULADO);
+        pagoRepository.save(pago);
+        String medioDevolucion = devolverDinero ? registrarCobroADevolver(pago, motivo) : null;
+        auditoria.registrar(reserva, EAccionReserva.COBRO_ANULADO, motivo,
+                "Se anuló el cobro de $" + pago.getMonto() + (devolverDinero ? " (queda para devolver)" : ""));
+        return medioDevolucion;
+    }
 
     /**
      * Deja el cobro anulado para devolver (C.6d), igual que cancelar-pagado de pedidos. Online = el pago tiene id de

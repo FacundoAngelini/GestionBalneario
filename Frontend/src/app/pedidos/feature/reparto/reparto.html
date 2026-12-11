@@ -1,4 +1,69 @@
-<section class="pantalla-pedidos">
-  <h1>Reparto</h1>
-  <p class="card vacio">Pantalla en construcción.</p>
+<section class="pantalla-reparto">
+  <header class="encabezado">
+    <div>
+      <h1>Reparto</h1>
+      <p>Carpas y sombrillas. Se actualiza sola.</p>
+    </div>
+    @if (consulta().cargando()) { <span role="status">Actualizando…</span> }
+  </header>
+
+  @if (ticket(); as ticketActual) {
+    <section class="ticket-resultado" aria-label="Ticket del pedido cobrado">
+      <app-ticket-pedido [ticket]="ticketActual" />
+      <button type="button" class="btn btn--secundario no-imprimir" (click)="cerrarTicket()">Cerrar ticket</button>
+    </section>
+  }
+
+  <app-filtros-estado [opciones]="filtros()" [(valor)]="filtro" etiqueta="Filtrar pedidos" />
+  <div class="buscador">
+    <label class="field__label" for="buscar-reparto">Buscar carpa o sombrilla</label>
+    <input id="buscar-reparto" type="search" class="field__control" placeholder="Número o pasillo" autocomplete="off"
+           [value]="busqueda()" (input)="buscar($event)" />
+  </div>
+
+  @if (consulta().error()) {
+    <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
+  }
+
+  @if (consulta().datos() !== null) {
+    <div class="pedidos">
+      @for (pedido of visibles(); track pedido.publicId) {
+        @switch (filtro()) {
+          @case ('POR_COBRAR') {
+            <app-tarjeta-pedido [pedido]="pedido" estado="Cobrar al entregar" tono="advertencia"
+                                [procesando]="procesando() === pedido.publicId">
+              <button acciones type="button" class="btn btn--primary" [disabled]="procesando() !== null"
+                      (click)="cobrar(pedido, 'EFECTIVO')">Cobrar efectivo</button>
+              <button acciones type="button" class="btn btn--primary" [disabled]="procesando() !== null"
+                      (click)="cobrar(pedido, 'MERCADO_PAGO')">Cobrar posnet</button>
+            </app-tarjeta-pedido>
+          }
+          @case ('PARA_ENTREGAR') {
+            <app-tarjeta-pedido [pedido]="pedido" estado="Ya está pago" tono="exito" [mostrarImporte]="false"
+                                [procesando]="procesando() === pedido.publicId">
+              <button acciones type="button" class="btn btn--primary" [disabled]="procesando() !== null"
+                      (click)="entregar(pedido)">Marcar entregado</button>
+            </app-tarjeta-pedido>
+          }
+          @default {
+            <app-tarjeta-pedido [pedido]="pedido" estado="Entregado" tono="neutro" [mostrarImporte]="false" />
+          }
+        }
+      } @empty {
+        <p class="vacio">
+          @if (busqueda()) {
+            No hay pedidos para «{{ busqueda() }}» en este filtro.
+          } @else {
+            @switch (filtro()) {
+              @case ('POR_COBRAR') { No hay pedidos por cobrar. }
+              @case ('PARA_ENTREGAR') { No hay pedidos para entregar. }
+              @default { Todavía no se entregaron pedidos hoy. }
+            }
+          }
+        </p>
+      }
+    </div>
+  } @else if (consulta().cargando()) {
+    <p role="status">Cargando pedidos…</p>
+  }
 </section>

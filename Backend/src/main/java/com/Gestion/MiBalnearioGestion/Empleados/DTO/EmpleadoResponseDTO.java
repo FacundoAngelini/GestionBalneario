@@ -28,7 +28,7 @@ public class EmpleadoResponseDTO {
     @Schema(description = "Documento Nacional de Identidad", example = "34567890")
     private Integer dni;
 
-    @Schema(description = "Correo electrónico de contacto", example = "juan.perez@establecimiento.com")
+    @Schema(description = "Correo electrónico de contacto", example = "juan.perez@example.com")
     private String email;
 
     @Schema(description = "Sueldo o remuneración base asignada", example = "450000.00")

@@ -23,12 +23,9 @@
         type="submit"
         class="btn-submit"
         [disabled]="olvideForm().invalid() || olvideForm().submitting()"
+        [disabledInteractive]="olvideForm().submitting()"
       >
-        @if (olvideForm().submitting()) {
-          <mat-spinner diameter="22" aria-label="Enviando" />
-        } @else {
-          Enviarme mi usuario
-        }
+        {{ olvideForm().submitting() ? 'Enviando…' : 'Enviarme mi usuario' }}
       </button>
     </form>
   }

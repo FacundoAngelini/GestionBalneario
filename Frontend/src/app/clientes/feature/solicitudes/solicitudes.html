@@ -1,0 +1,111 @@
+<section class="solicitudes">
+  <header class="solicitudes__cabecera">
+    <h1>Solicitudes de clientes</h1>
+    <button type="button" class="btn btn--secundario" [disabled]="cargando()" (click)="cargar()">
+      @if (cargando()) { Actualizando… } @else { Actualizar }
+    </button>
+  </header>
+
+  <p class="solicitudes__ayuda">
+    Pedidos que hacen los clientes: la reactivación, desde la pantalla de ingreso; el cambio de DNI, desde su perfil;
+    la cancelación de una reserva pagada, desde sus reservas (al aprobarla, el pago queda para devolver).
+    Al aprobar o rechazar, el cliente recibe un mail. Las fotos del DNI se borran al resolver la solicitud.
+  </p>
+
+  <div class="vistas" role="group" aria-label="Estado de la solicitud">
+    <button type="button" class="chip" [attr.aria-pressed]="estado() === 'PENDIENTE'" (click)="verEstado('PENDIENTE')">
+      Pendientes
+    </button>
+    <button type="button" class="chip" [attr.aria-pressed]="estado() === 'APROBADA'" (click)="verEstado('APROBADA')">
+      Aprobadas
+    </button>
+    <button type="button" class="chip" [attr.aria-pressed]="estado() === 'RECHAZADA'" (click)="verEstado('RECHAZADA')">
+      Rechazadas
+    </button>
+  </div>
+
+  @if (hayVariosTipos && solicitudes() !== null) {
+    <div class="vistas vistas--tipo" role="group" aria-label="Tipo de solicitud">
+      <button type="button" class="chip" [attr.aria-pressed]="tipo() === 'TODOS'" (click)="tipo.set('TODOS')">
+        Todas ({{ cantidadDe('TODOS') }})
+      </button>
+      @for (t of tipos; track t) {
+        <button type="button" class="chip" [attr.aria-pressed]="tipo() === t" (click)="tipo.set(t)">
+          {{ etiquetaTipo[t] }} ({{ cantidadDe(t) }})
+        </button>
+      }
+    </div>
+  }
+
+  @if (errorCarga()) {
+    <div class="card vacio" role="alert">
+      <p class="field__error">{{ errorCarga() }}</p>
+      <button type="button" class="btn btn--secundario" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else if (solicitudes() === null) {
+    <p role="status">Cargando solicitudes…</p>
+  } @else if (visibles().length === 0) {
+    <div class="card vacio" role="status">
+      @switch (estado()) {
+        @case ('PENDIENTE') { <p>No hay solicitudes pendientes.</p> }
+        @case ('APROBADA') { <p>Todavía no hay solicitudes aprobadas.</p> }
+        @case ('RECHAZADA') { <p>Todavía no hay solicitudes rechazadas.</p> }
+      }
+    </div>
+  } @else {
+    <ul class="lista-reservas">
+      @for (s of visibles(); track s.publicId) {
+        <li class="card reserva">
+          <div class="reserva__cabecera">
+            <h2 class="reserva__titulo">{{ etiquetaTipo[s.tipo] }} · {{ nombreCliente(s) }}</h2>
+            <span [class]="claseEstado(s)">{{ etiquetaEstado[s.estado] }}</span>
+          </div>
+
+          <dl class="datos">
+            <dt>Usuario</dt>
+            <dd>{{ s.nombreUsuario ?? '—' }}</dd>
+            <dt>{{ s.tipo === 'CAMBIO_DNI' ? 'DNI actual' : 'DNI' }}</dt>
+            <dd>{{ s.dni }}</dd>
+            <dt>Email</dt>
+            <dd class="dato-largo">{{ s.email }}</dd>
+            <dt>Pedida</dt>
+            <dd>{{ formatoFechaHora(s.fechaSolicitud) }}</dd>
+            <app-detalle-solicitud [solicitud]="s" />
+          </dl>
+
+          @if (s.estado !== 'PENDIENTE') {
+            <div [class]="s.estado === 'APROBADA' ? 'resolucion resolucion--aprobada' : 'resolucion resolucion--rechazada'">
+              <dl class="datos">
+                <dt>Resolvió</dt>
+                <dd>{{ s.revisor ?? '—' }} · {{ s.fechaResolucion ? formatoFechaHora(s.fechaResolucion) : '' }}</dd>
+                @if (s.motivoRechazo) {
+                  <dt>Motivo</dt>
+                  <dd>{{ s.motivoRechazo }}</dd>
+                }
+              </dl>
+            </div>
+          }
+
+          @if (rechazandoId() === s.publicId) {
+            <app-formulario-rechazo [solicitud]="s" (rechazada)="quitar(s.publicId)"
+                                    (cancelada)="rechazandoId.set(null)" (fallida)="alFallar()" />
+          } @else {
+            <div class="acciones-reserva">
+              <a class="btn btn--secundario" [routerLink]="[rutaClientes, s.clientePublicId]">Ver ficha</a>
+              @if (s.estado === 'PENDIENTE') {
+                <button type="button" class="btn btn--secundario" [disabled]="aprobandoId() === s.publicId"
+                        (click)="rechazandoId.set(s.publicId)">
+                  Rechazar
+                </button>
+                <button type="button" class="btn btn--primary" [disabled]="aprobandoId() === s.publicId"
+                        (click)="aprobar(s)">
+                  @if (aprobandoId() === s.publicId) { Aprobando… } @else { Aprobar }
+                </button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

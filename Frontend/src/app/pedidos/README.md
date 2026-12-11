@@ -27,7 +27,7 @@ Base para que varias personas hagan en paralelo las pantallas de mozo, cocinero,
 | `/pedidos/caja` | `ROLES_PEDIDOS_CAJA`: CAJERO, GERENTE, ADMIN | |
 | `/pedidos/mis-pedidos` | `ROLES_PEDIDOS_CLIENTE`: CLIENTE | |
 
-La única diferencia de acciones dentro de una misma pantalla: en **reparto**, un pedido que paga al entregar y no se cobró lo cancelan solo `ROLES_CANCELAN_PEDIDO_REPARTO` (CAJERO, GERENTE, ADMIN). El repartidor recibe 403 (`PedidoService.cancelarPedido`). Mostrá el botón con `auth.tieneAlgunRol(ROLES_CANCELAN_PEDIDO_REPARTO)`.
+La única diferencia de acciones dentro de una misma pantalla: en **reparto**, un pedido sin cobrar (online o que paga al entregar) lo cancelan solo `ROLES_CANCELAN_PEDIDO_REPARTO` (CAJERO, GERENTE, ADMIN). El repartidor no cancela ningún pedido: recibe 403 (`PATCH /pedidos/{id}/cancelar`). Mostrá el botón con `auth.tieneAlgunRol(ROLES_CANCELAN_PEDIDO_REPARTO)`.
 
 ## Modelos (`data-access/pedido-model.ts`)
 
@@ -65,6 +65,7 @@ crearPresencial(req: PedidoPresencialRequest): Observable<PedidoPresencialRespon
 agregarDetalle(pedidoId, req: DetallePedidoRequest): Observable<DetallePedido>
 quitarDetalle(detalleId): Observable<void>
 cocina(): Observable<Pedido[]>
+entregadosDeHoy(): Observable<Pedido[]>                             // GET /pedidos/entregados (mozo: mesas; repartidor: carpas y sombrillas)
 reparto(): Observable<Pedido[]>
 marcarPreparando(id) / marcarListo(id) / marcarEntregado(id): Observable<Pedido>
 cancelar(id): Observable<void>                                      // sin pagar
@@ -74,6 +75,8 @@ cancelarPagado(id, motivo): Observable<void>                        // pagado: q
 **`CuentaMesaService`**
 ```ts
 listarMesas(): Observable<Mesa[]>                                   // GET /recursos-mesas
+listarEstados(): Observable<EstadoMesa[]>                           // GET /pedidos/mesas (estado calculado en servidor)
+abrirCuenta(mesaPublicId): Observable<Pedido>                        // POST /pedidos/mesa/{mesaPublicId}/cuenta
 cuentaAbierta(numero): Observable<Pedido>                           // 404 = la mesa no tiene cuenta abierta
 cerrarCuenta(id) / reabrirCuenta(id): Observable<Pedido>
 historial(numero, fecha?): Observable<Pedido[]>
@@ -83,8 +86,16 @@ historial(numero, fecha?): Observable<Pedido[]>
 ```ts
 cobrarMesa(id, metodo: MetodoCobroPedido): Observable<TicketPedido> // exige la cuenta cerrada
 cobrarEfectivo(id): Observable<TicketPedido>                         // 409 si ya está cobrado
+cobrarPosnet(id): Observable<TicketPedido>                           // total sin descuento; mismas reglas que cobrarEfectivo
+cierreDelDia(fecha): Observable<CierreDia>                           // GET /pagos/cierre?fecha= (CAJERO, GERENTE, ADMIN)
+cotizarEfectivo(id): Observable<CotizacionEfectivo>                  // cotización autoritativa del servidor
 ticket(id): Observable<TicketPedido>                                 // reimprimir
 pagoDelPedido(id): Observable<PagoPedido>                            // GET /pagos/pedido/{id}
+```
+
+**`PedidoService`**
+```ts
+pedidosMesaListos(): Observable<Pedido[]>                            // GET /pedidos/mesas/pedidos-listos
 ```
 
 ## Errores (`data-access/errores-pedido.ts`)
@@ -119,11 +130,13 @@ actualizacionPeriodica<T>(fuente: () => Observable<T>, { intervaloMs, activa?: S
 | Componente | Uso |
 | --- | --- |
 | `EtiquetaEstadoPedido` | `<app-etiqueta-estado-pedido [pago]="p.estadoPedido" [cocina]="p.estadoCocina" [pagaAlEntregar]="p.pagaAlEntregar" />` |
-| `TarjetaPedido` | `<app-tarjeta-pedido [pedido]="p" [procesando]="id() === p.publicId" [mostrarDetalle]="true"><div acciones>…botones…</div></app-tarjeta-pedido>` |
+| `TarjetaPedido` | `<app-tarjeta-pedido [pedido]="p" [procesando]="id() === p.publicId"><button acciones class="btn btn--primary">…</button></app-tarjeta-pedido>`. La usan caja, mesas y reparto. Sin `estado` ni `tono`, la cabecera muestra el estado de pago; `detalles` limita los productos; `mostrarCocina` y `mostrarImporte` son opcionales. Con botones dentro de `@if`, envolvelos en `<ng-container ngProjectAs="[acciones]">`. Todo botón lleva la clase `btn`. |
+| `FiltrosEstado` | `<app-filtros-estado [opciones]="filtros()" [(valor)]="filtro" etiqueta="Filtrar pedidos" />`, con `opciones` de `{ valor, etiqueta, cantidad }`. |
 | `SelectorProductos` | `<app-selector-productos [productos]="lista" [(seleccion)]="seleccion" [deshabilitado]="false" />`. La lista la elige la pantalla: `ProductoService.disponibles()` para el cliente, `ProductoService.listar()` para el personal. `aDetallesRequest(seleccion)` arma `pedidos` para el backend. |
 | `ResumenCuenta` | `<app-resumen-cuenta [lineas]="lineasDePedido(p)" [total]="p.total" [editable]="!p.cuentaCerrada" [quitando]="clave" (quitar)="quitar($event)" />`. Con una selección: `lineasDeSeleccion(sel)` y sin `total`, que se suma solo (`totalDeLineas`). Al quitar emite el publicId del detalle. |
 | `TicketPedidoVista` | `<app-ticket-pedido [ticket]="t" />`. El botón "Imprimir" usa `window.print()`. Va dentro de la página, nunca en un diálogo, porque la impresión los oculta. Lo que no deba imprimirse lleva `class="no-imprimir"`. |
-| `CobroEfectivo` (servicio) y `ConfirmarCobroEfectivo` (diálogo) | `const ticket = await cobroEfectivo.cobrar(pedido, descuentoPorcentaje?)`. Confirma, cobra, muestra el error si falla y devuelve `TicketPedido \| null`. Con `null`, recargá la lista. |
+| `CobroEfectivo` (servicio) y `ConfirmarCobroEfectivo` (diálogo) | `const ticket = await cobroEfectivo.cobrar(pedido)`. Primero pide la cotización al servidor, confirma y cobra sin enviar importes; devuelve `TicketPedido \| null`. Con `null`, recargá la lista. |
+| `CobroPosnet` (servicio, en `data-access/`) | `const ticket = await cobroPosnet.cobrar(pedido)`. Igual que `CobroEfectivo`, para el posnet: confirma el total sin descuento y registra el cobro. |
 
 Ejemplo, lista de cocina:
 ```ts
@@ -167,13 +180,18 @@ protected async cobrar(p: Pedido): Promise<void> {
 - **Alcance por lugar:** el mozo opera solo mesas y el repartidor solo carpas y sombrillas. Fuera de eso, 403.
 - **Paga al entregar:** se cobra (`cobrarEfectivo`) antes de marcarlo entregado; si no, 400.
 - **Cuenta de mesa:** se agregan o quitan productos solo con la cuenta abierta y sin cobrar. Se cobra solo con la cuenta cerrada. Un pedido de carpa o sombrilla no se edita: se cancela y se carga de nuevo.
-- **Descuento por efectivo:** lo pone el backend. Ningún cobro manda porcentaje ni monto. Cajero, mozo y repartidor no pueden leerlo (`GET /configuracion/pagos`), así que el diálogo de cobro avisa que el total final sale en el ticket.
+- **Descuento por efectivo:** lo calcula el backend. La cotización (`GET /pedidos/{id}/cotizacion-efectivo`) y el cobro no reciben importes ni porcentajes del cliente; la pantalla muestra el total de la cotización y el ticket confirma el importe aplicado.
+- **Pantalla de mesas:** el resumen `GET /pedidos/mesas` solo incluye mesas 1–50 y sus cuentas pendientes; `GET /pedidos/mesas/pedidos-listos` trae las mesas con algún producto LISTO; la tarjeta muestra solo esos productos (`detallesEn(pedido, 'LISTO')`). "Entregados hoy" muestra las mesas con algo ya llevado. Con la cuenta cerrada se cobra en efectivo (con descuento) o con Mercado Pago por posnet (total sin descuento; solo registra el medio).
+- **Estado por producto:** cada `DetallePedido` tiene su `estadoCocina` y `fechaCreacion`; `Pedido.estadoCocina` es el del producto más atrasado. Cocina arma una tarjeta por pedido y estado, con filtros Pendientes (en espera y preparando) y Listos. Lo entregado lo ven el mozo y el repartidor, no cocina.
+- **Impresión:** con un ticket abierto, mesas, caja y reparto imprimen solo `.ticket-resultado`.
+- **Cocina y reparto:** `GET /pedidos/cocina` va del más antiguo al más nuevo y `GET /pedidos/reparto` excluye mesas en el servidor. `PedidoResponse.fechaCreacion` trae la hora de ingreso. Reparto filtra por Por cobrar, Para entregar y Entregados hoy, y busca por lugar (`coincideLugar`). El repartidor cobra en efectivo o con posnet pedidos de carpa y sombrilla, tanto los `pagaAlEntregar` como los online sin pagar; una mesa da 403.
+- **Caja:** lista `GET /pedidos` con filtros de estado, lugar y fecha (también se filtra en el cliente mientras llega la respuesta) y búsqueda por lugar. Un pedido pagado trae `cobro` (lo cobrado, el descuento y el medio). `cierre-dia/` muestra el cierre: total por medio de pago y lo que entrega cada empleado; solo pedidos, los anulados no suman y no guarda si ya se entregó. El pedido para llevar usa `POST /pedidos/lugar/presencial`: «paga ahora» (efectivo o posnet) cobra y entra a cocina; «paga el repartidor» envía `pagaAlEntregar: true` sin `metodoPago`. Nunca se envían importes. Cancelar sin pagar usa `PATCH /{id}/cancelar`; con pago confirmado, `cancelar-pagado` con motivo (anula el pago y queda para devolver). Supervisar mesas reutiliza `/pedidos/mesas`.
 - **Errores y confirmaciones:** van en `shared/mensaje-dialog` (`Dialogos`, `ErroresPedido`). Los avisos cortos de éxito, en snackbar, como en Gestión de reservas.
 
 ## Pendientes del backend (detectados en F.0)
 
-1. ~~**`PedidoResponse` no trae la hora**~~ (resuelto en F.6-B): trae `fechaCreacion` (AAAA-MM-DDTHH:mm:ss) y, en un pedido online sin pagar, `vencimientoPago` (creación + 10 minutos). `pedido-model.ts` se actualiza en F.6.
-2. ~~**El cliente no tiene un endpoint para listar sus pedidos**~~ (resuelto en F.6-B): `GET /pedidos/mios` (solo CLIENTE, el cliente sale del token, del más nuevo al más viejo). Un online sin pagar trae `linkPago` mientras no venció. `PedidoService.misPedidos()` se agrega en F.6.
-3. **El cajero no puede listar carpas ni sombrillas:** `GET /recursos-carpas` y `GET /recursos-sombrillas` son solo de ADMIN, GERENTE y ADMINISTRACION. Lo necesita para el pedido para llevar.
+1. ~~**`PedidoResponse` no trae la hora**~~ (resuelto en F.6-B): trae `fechaCreacion` (AAAA-MM-DDTHH:mm:ss) y, en un pedido online sin pagar, `vencimientoPago` (creación + 10 minutos). `pedido-model.ts` ya los tiene (F.6).
+2. ~~**El cliente no tiene un endpoint para listar sus pedidos**~~ (resuelto en F.6-B): `GET /pedidos/mios` (solo CLIENTE, el cliente sale del token, del más nuevo al más viejo). Un online sin pagar trae `linkPago` mientras no venció. Se usa con `PedidoService.misPedidos()` (F.6).
+3. ~~**El cajero no puede listar carpas ni sombrillas**~~ (resuelto): `GET /recursos-carpas` y `GET /recursos-sombrillas` admiten CAJERO.
 4. ~~**Seguridad del pedido online**~~ (resuelto en F.6-B): el cliente solo pide con su propio `clienteId` (si no, 403) y solo a una carpa o sombrilla que tenga en una reserva `CONFIRMADA` que incluya el día de hoy (si no, 422).
-5. **Descuento por efectivo:** falta decidir si cajero, mozo y repartidor pueden leerlo para mostrar el total antes de cobrar.
+5. ~~**Descuento por efectivo**~~ (resuelto): quien cobra ve el total con `GET /pedidos/{id}/cotizacion-efectivo`.

@@ -1,13 +1,14 @@
 package com.Gestion.MiBalnearioGestion.Productos.Controller;
 
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
-import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProdcuto;
+import com.Gestion.MiBalnearioGestion.Productos.Entity.ECategoriaProducto;
 import com.Gestion.MiBalnearioGestion.Productos.Service.IProductoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,13 +24,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/productos")
 @RequiredArgsConstructor
-@Tag(name = "Producto Controller", description = "Endpoints para el catálogo de productos, venta, filtrado y gestión de inventario de consumos")
+@Tag(name = "Producto Controller", description = "Endpoints para el catálogo de productos, filtrado, fotos y disponibilidad. Sin control de stock: un producto está disponible o agotado")
 public class ProductoController {
 
     private final IProductoService productoService;
 
     @GetMapping("/disponibles")
     @PreAuthorize("permitAll()")
+    @SecurityRequirements // público: sin candado
     @Operation(summary = "Listar productos disponibles (Público)", description = "Retorna de forma abierta el catálogo de productos disponibles para la venta (los agotados no aparecen), ordenado por categoría y nombre. No requiere autenticación.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Catálogo disponible obtenido con éxito")
@@ -48,7 +50,7 @@ public class ProductoController {
     })
     public ResponseEntity<List<ProductoDTO>> listarTodos(
             @Parameter(description = "Filtrar por coincidencia o coincidencia parcial en el nombre", example = "Licuado") @RequestParam(required = false) String nombre,
-            @Parameter(description = "Filtrar por la categoría específica del producto") @RequestParam(required = false) ECategoriaProdcuto categoria,
+            @Parameter(description = "Filtrar por la categoría específica del producto") @RequestParam(required = false) ECategoriaProducto categoria,
             @Parameter(description = "Filtrar según si el producto se encuentra habilitado para la venta") @RequestParam(required = false) Boolean disponible) {
         return ResponseEntity.ok(productoService.listarTodos(nombre, categoria, disponible));
     }

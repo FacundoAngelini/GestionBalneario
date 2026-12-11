@@ -26,7 +26,9 @@ import com.Gestion.MiBalnearioGestion.Reservas.Entity.ConfiguracionTemporadaEnti
 import com.Gestion.MiBalnearioGestion.Sector.Entity.SectorEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Repository.UsuarioRepository;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -38,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.UUID;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class DataLoader implements CommandLineRunner {
@@ -61,6 +64,15 @@ public class DataLoader implements CommandLineRunner {
 
     @org.springframework.beans.factory.annotation.Value("${app.seed.gerente-password}")
     private String seedGerentePassword;
+
+    /** Fail-fast: sin SEED_ADMIN_PASSWORD la aplicación no arranca, para no crear admin_supremo con contraseña vacía. */
+    @PostConstruct
+    void validarContraseniaAdmin() {
+        if (seedAdminPassword == null || seedAdminPassword.isBlank()) {
+            throw new IllegalStateException("SEED_ADMIN_PASSWORD no está configurada o está vacía. "
+                    + "Definí la contraseña de la cuenta admin_supremo antes de arrancar el backend.");
+        }
+    }
 
     @Override
     public void run(String... args) throws Exception {
@@ -93,7 +105,7 @@ public class DataLoader implements CommandLineRunner {
             rolesRepository.save(new RolesEntity(Roles.ROLE_ADMINISTRACION));
             rolesRepository.save(new RolesEntity(Roles.ROLE_COCINERO));
 
-            System.out.println("Roles y permisos de seguridad cargados.");
+            log.info("Roles y permisos de seguridad cargados.");
         }
 
         // roles del negocio
@@ -114,7 +126,7 @@ public class DataLoader implements CommandLineRunner {
             empleadoRolRepository.save(RolEntity.builder().tipoRol(EtipoRol.COCINERO).build());
             empleadoRolRepository.save(RolEntity.builder().tipoRol(EtipoRol.REPARTIDOR).build());
             empleadoRolRepository.save(RolEntity.builder().tipoRol(EtipoRol.ADMINISTRATIVO).build());
-            System.out.println("Roles de negocio cargados.");
+            log.info("Roles de negocio cargados.");
         }
 
         // sectores
@@ -127,7 +139,7 @@ public class DataLoader implements CommandLineRunner {
                     SectorEntity.builder().nombre("Salon").build());
             sectorRepository.save(SectorEntity.builder().nombre("Cocina").build());
             sectorRepository.save(SectorEntity.builder().nombre("Playa").build());
-            System.out.println("Sectores cargados.");
+            log.info("Sectores cargados.");
         } else {
             sectorAdmin = sectorRepository.findByNombreIgnoreCase("Administracion")
                     .orElseGet(() -> sectorRepository.save(
@@ -135,17 +147,18 @@ public class DataLoader implements CommandLineRunner {
             sectorSalon = sectorRepository.findByNombreIgnoreCase("Salon")
                     .orElseGet(() -> sectorRepository.save(
                             SectorEntity.builder().nombre("Salon").build()));
-            // mesas del salón: de la 1 a la 50 (las que ya existan no se tocan)
-            for (int n = 1; n <= 50; n++) {
-                if (mesaRepositorio.findByNumero(n).isEmpty()) {
-                    mesaRepositorio.save(MesaEntity.builder()
-                            .nombre("Mesa " + n)
-                            .esReservable(false)
-                            .sector(sectorSalon)
-                            .numero(n)
-                            .capacidad(4)
-                            .build());
-                }
+        }
+
+        // mesas del salón: de la 1 a la 50 (las que ya existan no se tocan)
+        for (int n = 1; n <= 50; n++) {
+            if (mesaRepositorio.findByNumero(n).isEmpty()) {
+                mesaRepositorio.save(MesaEntity.builder()
+                        .nombre("Mesa " + n)
+                        .esReservable(false)
+                        .sector(sectorSalon)
+                        .numero(n)
+                        .capacidad(4)
+                        .build());
             }
         }
 
@@ -172,11 +185,14 @@ public class DataLoader implements CommandLineRunner {
                     .build();
 
             credentialsRepository.save(credencialAdmin);
-            System.out.println("Admin supremo creado: admin_supremo");
+            log.info("Admin supremo creado: admin_supremo");
         }
 
-        // hacemos un gerente de prueba para que al probar sea mas facil
-        if (!credentialsRepository.existsByNombreUsuario("gerente_prueba")) {
+        // Gerente de prueba, para que al probar sea más fácil: solo si se pide con SEED_GERENTE_PASSWORD.
+        // En producción se deja sin definir.
+        if (seedGerentePassword == null || seedGerentePassword.isBlank()) {
+            log.info("SEED_GERENTE_PASSWORD sin valor: no se crea la cuenta gerente_prueba.");
+        } else if (!credentialsRepository.existsByNombreUsuario("gerente_prueba")) {
             UsuarioEntity usuarioGerente = new UsuarioEntity();
             usuarioGerente = usuarioRepository.save(usuarioGerente);
 
@@ -218,7 +234,7 @@ public class DataLoader implements CommandLineRunner {
                     .build();
 
             empleadosRepositorio.save(gerentePrueba);
-            System.out.println("Gerente de prueba creado: gerente_prueba");
+            log.info("Gerente de prueba creado: gerente_prueba");
         }
 
 
@@ -228,9 +244,9 @@ public class DataLoader implements CommandLineRunner {
                     .inicioTemporada(LocalDate.of(2027, 12, 1))
                     .fin_temporada(LocalDate.of(2028, 4, 15))
                     .build());
-            System.out.println("Configuracion de temporada cargada.");
+            log.info("Configuracion de temporada cargada.");
         }
 
-        System.out.println("Base de datos levantada con exito");
+        log.info("Base de datos levantada con exito");
     }
 }

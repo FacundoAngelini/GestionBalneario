@@ -1,0 +1,24 @@
+@if (urls(); as fotos) {
+  <div class="fotos-dni">
+    @for (lado of lados; track lado) {
+      <button type="button" class="fotos-dni__miniatura" (click)="ampliar(lado)"
+              [attr.aria-label]="'Ampliar el ' + etiquetaLado[lado].toLowerCase() + ' del DNI'">
+        <img [src]="fotos[lado]" [alt]="etiquetaLado[lado] + ' del DNI'" />
+        <span>{{ etiquetaLado[lado] }}</span>
+      </button>
+    }
+  </div>
+  <button matButton type="button" class="fotos-dni__ocultar" (click)="descartar()">Ocultar fotos</button>
+} @else {
+  <button matButton="outlined" type="button" [disabled]="cargando()" (click)="ver()">
+    @if (cargando()) {
+      <mat-spinner diameter="22" aria-hidden="true" />
+    } @else {
+      <mat-icon aria-hidden="true">badge</mat-icon>
+    }
+    {{ cargando() ? 'Cargando…' : 'Ver fotos' }}
+  </button>
+}
+@if (error()) {
+  <p class="field__error" role="alert">{{ error() }}</p>
+}

@@ -40,7 +40,7 @@ public class PedidoResponse {
     @Schema(description = "Modalidad o tipo de pedido registrado", implementation = ETipoPedido.class)
     private ETipoPedido tipoPedido;
 
-    @Schema(description = "Estado actual del ciclo de vida del pedido (Ej: PENDIENTE, PREPARANDO, ENTREGADO, CANCELADO)", implementation = EEstadoPedido.class)
+    @Schema(description = "Estado de pago del pedido (PENDIENTE_PAGO, CONFIRMADO o CANCELADO). El avance en cocina y entrega está en estadoCocina", implementation = EEstadoPedido.class)
     private EEstadoPedido estadoPedido;
 
     @Schema(description = "Listado detallado de los productos adquiridos, cantidades y precios históricos facturados")
@@ -72,4 +72,7 @@ public class PedidoResponse {
 
     @Schema(description = "Solo pedidos para llevar: true si lo cobra el repartidor al entregar")
     private boolean pagaAlEntregar;
+
+    @Schema(description = "Solo en GET /pedidos y con el pedido pagado: cuánto, cómo y con qué descuento se cobró. Null en el resto")
+    private CobroPedidoDTO cobro;
 }

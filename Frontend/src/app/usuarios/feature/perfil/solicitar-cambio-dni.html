@@ -1,0 +1,65 @@
+<form [formRoot]="formulario" class="perfil-form" [attr.aria-busy]="formulario().submitting()">
+  <dl class="aviso-dni">
+    <div>
+      <dt>Qué necesitás</dt>
+      <dd>Una foto del frente y otra del dorso, donde se lean bien el número y los datos.</dd>
+    </div>
+    <div>
+      <dt>Qué pasa después</dt>
+      <dd>El balneario revisa el pedido y te avisa por mail. Hasta entonces, tu DNI no cambia.</dd>
+    </div>
+    <div>
+      <dt>Tus fotos</dt>
+      <dd>Solo las ve el personal autorizado y se borran cuando se resuelve el pedido.</dd>
+    </div>
+  </dl>
+
+  <mat-form-field>
+    <mat-label>DNI nuevo</mat-label>
+    <input matInput type="number" inputmode="numeric" autocomplete="off" [formField]="formulario.dni" />
+    <mat-hint>Solo números, 7 u 8 dígitos. Hoy: {{ dniActual() }}</mat-hint>
+    <mat-error>{{ formulario.dni().errors().at(0)?.message }}</mat-error>
+  </mat-form-field>
+
+  <div class="fotos-dni-form">
+    <app-elegir-imagen
+      etiqueta="Frente del DNI"
+      ayuda="Que se lean el número y tus datos. JPG, PNG o WEBP, hasta 5 MB."
+      [deshabilitado]="formulario().submitting()"
+      (elegida)="frente.set($event)"
+    />
+    <app-elegir-imagen
+      etiqueta="Dorso del DNI"
+      ayuda="JPG, PNG o WEBP, hasta 5 MB."
+      [deshabilitado]="formulario().submitting()"
+      (elegida)="dorso.set($event)"
+    />
+  </div>
+
+  <mat-form-field>
+    <mat-label>Comentario (opcional)</mat-label>
+    <textarea matInput rows="3" [formField]="formulario.comentario"></textarea>
+    <mat-hint align="end" [class.contador-lleno]="formulario.comentario().value().length >= maxComentario">
+      {{ formulario.comentario().value().length }}/{{ maxComentario }}
+    </mat-hint>
+    <mat-error>{{ formulario.comentario().errors().at(0)?.message }}</mat-error>
+  </mat-form-field>
+
+  @if (!frente() || !dorso()) {
+    <p class="nota" role="status">Elegí las dos fotos para enviar la solicitud.</p>
+  }
+
+  <div class="form-acciones">
+    <button matButton="outlined" type="button" [disabled]="formulario().submitting()" (click)="cancelado.emit()">
+      Cancelar
+    </button>
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="formulario().invalid() || !frente() || !dorso() || formulario().submitting()"
+      [disabledInteractive]="formulario().submitting()"
+    >
+      {{ formulario().submitting() ? 'Enviando…' : 'Enviar solicitud' }}
+    </button>
+  </div>
+</form>

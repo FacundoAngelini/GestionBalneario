@@ -1,0 +1,23 @@
+.foto-dni-dialog {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--espacio-2);
+  height: 100%;
+  padding: var(--espacio-3);
+}
+
+.foto-dni-dialog__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.foto-dni-dialog__titulo {
+  margin: 0;
+  padding: 0;
+}
+
+.foto-dni-dialog__zoom {
+  min-height: 0;
+}

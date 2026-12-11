@@ -81,6 +81,9 @@ describe('Olvidé mi contraseña', () => {
     const raiz = await abrir();
 
     const pedido = await enviar(raiz, '  mgomez ');
+    harness.detectChanges();
+    expect(boton(raiz).textContent).toContain('Enviando…');
+    expect(boton(raiz).getAttribute('aria-disabled')).toBe('true');
     expect(pedido.request.method).toBe('POST');
     expect(pedido.request.body).toEqual({ nombreUsuario: 'mgomez' });
     expect(pedido.request.headers.has('Authorization')).toBe(false);

@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MAX_MOTIVO, MIN_MOTIVO } from '../../../empleados/data-access/empleado-model';
-import { mensajeAmigable } from '../../../core/utils/errores';
+import { mensajeAmigable, sePuedeReintentar } from '../../../core/utils/errores';
 import { formatoFecha, formatoRango } from '../../../core/utils/fechas';
 import { formatoPrecio } from '../../../core/utils/moneda';
 import { ETIQUETA_MODALIDAD } from '../../../recursos/data-access/recurso-model';
@@ -39,6 +39,7 @@ export class ClienteFicha {
   protected readonly cliente = signal<Ficha | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal('');
+  protected readonly reintentable = signal(false);
 
   // ---- Baja y reactivación ----
   protected readonly panel = signal<Panel>('cerrado');
@@ -71,7 +72,7 @@ export class ClienteFicha {
     this.cargar();
   }
 
-  private cargar(): void {
+  protected cargar(): void {
     this.cargando.set(true);
     this.error.set('');
     this.clienteService.ficha(this.id).subscribe({
@@ -81,6 +82,7 @@ export class ClienteFicha {
       },
       error: (e: HttpErrorResponse) => {
         this.cargando.set(false);
+        this.reintentable.set(sePuedeReintentar(e));
         this.error.set(
           e.status === 404
             ? 'No se encontró al cliente.'

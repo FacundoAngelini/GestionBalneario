@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.Service.AuthService;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Entity.CredencialEntity;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.CredencialRepositorio;
 import com.Gestion.MiBalnearioGestion.Auth.JWT.JwtService;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -18,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Renovar la sesión (POST /auth/refresh): una cuenta dada de baja no puede renovarla. */
+/** Renovar la sesión (POST /auth/refresh): solo con un refresh token, y nunca en una cuenta dada de baja. */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceRefreshTest {
 
@@ -32,6 +33,7 @@ class AuthServiceRefreshTest {
     @Test
     void cuentaHabilitadaRenuevaLaSesion() {
         CredencialEntity credencial = credencial(true);
+        when(jwtService.esRefreshToken(REFRESH)).thenReturn(true);
         when(jwtService.extractUsername(REFRESH)).thenReturn("mgomez");
         when(credencialRepositorio.findByNombreUsuario("mgomez")).thenReturn(Optional.of(credencial));
         when(jwtService.validateRefreshToken(REFRESH, credencial)).thenReturn(true);
@@ -47,6 +49,7 @@ class AuthServiceRefreshTest {
     @Test
     void cuentaDeshabilitadaNoRenuevaAunqueElRefreshCoincida() {
         CredencialEntity credencial = credencial(false);
+        when(jwtService.esRefreshToken(REFRESH)).thenReturn(true);
         when(jwtService.extractUsername(REFRESH)).thenReturn("mgomez");
         when(credencialRepositorio.findByNombreUsuario("mgomez")).thenReturn(Optional.of(credencial));
 
@@ -54,6 +57,16 @@ class AuthServiceRefreshTest {
 
         verify(jwtService, never()).generateToken(any());
         verify(credencialRepositorio, never()).save(any());
+    }
+
+    @Test
+    void unTokenDeAccesoNoRenuevaLaSesion() {
+        when(jwtService.esRefreshToken("token-de-acceso")).thenReturn(false);
+
+        assertThrows(DatosInvalidoException.class, () -> servicio.refreshAccessToken("token-de-acceso"));
+
+        verifyNoInteractions(credencialRepositorio);
+        verify(jwtService, never()).generateToken(any());
     }
 
     private static CredencialEntity credencial(boolean habilitada) {

@@ -6,7 +6,12 @@
   }
 
   @if (error()) {
-    <p class="field__error" role="alert">{{ error() }}</p>
+    <div class="card vacio" role="alert">
+      <p class="field__error">{{ error() }}</p>
+      @if (reintentable()) {
+        <button type="button" class="btn btn--secundario" (click)="cargar()">Reintentar</button>
+      }
+    </div>
   }
 
   @if (cliente(); as c) {

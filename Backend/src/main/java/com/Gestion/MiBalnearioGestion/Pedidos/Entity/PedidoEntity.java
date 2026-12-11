@@ -14,6 +14,7 @@ import org.hibernate.annotations.UuidGenerator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -71,5 +72,25 @@ public class PedidoEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cliente_id", nullable = true)
     private ClienteEntity cliente;
+
+    /** Guarda en cada línea vieja (sin estado propio) el estado del pedido. Llamarlo antes de cambiar el del pedido. */
+    public void fijarEstadoDeLineasViejas() {
+        if (detallePedidos == null) return;
+        detallePedidos.stream()
+                .filter(d -> d.getEstadoCocina() == null)
+                .forEach(d -> d.setEstadoCocina(d.estadoCocinaActual()));
+    }
+
+    /** El pedido está tan avanzado como su producto más atrasado; sin productos, PENDIENTE. */
+    public void recalcularEstadoCocina() {
+        estadoCocina = detallePedidos == null ? EEstadoCocina.PENDIENTE : detallePedidos.stream()
+                .map(DetallePedidoEntity::estadoCocinaActual)
+                .min(Comparator.naturalOrder())
+                .orElse(EEstadoCocina.PENDIENTE);
+    }
+
+    public boolean tieneProductosEn(EEstadoCocina estado) {
+        return detallePedidos != null && detallePedidos.stream().anyMatch(d -> d.estadoCocinaActual() == estado);
+    }
 
 }

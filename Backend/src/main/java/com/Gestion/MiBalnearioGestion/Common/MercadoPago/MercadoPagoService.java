@@ -1,4 +1,7 @@
 package com.Gestion.MiBalnearioGestion.Common.MercadoPago;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.AvisoPagoNoProcesableException;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.MercadoPagoException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.client.preference.*;
@@ -12,6 +15,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+@Slf4j
 @Service
 public class MercadoPagoService {
 
@@ -88,13 +92,13 @@ public class MercadoPagoService {
             return new PreferenciaMP(preference.getId(), preference.getInitPoint());
 
         } catch (com.mercadopago.exceptions.MPApiException e) {
-            System.err.println("CODIGO DE ERROR MP: " + e.getApiResponse().getStatusCode());
-            System.err.println("DETALLE DE LA API DE MP: " + e.getApiResponse().getContent());
-            throw new RuntimeException("Mercado Pago rechazó los datos: " + e.getApiResponse().getContent(), e);
+            // La respuesta de la API queda solo en el log: nunca viaja al cliente
+            log.error("Mercado Pago rechazó la preferencia del pago {}: código {}, respuesta {}", publicIdPago,
+                    e.getApiResponse() != null ? e.getApiResponse().getStatusCode() : null,
+                    e.getApiResponse() != null ? e.getApiResponse().getContent() : e.getMessage());
+            throw new MercadoPagoException("Mercado Pago rechazó la preferencia del pago " + publicIdPago, e);
         } catch (Exception e) {
-            System.err.println("ERROR EN LA GENERACIÓN DE PREFERENCIA MERCADO PAGO:");
-            e.printStackTrace();
-            throw new RuntimeException("Error al conectar con Mercado Pago mediante SDK: " + e.getMessage(), e);
+            throw new MercadoPagoException("No se pudo crear la preferencia del pago " + publicIdPago + " en Mercado Pago", e);
         }
     }
 
@@ -112,18 +116,39 @@ public class MercadoPagoService {
         }
     }
 
-    /** Consulta un pago en la API de Mercado Pago. Si la API falla, lanza una excepción (el webhook no registra nada). */
+    /**
+     * Consulta un pago en la API de Mercado Pago. Si falla, lanza una excepción y el webhook no registra nada:
+     * <ul>
+     *   <li>{@link AvisoPagoNoProcesableException}: el id no es numérico; reintentar no sirve.</li>
+     *   <li>{@link MercadoPagoException}: cualquier respuesta de error de la API o falla de comunicación; se
+     *       reintenta. Incluye el 404 (el pago puede no estar disponible todavía, o el token ser de otra cuenta)
+     *       y el 400 (el SDK también informa así algunas fallas de red).</li>
+     * </ul>
+     */
     public PagoMP consultarPago(String paymentId) {
+        long id;
         try {
-            Payment payment = new PaymentClient().get(Long.parseLong(paymentId));
+            id = Long.parseLong(paymentId);
+        } catch (NumberFormatException e) {
+            throw new AvisoPagoNoProcesableException("El id del pago de Mercado Pago no es numérico", e);
+        }
+        try {
+            Payment payment = new PaymentClient().get(id);
             return new PagoMP(
                     payment.getId() == null ? paymentId : payment.getId().toString(),
                     payment.getStatus(),
                     payment.getExternalReference(),
                     payment.getTransactionAmount(),
                     payment.getCurrencyId());
-        } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
-            throw new RuntimeException("Error de comunicación con la API externa de Mercado Pago", e);
+        } catch (com.mercadopago.exceptions.MPApiException e) {
+            String motivo = e.getStatusCode() == 404
+                    ? "Mercado Pago no encuentra el pago " + paymentId
+                            + " (404): puede no estar disponible todavía o el token ser de otra cuenta"
+                    : "No se pudo consultar el pago " + paymentId + " en Mercado Pago (código " + e.getStatusCode() + ")";
+            throw new MercadoPagoException(motivo, e);
+        } catch (com.mercadopago.exceptions.MPException e) {
+            throw new MercadoPagoException("No se pudo consultar el pago " + paymentId
+                    + " en Mercado Pago (falla de comunicación: " + e.getMessage() + ")", e);
         }
     }
 
@@ -144,10 +169,10 @@ public class MercadoPagoService {
                     .build();
 
             client.update(preferenceId, updateRequest);
-            System.out.println("Preferencia de Mercado Pago " + preferenceId + " invalidada (Seteada para expirar en el pasado).");
+            log.info("Preferencia de Mercado Pago {} invalidada (vencimiento puesto en el pasado)", preferenceId);
 
         } catch (Exception e) {
-            System.err.println("No se pudo invalidar la preferencia " + preferenceId + " en MP: " + e.getMessage());
+            log.warn("No se pudo invalidar la preferencia {} en Mercado Pago: {}", preferenceId, e.getMessage());
         }
     }
 }

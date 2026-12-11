@@ -16,6 +16,7 @@ export type AccionPedido =
   | 'cuentaMesa'
   | 'cerrarCuenta'
   | 'reabrirCuenta'
+  | 'liberarMesa'
   | 'cobrar'
   | 'ticket';
 
@@ -31,6 +32,7 @@ export const TITULO_ERROR_PEDIDO: Record<AccionPedido, string> = {
   cuentaMesa: 'No se pudo abrir la cuenta de la mesa',
   cerrarCuenta: 'No se pudo cerrar la cuenta',
   reabrirCuenta: 'No se pudo reabrir la cuenta',
+  liberarMesa: 'No se pudo liberar la mesa',
   cobrar: 'No se pudo registrar el cobro',
   ticket: 'No se pudo obtener el ticket',
 };
@@ -48,6 +50,7 @@ const RESPALDO: Record<AccionPedido, string> = {
   cuentaMesa: 'La mesa puede tener ya una cuenta abierta.',
   cerrarCuenta: 'La cuenta tiene que tener al menos un producto.',
   reabrirCuenta: 'La cuenta pudo haberse cobrado.',
+  liberarMesa: 'La cuenta pudo haber recibido productos.',
   cobrar: 'El pedido pudo haberse cobrado o cancelado.',
   ticket: 'Intentá de nuevo.',
 };
@@ -64,6 +67,7 @@ const NO_ENCONTRADO: Record<AccionPedido, string> = {
   cuentaMesa: 'La mesa no tiene una cuenta abierta.',
   cerrarCuenta: 'El pedido ya no existe.',
   reabrirCuenta: 'El pedido ya no existe.',
+  liberarMesa: 'El pedido ya no existe.',
   cobrar: 'El pedido ya no existe.',
   ticket: 'El pedido todavía no tiene ticket.',
 };

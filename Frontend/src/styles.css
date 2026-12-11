@@ -11,6 +11,7 @@
   --color-primario: var(--color-oceano);
   --color-primario-hover: var(--color-oceano-oscuro);
   --color-acento: var(--color-turquesa);
+  --color-acento-oscuro: #176b64; /* turquesa para textos chicos: contraste AA sobre los fondos claros */
   --color-foco: var(--color-turquesa-oscuro);
 
   /* ===== Superficies y fondo ===== */
@@ -90,6 +91,8 @@
   --mat-sys-surface-container-high: var(--color-superficie-secundaria);
   --mat-sys-outline: var(--color-borde-campo);
   --mat-sys-outline-variant: var(--color-borde);
+
+  --mat-progress-spinner-active-indicator-color: var(--color-turquesa-oscuro);
 
   --mat-button-filled-container-shape: var(--radio-chico);
   --mat-button-filled-container-height: 3rem;
@@ -174,7 +177,7 @@ button:not([class*="mat-"]):not(.btn):not(.chip):disabled {
 .form-acciones > button,
 .acciones > button {
   min-width: 8.5rem;
-  height: 2.5rem;
+  height: 2.75rem;
 }
 
 .card {
@@ -342,6 +345,28 @@ select.field__control[aria-invalid='true'] {
 
 .control-fecha[aria-invalid='true'] {
   background: var(--color-error-fondo) var(--icono-calendario) no-repeat right var(--espacio-3) center / 1.25rem;
+}
+
+/* ---- Círculo de carga (mat-spinner). Tamaños: 22 en botones, 28 en secciones, 48 a pantalla completa ---- */
+.cargando {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+/* En los botones va en la misma línea que el texto, no arriba */
+button .mat-mdc-progress-spinner {
+  display: inline-block;
+  margin-right: var(--espacio-2);
+  vertical-align: middle;
+}
+
+/* Sin animaciones si el sistema pide reducir movimiento: el círculo queda quieto */
+@media (prefers-reduced-motion: reduce) {
+  mat-spinner,
+  mat-spinner * {
+    animation: none !important;
+  }
 }
 
 /* ---- Etiqueta (tipo de recurso) ---- */
@@ -671,6 +696,41 @@ button.chip[aria-pressed='true']:hover:not(:disabled) {
     padding: 0;
   }
 }
+/* ===== Modales con botones: mensajes, confirmaciones y cobros =====
+   El contenido largo hace scroll y los botones quedan siempre a la vista */
+.mat-mdc-dialog-container-with-actions .mat-mdc-dialog-surface {
+  max-height: calc(100dvh - var(--espacio-6));
+}
+
+.mat-mdc-dialog-container-with-actions .mat-mdc-dialog-content {
+  flex-shrink: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+/* Celular: botones apilados del mismo ancho y alto, con el principal abajo */
+.mat-mdc-dialog-container-with-actions .mat-mdc-dialog-actions {
+  --mat-button-outlined-container-height: var(--mat-button-filled-container-height);
+  --mat-button-outlined-container-shape: var(--mat-button-filled-container-shape);
+
+  flex-flow: column nowrap;
+  align-items: stretch;
+  gap: var(--espacio-2);
+  padding: var(--espacio-4) var(--espacio-5);
+}
+
+/* La separación la da gap: se anula el margen que Material le pone al segundo botón */
+.mat-mdc-dialog-container-with-actions .mat-mdc-dialog-actions .mat-mdc-button-base + .mat-mdc-button-base {
+  margin-left: 0;
+}
+
+@media (min-width: 30rem) {
+  .mat-mdc-dialog-container-with-actions .mat-mdc-dialog-actions {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
 /* ===== Mapa del balneario a pantalla completa en el celular ===== */
 .mapa-dialog--completo {
   --mat-dialog-container-shape: 0;

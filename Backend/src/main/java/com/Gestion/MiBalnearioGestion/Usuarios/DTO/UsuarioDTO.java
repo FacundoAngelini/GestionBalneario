@@ -24,6 +24,6 @@ public class UsuarioDTO {
     @Size(max = 30, message = "El nombre de usuario no puede contener mas de 30 caracteres")
     private String nombreUsuario;
 
-    @Schema(description = "Conjunto de roles o permisos asignados al usuario", example = "[\"ROLE_USER\", \"ROLE_ADMIN\"]")
+    @Schema(description = "Conjunto de roles o permisos asignados al usuario", example = "[\"ROLE_CLIENTE\"]")
     private Set<String> roles;
 }

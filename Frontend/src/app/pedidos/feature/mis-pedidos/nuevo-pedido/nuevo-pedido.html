@@ -1,5 +1,5 @@
 <div class="nuevo-pedido">
-  @if (lugares().length === 0) {
+  @if (lugaresListos() && lugares().length === 0) {
     <div class="card vacio nuevo-pedido__sin-lugar" role="status">
       <p>
         Para pedir a tu carpa o sombrilla necesitás una reserva <strong>confirmada</strong> que incluya el día de hoy.

@@ -17,4 +17,15 @@ public interface CredencialRepositorio extends JpaRepository<CredencialEntity, L
     /** Solo la marca de corte de sesiones: lo consulta el filtro JWT en cada request, sin cargar roles ni permisos. */
     @Query("select c.sesionesValidasDesde from CredencialEntity c where c.nombreUsuario = :nombreUsuario")
     Optional<Instant> findSesionesValidasDesdeByNombreUsuario(@Param("nombreUsuario") String nombreUsuario);
+
+    /** De quién es hoy ese nombre de usuario; vacío si nadie lo tiene. También lo consulta el filtro JWT. */
+    @Query("""
+            select new com.Gestion.MiBalnearioGestion.Auth.Credenciales.Repositorio.IdentidadCuenta(cl.publicId, e.publicId)
+            from CredencialEntity c
+            left join c.usuario u
+            left join u.cliente cl
+            left join u.empleado e
+            where c.nombreUsuario = :nombreUsuario
+            """)
+    Optional<IdentidadCuenta> findIdentidadByNombreUsuario(@Param("nombreUsuario") String nombreUsuario);
 }

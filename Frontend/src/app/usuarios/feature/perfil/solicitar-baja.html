@@ -14,12 +14,9 @@
     <button matButton="outlined" type="button" [disabled]="formulario().submitting()" (click)="cancelado.emit()">
       Cancelar
     </button>
-    <button matButton="filled" type="submit">
-      @if (formulario().submitting()) {
-        <mat-spinner diameter="22" aria-label="Procesando la baja" />
-      } @else {
-        Dar de baja mi cuenta
-      }
+    <!-- disabledInteractive: al enviar queda deshabilitado pero no pierde el foco -->
+    <button matButton="filled" type="submit" [disabled]="formulario().submitting()" disabledInteractive>
+      {{ formulario().submitting() ? 'Procesando…' : 'Dar de baja mi cuenta' }}
     </button>
   </div>
 </form>

@@ -46,13 +46,25 @@ export interface CambioEstadoClienteRequest {
   motivo: string;
 }
 
-export type AccionCliente = 'ALTA' | 'DATOS_MODIFICADOS' | 'BAJA' | 'REACTIVADO';
+export type AccionCliente =
+  | 'ALTA'
+  | 'DATOS_MODIFICADOS'
+  | 'BAJA'
+  | 'REACTIVADO'
+  | 'SOLICITUD_REACTIVACION'
+  | 'SOLICITUD_RECHAZADA'
+  | 'SOLICITUD_CAMBIO_DNI'
+  | 'DNI_CAMBIADO';
 
 export const ETIQUETA_ACCION_CLIENTE: Record<AccionCliente, string> = {
   ALTA: 'Alta',
   DATOS_MODIFICADOS: 'Datos modificados',
   BAJA: 'Baja',
   REACTIVADO: 'Reactivación',
+  SOLICITUD_REACTIVACION: 'Pidió la reactivación',
+  SOLICITUD_RECHAZADA: 'Solicitud rechazada',
+  SOLICITUD_CAMBIO_DNI: 'Pidió cambiar el DNI',
+  DNI_CAMBIADO: 'DNI cambiado',
 };
 
 export interface EventoCliente {

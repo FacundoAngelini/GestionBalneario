@@ -1,4 +1,60 @@
-<section class="pantalla-pedidos">
-  <h1>Cocina</h1>
-  <p class="card vacio">Pantalla en construcción.</p>
+<section class="pantalla-cocina">
+  <header class="encabezado">
+    <div>
+      <h1>Cocina</h1>
+      <p>Se actualiza sola.</p>
+    </div>
+    @if (pedidos.cargando()) { <span role="status">Actualizando…</span> }
+  </header>
+
+  <app-filtros-estado [opciones]="filtros()" [(valor)]="filtro" />
+
+  @if (pedidos.error()) {
+    <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
+  }
+
+  @if (pedidos.datos() !== null) {
+    @if (visibles().length === 0) {
+      <p class="vacio">
+        @switch (filtro()) {
+          @case ('PENDIENTES') { No hay pedidos pendientes. }
+          @case ('LISTOS') { No hay pedidos esperando que los lleven. }
+        }
+      </p>
+    } @else {
+      <ul class="pedidos">
+        @for (tarjeta of visibles(); track tarjeta.clave) {
+          <li class="pedido pedido--{{ tarjeta.estado.toLowerCase() }}"
+              [class.pedido--procesando]="procesando() === tarjeta.pedido.publicId"
+              [attr.aria-busy]="procesando() === tarjeta.pedido.publicId">
+            <div class="pedido__cabecera">
+              <h2>{{ tarjeta.pedido.ubicacion }}</h2>
+              @if (procesando() === tarjeta.pedido.publicId) {
+                <span class="pedido__estado" role="status">Procesando…</span>
+              } @else {
+                <span class="pedido__estado">{{ etiqueta[tarjeta.estado] }}</span>
+              }
+            </div>
+            <ul class="productos">
+              @for (detalle of tarjeta.detalles; track detalle.publicId) {
+                <li><strong>{{ detalle.cantidad }}×</strong> <span>{{ detalle.producto.nombre }}</span></li>
+              }
+            </ul>
+            <p class="pedido__tiempo">
+              {{ horaDe(tarjeta.desde) }} · {{ antiguedad(tarjeta) }}
+            </p>
+            @if (tarjeta.estado === 'PENDIENTE') {
+              <button type="button" class="btn btn--primary btn--grande"
+                      [disabled]="procesando() !== null" (click)="preparando(tarjeta.pedido)">Empezar a preparar</button>
+            } @else if (tarjeta.estado === 'PREPARANDO') {
+              <button type="button" class="btn btn--primary btn--grande"
+                      [disabled]="procesando() !== null" (click)="listo(tarjeta.pedido)">Marcar listo</button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  } @else if (pedidos.cargando()) {
+    <p role="status">Cargando pedidos…</p>
+  }
 </section>

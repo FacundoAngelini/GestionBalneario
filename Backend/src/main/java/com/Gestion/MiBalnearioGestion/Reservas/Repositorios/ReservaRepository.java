@@ -96,8 +96,8 @@ public interface ReservaRepository extends JpaRepository<ReservaEntity, Long>, J
             @Param("estados") List<EReservaEstado> estados);
 
     /**
-     * Lee la reserva bloqueando su fila hasta que termine la transacción. Lo usan el cobro y el vencimiento,
-     * para que uno no pise al otro. Usarlo como primera lectura de la reserva en la transacción.
+     * Lee la reserva bloqueando su fila hasta que termine la transacción. Lo usan el cobro, las cancelaciones y el
+     * vencimiento, para que uno no pise al otro. Usarlo como primera lectura de la reserva en la transacción.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM ReservaEntity r WHERE r.publicId = :publicId")

@@ -27,13 +27,14 @@ import {
   ETIQUETA_MOTIVO_CLIENTE,
   medioDevolucionCliente,
 } from '../../../pagos/data-access/pago-a-devolver-model';
+import { FormularioCancelacion } from '../../ui/formulario-cancelacion/formulario-cancelacion';
 import { PagoADevolverService } from '../../../pagos/data-access/pago-a-devolver-service';
 
 type Vista = 'ACTIVAS' | 'HISTORIAL';
 
 @Component({
   selector: 'app-mis-reservas',
-  imports: [RouterLink, MatIconModule],
+  imports: [RouterLink, MatIconModule, FormularioCancelacion],
   templateUrl: './mis-reservas.html',
   styleUrl: './mis-reservas.css',
 })
@@ -67,6 +68,9 @@ export class MisReservas {
   protected readonly errorCarga = signal('');
   protected readonly vista = signal<Vista>('ACTIVAS');
   protected readonly procesando = signal<string | null>(null); // publicId de la reserva en tramite
+
+  /** Reserva pagada cuyo formulario de cancelación está abierto, con las cocheras que se cancelarían con ella. */
+  protected readonly solicitando = signal<{ reservaId: string; cocheras: Reserva[] } | null>(null);
 
   /** Pagos a devolver del cliente (C.6c). Si la carga falla queda vacía: las reservas se muestran igual. */
   private readonly devoluciones = signal<DevolucionCliente[]>([]);
@@ -137,8 +141,16 @@ export class MisReservas {
     return ESTADOS_ACTIVOS.includes(r.estadoReserva);
   }
 
+  /** Misma regla que el backend: activa, sin pagar y dentro del plazo. */
   protected puedeCancelar(r: Reserva): boolean {
-    return this.esActiva(r) && plazoDeCancelacionVigente(r.fechaInicio, HORAS_PARA_CANCELAR);
+    return this.esActiva(r) && !r.cobro && plazoDeCancelacionVigente(r.fechaInicio);
+  }
+
+  /** Pagada y dentro del plazo: la cancelación se pide y la revisa administración. Se pide una sola vez. */
+  protected puedeSolicitarCancelacion(r: Reserva): boolean {
+    return (
+      r.estadoReserva === 'CONFIRMADA' && !!r.cobro && !r.solicitudCancelacion && plazoDeCancelacionVigente(r.fechaInicio)
+    );
   }
 
   protected titulo(r: Reserva): string {
@@ -154,21 +166,37 @@ export class MisReservas {
     return r.publicId.slice(0, 8);
   }
 
+  /** Cocheras que se cancelarían junto con la reserva, o null si la consulta falló (ya se avisó). */
+  private async consultarCocheras(reserva: Reserva): Promise<Reserva[] | null> {
+    this.procesando.set(reserva.publicId);
+    try {
+      return await firstValueFrom(this.reservaService.cocherasDependientes(reserva.publicId));
+    } catch (e) {
+      void this.dialogos.avisar('error', 'No se pudo consultar la reserva', this.mensajeDeError(e as HttpErrorResponse));
+      return null;
+    } finally {
+      this.procesando.set(null);
+    }
+  }
+
+  /** Reserva pagada: abre el formulario de la solicitud dentro de la tarjeta. */
+  protected async abrirSolicitud(reserva: Reserva): Promise<void> {
+    const cocheras = await this.consultarCocheras(reserva);
+    if (cocheras) this.solicitando.set({ reservaId: reserva.publicId, cocheras });
+  }
+
+  protected alTerminarSolicitud(): void {
+    this.solicitando.set(null);
+    this.cargar();
+  }
+
   // Antes de confirmar, se consulta si se cancela también una cochera
   protected async pedirCancelacion(reserva: Reserva): Promise<void> {
     const clienteId = this.clienteId();
     if (!clienteId) return;
 
-    this.procesando.set(reserva.publicId);
-    let cocheras: Reserva[];
-    try {
-      cocheras = await firstValueFrom(this.reservaService.cocherasDependientes(reserva.publicId));
-    } catch (e) {
-      this.procesando.set(null);
-      void this.dialogos.avisar('error', 'No se pudo consultar la reserva', this.mensajeDeError(e as HttpErrorResponse));
-      return;
-    }
-    this.procesando.set(null);
+    const cocheras = await this.consultarCocheras(reserva);
+    if (!cocheras) return;
 
     const aviso =
       cocheras.length > 0
@@ -178,6 +206,7 @@ export class MisReservas {
       'Cancelar la reserva',
       `¿Querés cancelar esta reserva?\n${this.titulo(reserva)} · ${formatoRango(reserva.fechaInicio, reserva.fechaFin)}${aviso}\n\nEsta acción no se puede deshacer.`,
       'Sí, cancelar',
+      'Volver',
     );
     if (!confirmado) return;
 

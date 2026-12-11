@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
 import java.util.HexFormat;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -38,7 +39,8 @@ public class TokenRevocadoServicio {
     }
 
     /**
-     * Un token emitido antes del último corte de sesiones de su cuenta (cambio de estado del empleado o baja)
+     * Un token emitido antes del último corte de sesiones de su cuenta (cambio de estado del empleado,
+     * cambio de contraseña o baja)
      * ya no vale: trae los permisos de antes. Sin marca de corte, o sin fecha de emisión, no se rechaza por esto.
      */
     public boolean emitidoAntesDelCorte(String token) {
@@ -47,6 +49,16 @@ public class TokenRevocadoServicio {
         return credencialRepositorio.findSesionesValidasDesdeByNombreUsuario(jwtService.extractUsername(token))
                 .map(corte -> emitido.toInstant().isBefore(corte))
                 .orElse(false);
+    }
+
+    /**
+     * El token identifica la cuenta por nombre de usuario, que puede cambiar y pasar a otra persona: el ID público
+     * del token tiene que ser el de la cuenta que hoy tiene ese nombre. Si nadie lo tiene, tampoco vale.
+     */
+    public boolean esDeOtraCuenta(String token) {
+        return credencialRepositorio.findIdentidadByNombreUsuario(jwtService.extractUsername(token))
+                .map(cuenta -> !Objects.equals(cuenta.publicId(), jwtService.extractPublicId(token)))
+                .orElse(true);
     }
 
     /** Los tokens vencidos ya no se aceptan de todos modos: se borran para que la tabla no crezca. */

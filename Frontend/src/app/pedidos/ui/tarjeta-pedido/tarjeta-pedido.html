@@ -1,38 +1,36 @@
-<article class="card tarjeta-pedido" [class.tarjeta-pedido--procesando]="procesando()" [attr.aria-busy]="procesando()">
-  <header class="tarjeta-pedido__cabecera">
+<article [class]="clase()" [class.tarjeta--procesando]="procesando()" [attr.aria-busy]="procesando()">
+  <header class="tarjeta__cabecera">
     <div>
-      <h3 class="tarjeta-pedido__titulo">{{ titulo() }}</h3>
-      <p class="tarjeta-pedido__meta">
-        Pedido <span class="codigo">{{ codigo() }}</span> · {{ fecha() }}
-        @if (pedido().clienteNombre) {
-          · {{ pedido().clienteNombre }}
-        }
-      </p>
+      <h3 class="tarjeta__lugar">{{ lugar().nombre }}</h3>
+      @if (lugar().pasillo) { <p class="tarjeta__pasillo">{{ lugar().pasillo }}</p> }
     </div>
-    <app-etiqueta-estado-pedido
-      [pago]="pedido().estadoPedido"
-      [cocina]="pedido().estadoCocina"
-      [pagaAlEntregar]="pedido().pagaAlEntregar" />
+    <span class="tarjeta__estado" [attr.role]="procesando() ? 'status' : null">{{ procesando() ? 'Procesando…' : textoEstado() }}</span>
   </header>
 
-  @if (pedido().cuentaCerrada) {
-    <p class="aviso">Cuenta cerrada: no acepta más productos.</p>
-  }
+  <p class="tarjeta__meta">
+    Pedido <span class="codigo">{{ codigo() }}</span> · {{ momento() }}
+    @if (pedido().clienteNombre) { · {{ pedido().clienteNombre }} }
+    @if (cocina()) { <br />Cocina: <strong>{{ cocina() }}</strong> }
+  </p>
 
-  @if (mostrarDetalle()) {
-    <ul class="tarjeta-pedido__lineas">
-      @for (d of pedido().detalles; track d.publicId) {
-        <li>
-          <span class="tarjeta-pedido__cantidad">{{ d.cantidad }} ×</span>
-          <span class="tarjeta-pedido__producto">{{ d.producto.nombre }}</span>
-        </li>
-      } @empty {
-        <li class="tarjeta-pedido__sin-productos">Sin productos</li>
+  <ul class="tarjeta__lineas">
+    @for (d of lineas(); track d.publicId) {
+      <li><strong>{{ d.cantidad }}×</strong> <span>{{ d.producto.nombre }}</span></li>
+    } @empty {
+      <li class="tarjeta__vacio">Sin productos</li>
+    }
+  </ul>
+
+  @if (mostrarImporte()) {
+    <dl class="tarjeta__importes">
+      <div><dt>Total</dt><dd>{{ formatoPrecio(pedido().total) }}</dd></div>
+      @if (pedido().cobro; as cobro) {
+        <div class="tarjeta__cobrado"><dt>Cobrado</dt><dd>{{ formatoPrecio(cobro.monto) }}</dd></div>
+        <div class="tarjeta__medio"><dt class="solo-lector">Medio de pago</dt><dd>{{ comoSeCobro() }}</dd></div>
       }
-    </ul>
+    </dl>
   }
 
-  <p class="tarjeta-pedido__total">Total <strong>{{ formatoPrecio(pedido().total) }}</strong></p>
-
-  <ng-content select="[acciones]" />
+  <div class="tarjeta__acciones no-imprimir"><ng-content select="[acciones]" /></div>
+  <ng-content />
 </article>

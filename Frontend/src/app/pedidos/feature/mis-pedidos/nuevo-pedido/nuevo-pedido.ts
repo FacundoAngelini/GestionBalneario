@@ -30,6 +30,8 @@ export class NuevoPedido {
 
   readonly productos = input.required<readonly Producto[]>();
   readonly lugares = input.required<readonly LugarPedido[]>();
+  /** false mientras se consultan las reservas o si fallaron: no se puede pedir, pero tampoco falta una reserva. */
+  readonly lugaresListos = input(true);
   readonly clienteId = input.required<string | null>();
   /** Pedido creado sin link de pago (no debería pasar): la pantalla lo muestra en "Mis pedidos". */
   readonly creadoSinLink = output<Pedido>();

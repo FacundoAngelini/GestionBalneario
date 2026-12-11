@@ -9,7 +9,7 @@
     <h2 id="titulo-temporada">Temporada</h2>
 
     @if (cargandoTemporada()) {
-      <div class="configuracion__cargando" role="status">
+      <div class="cargando" role="status">
         <mat-spinner diameter="28" aria-hidden="true" />
         <span>Cargando la temporada…</span>
       </div>
@@ -81,7 +81,7 @@
     <h2 id="titulo-descuento">Descuento por efectivo</h2>
 
     @if (cargandoDescuento()) {
-      <div class="configuracion__cargando" role="status">
+      <div class="cargando" role="status">
         <mat-spinner diameter="28" aria-hidden="true" />
         <span>Cargando el descuento…</span>
       </div>

@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Auth.JWT;
 
+import com.Gestion.MiBalnearioGestion.Common.Handlers.EscritorErrorJson;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -21,6 +22,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    static final String MENSAJE_TOKEN_INVALIDO = "Token JWT inválido o expirado";
+
     private final JwtService jwtService;
     private final TokenRevocadoServicio tokenRevocado;
 
@@ -37,11 +40,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         final String jwt = authHeader.substring(7);
         try {
+            if (!jwtService.esTokenDeAcceso(jwt)) {
+                throw new JwtException("No es un token de acceso"); // refresh token, o token sin tipo
+            }
             if (tokenRevocado.estaRevocado(jwt)) {
                 throw new JwtException("Token revocado"); // el catch de abajo responde 401
             }
             if (tokenRevocado.emitidoAntesDelCorte(jwt)) {
                 throw new JwtException("Token anterior al corte de sesiones"); // 401: el frontend cierra la sesión
+            }
+            if (tokenRevocado.esDeOtraCuenta(jwt)) {
+                throw new JwtException("El token no corresponde a la cuenta"); // cambió el nombre de usuario
             }
             final String username = jwtService.extractUsername(jwt);
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -57,12 +66,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
         } catch (JwtException e) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-            response.getWriter().write(String.format("{\"error\":\"Token JWT invalido o expirado\", \"status\": %d, \"path\": \"%s\"}",
-                    HttpServletResponse.SC_UNAUTHORIZED,
-                    request.getRequestURI()));
-            response.getWriter().flush();
+            EscritorErrorJson.escribir(request, response, HttpServletResponse.SC_UNAUTHORIZED, MENSAJE_TOKEN_INVALIDO);
             return;
         }
         filterChain.doFilter(request, response);

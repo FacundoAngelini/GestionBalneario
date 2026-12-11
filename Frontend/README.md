@@ -1,59 +1,35 @@
-# Frontend
+# ArenaDesk: frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.7.
+Aplicación web de ArenaDesk en Angular 22 (componentes standalone, rutas con carga diferida) con Angular Material. La descripción general del sistema está en el `README.md` de la raíz.
 
-## Development server
+## Levantar
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Requiere Node.js, npm y el backend en `http://localhost:8080`.
 
 ```bash
-ng generate component component-name
+npm install
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Abre en `http://localhost:4200`. `proxy.conf.json` manda `/api` al backend. Para probar Mercado Pago hace falta una URL pública `https` (un túnel con ngrok).
+
+## Estructura
+
+`src/app` tiene una carpeta por módulo: `auth`, `clientes`, `configuracion`, `empleados`, `galeria`, `mapa`, `pagos`, `pedidos`, `productos`, `recursos`, `reservas` y `usuarios`. Según el módulo, adentro hay:
+
+- `data-access`: modelos, servicios y guards.
+- `feature` (o `features`): pantallas.
+- `ui`: componentes propios del módulo.
+
+`core` tiene constantes, entornos, utilidades, validadores y las pantallas generales (inicio, panel y errores). `shared` tiene los componentes comunes. Los colores, espacios y tipografías salen de las variables de `src/styles.css`.
+
+La base de las pantallas de pedidos se explica en `src/app/pedidos/README.md`.
+
+## Tests y build
 
 ```bash
-ng generate --help
+npm test
+npm run build
 ```
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Los tests usan Vitest. El build queda en `dist/`.

@@ -1,9 +1,44 @@
 <div class="card-premium">
   <h2 class="auth-title">ArenaDesk</h2>
-  <p class="auth-subtitle">Ingresa a tu cuenta</p>
+  <p class="auth-subtitle">Ingresá a tu cuenta</p>
 
   @if (errorMsg()) {
     <div class="alert-error" role="alert">{{ errorMsg() }}</div>
+  }
+
+  @if (cuentaDeBaja()) {
+    <section class="reactivacion" aria-labelledby="titulo-reactivacion">
+      @if (solicitudEnviada()) {
+        <div class="alert-info" role="status">{{ solicitudEnviada() }}</div>
+        <button matButton="filled" type="button" class="btn-submit" (click)="cerrarSolicitud()">Entendido</button>
+      } @else {
+        <h3 id="titulo-reactivacion" class="reactivacion__titulo">Tu cuenta está dada de baja</h3>
+        <p class="reactivacion__texto">
+          Podés pedir que la reactiven. El balneario revisa la solicitud y te avisa por mail.
+        </p>
+
+        @if (errorSolicitud()) {
+          <div class="alert-error" role="alert">{{ errorSolicitud() }}</div>
+        }
+
+        <form [formRoot]="reactivacionForm" class="auth-form" [attr.aria-busy]="reactivacionForm().submitting()">
+          <mat-form-field>
+            <mat-label>Comentario (opcional)</mat-label>
+            <textarea matInput rows="3" [formField]="reactivacionForm.comentario"></textarea>
+            <mat-hint align="end">{{ largoComentario() }} / {{ maxComentario }}</mat-hint>
+            <mat-error>{{ reactivacionForm.comentario().errors().at(0)?.message }}</mat-error>
+          </mat-form-field>
+
+          <button matButton="filled" type="submit" class="btn-submit"
+                  [disabled]="reactivacionForm().invalid() || reactivacionForm().submitting()"
+                  [disabledInteractive]="reactivacionForm().submitting()">
+            {{ reactivacionForm().submitting() ? 'Enviando…' : 'Solicitar reactivación' }}
+          </button>
+          <button matButton type="button" (click)="cerrarSolicitud()"
+                  [disabled]="reactivacionForm().submitting()">Cancelar</button>
+        </form>
+      }
+    </section>
   }
 
   <form [formRoot]="loginForm" class="auth-form" [attr.aria-busy]="loginForm().submitting()">
@@ -26,16 +61,14 @@
       <mat-error>{{ loginForm.contrasenia().errors().at(0)?.message }}</mat-error>
     </mat-form-field>
 
-    <button matButton="filled" type="submit" class="btn-submit">
-      @if (loginForm().submitting()) {
-        <mat-spinner diameter="22" aria-label="Ingresando" />
-      } @else {
-        Entrar
-      }
+    <!-- disabledInteractive: al enviar queda deshabilitado pero no pierde el foco -->
+    <button matButton="filled" type="submit" class="btn-submit"
+            [disabled]="loginForm().submitting()" disabledInteractive>
+      {{ loginForm().submitting() ? 'Ingresando…' : 'Entrar' }}
     </button>
   </form>
 
   <p class="auth-footer"><a routerLink="/auth/olvide-contrasenia">¿Olvidaste tu contraseña?</a></p>
   <p class="auth-footer"><a routerLink="/auth/olvide-usuario">¿Olvidaste tu usuario?</a></p>
-  <p class="auth-footer">¿Nuevo cliente? <a routerLink="/auth/registro">Regístrate aquí</a></p>
+  <p class="auth-footer">¿Sos cliente nuevo? <a routerLink="/auth/registro">Registrate acá</a></p>
 </div>

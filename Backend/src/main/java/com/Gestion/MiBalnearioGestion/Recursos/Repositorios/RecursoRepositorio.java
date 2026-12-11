@@ -3,7 +3,6 @@ package com.Gestion.MiBalnearioGestion.Recursos.Repositorios;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.RecursoEntity;
 import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
 import jakarta.persistence.LockModeType;
-import org.apache.logging.log4j.simple.internal.SimpleProvider;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;

@@ -1,11 +1,16 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Servicios;
 
+import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoRepository;
+import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGastronomicoService;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Mappers.PedidoMapper;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +28,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +50,9 @@ class PedidoServicePermisosPorLugarTest {
 
     @Mock private IPedidoRepository pedidoRepository;
     @Mock private PedidoMapper pedidoMapper;
+    @Mock private IPagoRepository pagoRepository;
+    @Mock private EntityManager entityManager;
+    @Mock private IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
     @Spy private AlcancePedidos alcancePedidos = new AlcancePedidos();
 
     // Crea el servicio real y le pasa los objetos falsos de arriba (y el AlcancePedidos real)
@@ -130,7 +139,7 @@ class PedidoServicePermisosPorLugarTest {
         PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
         pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
         pedido.setEstadoCocina(EEstadoCocina.LISTO);
-        when(pedidoRepository.findByPublicId(id)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
         // Ejecuta y verifica: marcarlo ENTREGADO lanza "acceso denegado" (403)
         assertThrows(AccessDeniedException.class,
                 () -> pedidoService.cambiarEstadoCocina(id, EEstadoCocina.ENTREGADO));
@@ -139,13 +148,127 @@ class PedidoServicePermisosPorLugarTest {
         verify(pedidoRepository, never()).save(any());
     }
 
+    // El cobro de este mismo caso está en PedidoServiceCobroEfectivoTest
+    @Test
+    void repartidorCotizaUnPedidoOnlineSinPagar() {
+        loguearComo("ROLE_REPARTIDOR");
+        PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+
+        pedidoService.cotizarEfectivo(id);
+
+        verify(pagoPedidoGastronomicoService).cotizarEfectivo(pedido);
+    }
+
+    @Test
+    void repartidorCotizaUnPedidoQuePagaAlEntregar() {
+        loguearComo("ROLE_REPARTIDOR");
+        PedidoLugarEntity pedido = pedido(ETipoPedido.SOMBRILLA);
+        pedido.setPagaAlEntregar(true);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+
+        pedidoService.cotizarEfectivo(id);
+
+        verify(pagoPedidoGastronomicoService).cotizarEfectivo(pedido);
+    }
+
+    @Test
+    void repartoNuncaIncluyePedidosDeMesa() {
+        PedidoLugarEntity carpa = pedido(ETipoPedido.CARPA);
+        PedidoLugarEntity mesa = pedido(ETipoPedido.MESA);
+        when(pedidoRepository.findByEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
+                EEstadoCocina.LISTO, EEstadoPedido.CANCELADO)).thenReturn(List.of(mesa, carpa));
+
+        pedidoService.listarReparto();
+
+        verify(pedidoMapper).convertToResponseDTO(carpa);
+        verify(pedidoMapper, never()).convertToResponseDTO(mesa);
+    }
+
+    // ---------- cancelar un pedido sin pagar ----------
+
+    @ParameterizedTest
+    @EnumSource(value = ETipoPedido.class, names = {"CARPA", "SOMBRILLA"})
+    void repartidorNoCancelaUnPedidoOnlineSinPagar(ETipoPedido tipo) {
+        loguearComo("ROLE_REPARTIDOR");
+        verificarQueNoCancela(pedido(tipo));
+    }
+
+    @Test
+    void repartidorNoCancelaUnPedidoQuePagaAlEntregar() {
+        loguearComo("ROLE_REPARTIDOR");
+        PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
+        pedido.setPagaAlEntregar(true);
+        verificarQueNoCancela(pedido);
+    }
+
+    @Test
+    void quienEsMozoYRepartidorCancelaMesasPeroNoPedidosDeCarpa() {
+        // Como mozo pasa el permiso del endpoint: la regla del servicio es la que lo frena
+        loguearComo("ROLE_MOZO", "ROLE_REPARTIDOR");
+        verificarQueNoCancela(pedido(ETipoPedido.CARPA));
+        verificarQueCancela(pedido(ETipoPedido.MESA));
+    }
+
+    @Test
+    void mozoCancelaUnaMesa() {
+        loguearComo("ROLE_MOZO");
+        verificarQueCancela(pedido(ETipoPedido.MESA));
+    }
+
+    @ParameterizedTest(name = "{0} cancela un pedido de {1}")
+    @MethodSource("rolesSinRestriccionPorTipo")
+    void cajeroGerenteYAdminCancelanPedidosDeCualquierLugar(String rol, ETipoPedido tipo) {
+        loguearComo(rol);
+        verificarQueCancela(pedido(tipo));
+    }
+
+    @Test
+    void elVencimientoAutomaticoSigueCancelandoPedidosOnline() {
+        // Sin usuario en el contexto, como corre el scheduler
+        verificarQueCancela(pedido(ETipoPedido.CARPA));
+    }
+
+    @Test
+    void elClienteNoCancelaUnPedidoQueSePagoMientrasSeEsperabaElBloqueo() {
+        // El control de permisos ya había cargado el pedido sin pagar: el bloqueo devuelve esa copia
+        loguearComo("ROLE_CLIENTE");
+        PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+        // Al releerlo aparece el pago que confirmó el webhook
+        doAnswer(inv -> {
+            pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
+            return null;
+        }).when(entityManager).refresh(pedido, LockModeType.PESSIMISTIC_WRITE);
+
+        assertThrows(DatosInvalidoException.class, () -> pedidoService.cancelarPedido(id));
+
+        assertEquals(EEstadoPedido.CONFIRMADO, pedido.getEstadoPedido());
+        verify(pedidoRepository, never()).save(any());
+        verifyNoInteractions(pagoRepository);
+    }
+
     // ---------- ayudas ----------
 
-    /** Simula un usuario logueado con ese rol (lo mismo que deja el filtro JWT). */
-    private static void loguearComo(String rol) {
+    private void verificarQueNoCancela(PedidoLugarEntity pedido) {
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+        assertThrows(AccessDeniedException.class, () -> pedidoService.cancelarPedido(id));
+        assertEquals(EEstadoPedido.PENDIENTE_PAGO, pedido.getEstadoPedido());
+        verify(pedidoRepository, never()).save(pedido);
+    }
+
+    private void verificarQueCancela(PedidoLugarEntity pedido) {
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+        assertDoesNotThrow(() -> pedidoService.cancelarPedido(id));
+        assertEquals(EEstadoPedido.CANCELADO, pedido.getEstadoPedido());
+        verify(pedidoRepository).save(pedido);
+    }
+
+    /** Simula un usuario logueado con esos roles (lo mismo que deja el filtro JWT). */
+    private static void loguearComo(String... roles) {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("usuario-de-prueba", null,
-                        List.of(new SimpleGrantedAuthority(rol))));
+                        Arrays.stream(roles).map(SimpleGrantedAuthority::new).toList()));
     }
 
     private PedidoLugarEntity pedido(ETipoPedido tipo) {

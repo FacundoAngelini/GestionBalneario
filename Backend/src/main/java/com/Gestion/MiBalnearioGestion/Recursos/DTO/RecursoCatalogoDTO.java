@@ -30,7 +30,7 @@ public class RecursoCatalogoDTO {
     private Integer pasillo;
     @Schema(example = "6")
     private Integer capacidad;
-    @Schema(description = "Aplica a sombrillas", example = "CHICA")
+    @Schema(description = "Aplica a sombrillas", example = "CHICO")
     private String tamanio;
 
     private List<PrecioCatalogoDTO> precios;

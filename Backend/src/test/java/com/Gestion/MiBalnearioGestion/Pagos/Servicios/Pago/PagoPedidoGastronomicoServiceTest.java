@@ -1,6 +1,7 @@
 package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago;
 
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoEstadoException;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.ConfiguracionPagoEntity;
@@ -14,6 +15,7 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.CotizacionEfectivoDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -119,6 +121,29 @@ class PagoPedidoGastronomicoServiceTest {
         ArgumentCaptor<PagoEntity> pago = ArgumentCaptor.forClass(PagoEntity.class);
         verify(pagoRepository).save(pago.capture());
         assertEquals(0.0, pago.getValue().getDescuento());
+        verify(configuracionPago, never()).obtener();
+    }
+
+    @Test
+    void cotizaSubtotalDescuentoYTotalUsandoLaConfiguracionDelServidor() {
+        PedidoLugarEntity pedido = pedidoDeCarpaDe1000();
+        when(configuracionPago.obtener()).thenReturn(ConfiguracionPagoEntity.builder().descuentoEfectivo(15.0).build());
+
+        CotizacionEfectivoDTO cotizacion = pagoService.cotizarEfectivo(pedido);
+
+        assertEquals(1000.0, cotizacion.subtotal());
+        assertEquals(15.0, cotizacion.descuentoPorcentaje());
+        assertEquals(150.0, cotizacion.descuentoMonto());
+        assertEquals(850.0, cotizacion.total());
+        verify(configuracionPago).obtener();
+    }
+
+    @Test
+    void noCotizaUnaCuentaDeMesaAbierta() {
+        PedidoLugarEntity pedido = pedidoDeCarpaDe1000();
+        pedido.setTipoPedido(ETipoPedido.MESA);
+
+        assertThrows(ConflictoEstadoException.class, () -> pagoService.cotizarEfectivo(pedido));
         verify(configuracionPago, never()).obtener();
     }
 

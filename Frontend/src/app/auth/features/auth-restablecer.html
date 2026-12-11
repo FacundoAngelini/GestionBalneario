@@ -42,12 +42,9 @@
         type="submit"
         class="btn-submit"
         [disabled]="restablecerForm().invalid() || restablecerForm().submitting()"
+        [disabledInteractive]="restablecerForm().submitting()"
       >
-        @if (restablecerForm().submitting()) {
-          <mat-spinner diameter="22" aria-label="Guardando contraseña" />
-        } @else {
-          Guardar contraseña
-        }
+        {{ restablecerForm().submitting() ? 'Guardando…' : 'Guardar contraseña' }}
       </button>
     </form>
   }

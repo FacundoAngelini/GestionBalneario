@@ -4,6 +4,7 @@ import com.Gestion.MiBalnearioGestion.Auth.Autentificacion.Service.IAuthService;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.ContraseniaOlvidadaDTO;
 import com.Gestion.MiBalnearioGestion.Auth.Credenciales.DTO.ContraseniaResponseDTO;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DemasiadasSolicitudesException;
+import com.Gestion.MiBalnearioGestion.Common.Seguridad.LimitadorLogin;
 import com.Gestion.MiBalnearioGestion.Common.Seguridad.LimitadorSolicitudes;
 import com.Gestion.MiBalnearioGestion.Usuarios.Service.IUsuarioService;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +33,7 @@ class AuthControllerContraseniaOlvidadaTest {
     void preparar() {
         usuarioService = mock(IUsuarioService.class);
         controller = new AuthController(mock(IAuthService.class), usuarioService,
-                new LimitadorSolicitudes(5, 15, 3, 60));
+                new LimitadorSolicitudes(5, 15, 3, 60), new LimitadorLogin(5, 20, 15));
     }
 
     @Test

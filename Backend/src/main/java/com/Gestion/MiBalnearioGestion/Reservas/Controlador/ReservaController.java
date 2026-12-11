@@ -41,10 +41,12 @@ public class ReservaController {
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION') or @securityService.esElPropioCliente(#dto.clientePublicId)")
 
     @Operation(summary = "Crear una reserva inicial",
-            description = "Registra una reserva pendiente sin generar un pago online.")
+            description = "Registra una reserva pendiente sin generar un pago online. Solo para reservas que empiezan dentro de los próximos 2 días. Roles: ADMIN, GERENTE y ADMINISTRACION, o el propio cliente.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Reserva creada con éxito"),
-            @ApiResponse(responseCode = "400", description = "Datos de la reserva inválidos", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Datos de la reserva inválidos, o empieza después de los próximos 2 días", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION, o el propio cliente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Cliente o recurso no encontrado, o recurso sin tarifa para esas fechas", content = @Content),
             @ApiResponse(responseCode = "409", description = "Conflicto - Los recursos ya se encuentran reservados para las fechas seleccionadas", content = @Content)
     })
     public ResponseEntity<ReservaDTO> crearReservaInicial(@Valid @RequestBody ReservaDTO dto) {
@@ -59,12 +61,15 @@ public class ReservaController {
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION') or @securityService.esElPropioCliente(#dto.clientePublicId)")
 
     @Operation(summary = "Procesar checkout online de una reserva",
-            description = "Registra una reserva de forma preliminar y genera la pasarela de pago correspondiente (Mercado Pago).")
+            description = "Registra una reserva PENDIENTE y genera el link de pago de Mercado Pago. El cliente tiene 15 minutos para pagar; si no, la reserva vence. Roles: ADMIN, GERENTE y ADMINISTRACION, o el propio cliente.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Checkout e intención de pago generados con éxito"),
             @ApiResponse(responseCode = "400", description = "Datos de la reserva inválidos", content = @Content),
             @ApiResponse(responseCode = "401", description = "No autenticado", content = @Content),
-            @ApiResponse(responseCode = "409", description = "Conflicto - Los recursos ya se encuentran reservados para las fechas seleccionadas", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION, o el propio cliente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Cliente o recurso no encontrado, o recurso sin tarifa para esas fechas", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Conflicto - Los recursos ya se encuentran reservados para las fechas seleccionadas", content = @Content),
+            @ApiResponse(responseCode = "502", description = "Mercado Pago no pudo generar el link de pago", content = @Content)
     })
     public ResponseEntity<CheckoutResponseDTO> checkoutOnline(@Valid @RequestBody ReservaDTO dto) {
         CheckoutResponseDTO respuesta = reservaServicio.crearReservaYGenerarCheckout(dto);
@@ -76,11 +81,11 @@ public class ReservaController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION', 'CARPERO') or @securityService.esDuenioDeLaReserva(#id)")
     @Operation(summary = "Obtener una reserva específica por ID",
-            description = "Permite recuperar los datos de una reserva mediante su UUID público. Accesible por personal autorizado o por el dueño de la reserva.")
+            description = "Permite recuperar los datos de una reserva mediante su UUID público. Roles: ADMIN, GERENTE, ADMINISTRACION y CARPERO, o el dueño de la reserva.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Reserva encontrada y devuelta con éxito"),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - No tiene permisos sobre esta reserva", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Reserva no encontrada", content = @Content)
+            @ApiResponse(responseCode = "400", description = "La reserva no existe o el id tiene un formato inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado - No tiene permisos sobre esta reserva", content = @Content)
     })
     public ResponseEntity<ReservaDTO> obtenerReservaEspecifica(
             @Parameter(description = "UUID público de la reserva a consultar", example = "d3b07384-d113-4c4e-9c8e-cfbd6c4e3012")
@@ -91,10 +96,11 @@ public class ReservaController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION', 'CARPERO') or (#clientePublicId != null and @securityService.esElPropioCliente(#clientePublicId))")
     @Operation(summary = "Listar y filtrar reservas",
-            description = "Obtiene una lista de reservas que pueden filtrarse de manera opcional por estado, rango de fechas y cliente. Requiere rol ADMIN, ADMINISTRADOR o GERENTE.")
+            description = "Obtiene una lista de reservas que pueden filtrarse de manera opcional por estado, rango de fechas y cliente. Roles: ADMIN, GERENTE, ADMINISTRACION y CARPERO. Un cliente solo lista las suyas, indicando su clientePublicId.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Listado de reservas obtenido con éxito"),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Requiere rol ADMIN, ADMINISTRACION o GERENTE", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Filtro con formato inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE, ADMINISTRACION y CARPERO, o el propio cliente con su clientePublicId", content = @Content)
     })
     public ResponseEntity<List<ReservaDTO>> obtenerTodasLasReservas(
             @Parameter(description = "Filtrar por estado actual de la reserva")
@@ -115,12 +121,12 @@ public class ReservaController {
     @PutMapping("/cancelar")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION') or @securityService.esElPropioCliente(#dto.clientePublicId)")
     @Operation(summary = "Cancelar una reserva (Usuario/Cliente)",
-            description = "Solicita la cancelación de una reserva validando políticas de anticipación. Puede ser invocado por personal interno o por el propio cliente.")
+            description = "Cancela en el momento una reserva sin pagar, hasta 48 horas antes de las 00:00 del día de inicio. Una reserva pagada no se cancela acá: el cliente lo pide en /reservas/{id}/solicitud-cancelacion. Roles: ADMIN, GERENTE y ADMINISTRACION, o el propio cliente.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Reserva cancelada con éxito, no devuelve contenido", content = @Content),
-            @ApiResponse(responseCode = "400", description = "Error en la solicitud o fuera del plazo permitido para cancelación", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Requiere rol administrativo (ADMIN, GERENTE, ADMINISTRACION)", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Reserva o Cliente no encontrados", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Reserva pagada, faltan menos de 48 horas, no está pendiente ni confirmada, es de otro cliente o hay una cochera asociada sin confirmar", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION, o el propio cliente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Reserva no encontrada", content = @Content)
     })
     public ResponseEntity<Void> cancelarReserva(@Valid @RequestBody CancelarReservaDTO dto) {
         reservaServicio.cancelarReservaConAnticipacion(dto);
@@ -131,10 +137,11 @@ public class ReservaController {
     @PutMapping("/{id}/cancelar-administrativo")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
     @Operation(summary = "Cancelar una reserva por la vía administrativa",
-            description = "Fuerza la cancelación de una reserva por parte del personal del sistema, omitiendo ciertas restricciones aplicadas al cliente.")
+            description = "El personal cancela una reserva pendiente o confirmada sin el plazo de 48 horas. Si está cobrada, primero hay que anular el cobro. Roles: ADMIN, GERENTE y ADMINISTRACION.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Reserva cancelada por el área administrativa con éxito", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Requiere rol administrativo (ADMIN, GERENTE, ADMINISTRATIVO)", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Reserva cobrada, no está pendiente ni confirmada, o hay una cochera asociada sin confirmar", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION", content = @Content),
             @ApiResponse(responseCode = "404", description = "Reserva no encontrada", content = @Content)
     })
     public ResponseEntity<Void> cancelarReservaAdministrativa(
@@ -149,7 +156,12 @@ public class ReservaController {
         @GetMapping("/{id}/cocheras-dependientes")
         @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION') or @securityService.esDuenioDeLaReserva(#id)")
         @Operation(summary = "Cocheras que quedarían sin carpa o sombrilla si se cancela esta reserva", description = "Sirve para avisar al usuario antes de cancelar: si la lista no está vacía, hay que pedir confirmación.")
-        public ResponseEntity<List<ReservaDTO>> cocherasDependientes(@PathVariable UUID id) {
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Listado obtenido (vacío si no hay ninguna)"),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION, o el dueño de la reserva", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Reserva no encontrada", content = @Content)
+    })
+        public ResponseEntity<List<ReservaDTO>> cocherasDependientes(@Parameter(description = "UUID público de la reserva", example = "d3b07384-d113-4c4e-9c8e-cfbd6c4e3012") @PathVariable UUID id) {
         return ResponseEntity.ok(reservaServicio.listarCocherasDependientes(id));
          }
 
@@ -158,36 +170,53 @@ public class ReservaController {
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION') or @securityService.esElPropioCliente(#dto.clientePublicId)")
     @Operation(summary = "Reservar para pagar en el balneario",
             description = "Crea una reserva PENDIENTE que se paga al llegar. Solo para reservas que empiezan dentro de los próximos 2 días; "
-                    + "vence al terminar el día de inicio si el cliente no se presentó a pagar.")
+                    + "vence al terminar el día de inicio si el cliente no se presentó a pagar. Roles: ADMIN, GERENTE y ADMINISTRACION, o el propio cliente.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Reserva creada"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos, o empieza después de los próximos 2 días", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION, o el propio cliente", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Cliente o recurso no encontrado, o recurso sin tarifa para esas fechas", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Los recursos ya están reservados para esas fechas", content = @Content)
+    })
     public ResponseEntity<ReservaDTO> reservarSinPago(@Valid @RequestBody ReservaDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(reservaServicio.reservarSinPago(dto));
     }
 
     @PutMapping("/{id}/confirmar")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
-    @Operation(summary = "Confirmar una reserva pendiente")
-    public ResponseEntity<ReservaDTO> confirmar(@PathVariable UUID id) {
+    @Operation(summary = "Confirmar una reserva pendiente", description = "Pasa a CONFIRMADA sin registrar un cobro y avisa al cliente por mail. Roles: ADMIN, GERENTE y ADMINISTRACION.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Reserva actualizada"),
+            @ApiResponse(responseCode = "400", description = "La reserva no existe o no está pendiente", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION", content = @Content)
+    })
+    public ResponseEntity<ReservaDTO> confirmar(@Parameter(description = "UUID público de la reserva", example = "d3b07384-d113-4c4e-9c8e-cfbd6c4e3012") @PathVariable UUID id) {
         return ResponseEntity.ok(reservaServicio.confirmarReserva(id));
     }
 
     @PutMapping("/{id}/revision/resolver")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
     @Operation(summary = "Marcar como resuelto el aviso \"Requiere revisión\" de una reserva",
-            description = "Quita la marca y registra en el historial quién lo resolvió y el motivo. No cancela ni devuelve nada.")
+            description = "Quita la marca y registra en el historial quién lo resolvió y el motivo. No cancela ni devuelve nada. Roles: ADMIN, GERENTE y ADMINISTRACION.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Aviso resuelto"),
             @ApiResponse(responseCode = "400", description = "Motivo inválido o la reserva no tiene avisos para revisar", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
             @ApiResponse(responseCode = "404", description = "Reserva no encontrada", content = @Content)
     })
-    public ResponseEntity<ReservaDTO> resolverRevision(@PathVariable UUID id, @Valid @RequestBody ResolverRevisionDTO body) {
+    public ResponseEntity<ReservaDTO> resolverRevision(@Parameter(description = "UUID público de la reserva", example = "d3b07384-d113-4c4e-9c8e-cfbd6c4e3012") @PathVariable UUID id, @Valid @RequestBody ResolverRevisionDTO body) {
         return ResponseEntity.ok(reservaServicio.resolverRevision(id, body.motivo()));
     }
 
     @PutMapping("/{id}/rechazar")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
-    @Operation(summary = "Rechazar una reserva pendiente")
-    public ResponseEntity<ReservaDTO> rechazar(@PathVariable UUID id) {
+    @Operation(summary = "Rechazar una reserva pendiente", description = "Pasa a RECHAZADA, vence el link de pago si lo tenía y avisa al cliente por mail. Roles: ADMIN, GERENTE y ADMINISTRACION.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Reserva actualizada"),
+            @ApiResponse(responseCode = "400", description = "La reserva no existe o no está pendiente", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION", content = @Content)
+    })
+    public ResponseEntity<ReservaDTO> rechazar(@Parameter(description = "UUID público de la reserva", example = "d3b07384-d113-4c4e-9c8e-cfbd6c4e3012") @PathVariable UUID id) {
         return ResponseEntity.ok(reservaServicio.rechazarReserva(id));
     }
 }

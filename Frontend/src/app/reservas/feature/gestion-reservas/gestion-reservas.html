@@ -30,7 +30,10 @@
 
 
   @if (errorCarga()) {
-    <p class="field__error" role="alert">{{ errorCarga() }}</p>
+    <div class="card vacio" role="alert">
+      <p class="field__error">{{ errorCarga() }}</p>
+      <button type="button" class="btn btn--secundario" (click)="cargar()">Reintentar</button>
+    </div>
   }
 
   @if (cargando() && reservas() === null) {

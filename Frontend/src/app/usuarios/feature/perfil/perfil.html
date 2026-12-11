@@ -92,6 +92,20 @@
           <p class="nota">{{ mensajeSinFicha() }}</p>
         }
 
+        @if (cliente() && cambioDni.value(); as cd) {
+          @if (cd.estado === 'PENDIENTE') {
+            <p class="aviso" role="status">
+              Pediste cambiar tu DNI a {{ cd.dniSolicitado }} el {{ cd.fechaSolicitud | date: 'dd/MM/yyyy' }}.
+              Te vamos a avisar por mail cuando lo revisen.
+            </p>
+          } @else if (cd.estado === 'RECHAZADA') {
+            <p class="aviso" role="status">
+              Tu última solicitud para cambiar el DNI a {{ cd.dniSolicitado }} no fue aceptada.
+              Motivo: {{ cd.motivoRechazo }}
+            </p>
+          }
+        }
+
         @if (puedeModificar() && modo() === 'ver') {
           <div class="acciones">
             @if (ficha()) {
@@ -108,6 +122,12 @@
               <mat-icon>manage_accounts</mat-icon>
               Cambiar nombre de usuario
             </button>
+            @if (cliente() && !cambioDniPendiente()) {
+              <button matButton="outlined" type="button" (click)="modo.set('dni')">
+                <mat-icon>badge</mat-icon>
+                Solicitar cambio de DNI
+              </button>
+            }
             @if (cliente()) {
               <button matButton="outlined" type="button" (click)="modo.set('baja')">
                 <mat-icon>person_off</mat-icon>
@@ -128,7 +148,7 @@
       @if (modo() === 'contrasenia' && puedeModificar()) {
         <section aria-labelledby="titulo-contrasenia">
           <h3 id="titulo-contrasenia" class="seccion-titulo">Cambiar contraseña</h3>
-          <app-cambiar-contrasenia (cambiada)="modo.set('ver')" (cancelada)="modo.set('ver')" />
+          <app-cambiar-contrasenia (cancelada)="modo.set('ver')" />
         </section>
       }
 
@@ -136,6 +156,13 @@
         <section aria-labelledby="titulo-usuario">
           <h3 id="titulo-usuario" class="seccion-titulo">Cambiar nombre de usuario</h3>
           <app-cambiar-usuario (cancelado)="modo.set('ver')" />
+        </section>
+      }
+
+      @if (modo() === 'dni' && puedeModificar() && cliente(); as c) {
+        <section aria-labelledby="titulo-dni">
+          <h3 id="titulo-dni" class="seccion-titulo">Solicitar cambio de DNI</h3>
+          <app-solicitar-cambio-dni [dniActual]="c.dni" (enviada)="alPedirCambioDni($event)" (cancelado)="modo.set('ver')" />
         </section>
       }
 

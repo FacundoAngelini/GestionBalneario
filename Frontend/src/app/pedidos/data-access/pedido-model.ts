@@ -28,6 +28,20 @@ export interface DetallePedido {
   cantidad: number;
   precio: number;
   producto: Producto;
+  /** Avance de este producto: en una mesa puede haber uno entregado y otro todavía en cocina. */
+  estadoCocina: EstadoCocina;
+  /** Cuándo se cargó este producto (AAAA-MM-DDTHH:mm:ss). */
+  fechaCreacion: string;
+}
+
+/** Cómo se cobró un pedido pagado (CobroPedidoDTO). */
+export interface CobroPedido {
+  /** Lo que se cobró, con el descuento aplicado. */
+  monto: number;
+  descuentoPorcentaje: number;
+  metodoPago: MetodoPago;
+  /** true: lo pagó el cliente online; false: efectivo o posnet. */
+  online: boolean;
 }
 
 /** Pedido (PedidoResponse). */
@@ -36,13 +50,14 @@ export interface Pedido {
   /** Solo la fecha (AAAA-MM-DD). La hora está en fechaCreacion. */
   fechaPedido: string;
   /** Fecha y hora de creación (AAAA-MM-DDTHH:mm:ss). Desde F.6-B. */
-  fechaCreacion: string | null;
+  fechaCreacion: string;
   /** Solo pedido online sin pagar: hasta cuándo se puede pagar (creación + 10 minutos). null en el resto. */
   vencimientoPago: string | null;
   tipoPedido: TipoPedido;
   estadoPedido: EstadoPedido;
   detalles: DetallePedido[];
   empleadosIds: string[];
+  /** El del producto más atrasado; el de cada producto está en detalles. */
   estadoCocina: EstadoCocina | null;
   /** "Carpa 12 — Pasillo 3" o "Mesa 12". */
   ubicacion: string | null;
@@ -57,6 +72,8 @@ export interface Pedido {
   fechaCierreCuenta: string | null;
   /** Solo pedidos para llevar: lo cobra el repartidor al entregar. */
   pagaAlEntregar: boolean;
+  /** Solo en GET /pedidos y con el pedido pagado; null o ausente en el resto. */
+  cobro?: CobroPedido | null;
 }
 
 /** Una línea para crear o agregar (DetallePedidoRequest): cantidad 1 o más. */
@@ -152,6 +169,50 @@ export interface Mesa {
   capacidad: number;
 }
 
+/** Estado de cuenta de una mesa, calculado y filtrado por el backend. */
+export interface EstadoMesa {
+  mesaPublicId: string;
+  numero: number;
+  cuentaPublicId: string | null;
+  cuentaCerrada: boolean;
+}
+
+/** Cotización autoritativa del cobro en efectivo; ningún importe se envía al cobrar. */
+export interface CotizacionEfectivo {
+  subtotal: number;
+  descuentoPorcentaje: number;
+  descuentoMonto: number;
+  total: number;
+}
+
+/** Lo que cobró un empleado en el día (CierreDiaDTO.Empleado). */
+export interface CierreEmpleado {
+  /** null: cobró un usuario que no es empleado (el admin). */
+  empleadoPublicId: string | null;
+  nombre: string;
+  /** EtipoRol; null sin empleado. */
+  rol: string | null;
+  /** Lo que tiene que entregar. */
+  efectivo: number;
+  posnet: number;
+  /** Cobrado y anulado después: no suma a los otros importes. */
+  anulado: number;
+  cobros: number;
+}
+
+/** Cobros de pedidos de un día (CierreDiaDTO). No incluye reservas. */
+export interface CierreDia {
+  fecha: string;
+  total: number;
+  efectivo: number;
+  posnet: number;
+  online: number;
+  cobros: number;
+  anulado: number;
+  cobrosAnulados: number;
+  empleados: CierreEmpleado[];
+}
+
 /** Ticket de pago dentro de PagoDTO (TicketDTO). */
 export interface TicketPago {
   publicId: string;
@@ -222,6 +283,40 @@ export const ETIQUETA_METODO_COBRO_PEDIDO: Record<MetodoCobroPedido, string> = {
   EFECTIVO: 'Efectivo',
   MERCADO_PAGO: 'Mercado Pago (posnet)',
 };
+
+/** Separa "Carpa 12 — Pasillo 3" en lugar ("Carpa 12") y pasillo ("Pasillo 3" o null). */
+export const partirUbicacion = (ubicacion: string | null): { lugar: string; pasillo: string | null } => {
+  const [lugar, pasillo] = (ubicacion ?? '').split(' — ');
+  return { lugar: lugar ?? '', pasillo: pasillo ?? null };
+};
+
+/** Hora de un AAAA-MM-DDTHH:mm:ss, en 24 h: "14:08". */
+export const horaDe = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+const palabras = (texto: string): string[] =>
+  texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]+/g) ?? [];
+
+/** Busca un lugar por el comienzo de cada palabra ("12", "carpa 1"); "pasillo 3" busca ese pasillo exacto. */
+export const coincideLugar = (texto: string | null, busqueda: string): boolean => {
+  const delTexto = palabras(texto ?? '');
+  const buscadas = palabras(busqueda);
+  const i = buscadas.indexOf('pasillo');
+  const pasillo = i >= 0 ? buscadas[i + 1] : undefined;
+  if (pasillo) {
+    if (delTexto[delTexto.indexOf('pasillo') + 1] !== pasillo || !delTexto.includes('pasillo')) return false;
+    buscadas.splice(i, 2);
+  }
+  return buscadas.every((buscada) => delTexto.some((palabra) => palabra.startsWith(buscada)));
+};
+
+/** Productos del pedido que están en ese estado de cocina. */
+export const detallesEn = (pedido: Pedido, estado: EstadoCocina): DetallePedido[] =>
+  pedido.detalles.filter((d) => d.estadoCocina === estado);
+
+/** Minutos transcurridos desde la creación (nunca negativo). */
+export const minutosDesde = (fechaCreacion: string, ahora: Date = new Date()): number =>
+  Math.max(0, Math.floor((ahora.getTime() - new Date(fechaCreacion).getTime()) / 60000));
 
 /** Los primeros 8 caracteres del publicId, como en reservas y pagos. */
 export const codigoPedido = (publicId: string): string => publicId.slice(0, 8);

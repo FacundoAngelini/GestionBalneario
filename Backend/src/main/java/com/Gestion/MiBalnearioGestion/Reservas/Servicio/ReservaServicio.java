@@ -1,7 +1,9 @@
 package com.Gestion.MiBalnearioGestion.Reservas.Servicio;
 
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.SolicitudClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
@@ -29,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.Gestion.MiBalnearioGestion.Recursos.Enum.ETipoRecurso;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
@@ -39,7 +42,9 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 @Slf4j
 @Service
@@ -57,7 +62,7 @@ public class ReservaServicio implements IReservaServicio{
     private final IPagoRepository pagoRepository;
     private final ReservaAuditoriaServicio auditoria;
     /** Anticipación mínima para que un cliente cancele (se cuenta desde las 00:00 del primer día). */
-    private static final long HORAS_ANTICIPACION_CANCELACION = 48;
+    public static final long HORAS_ANTICIPACION_CANCELACION = 48;
     /** Plazo para pagar online una reserva (ADR 0001): preferencia de Mercado Pago, scheduler y mail. */
     public static final int MINUTOS_PAGO_ONLINE = 15;
     /** Pagar en el balneario solo se permite si la reserva empieza dentro de estos días (ADR 0007). */
@@ -66,6 +71,7 @@ public class ReservaServicio implements IReservaServicio{
             List.of(EReservaEstado.PENDIENTE, EReservaEstado.CONFIRMADA);
     private final Notificador notificador;
     private final EntityManager entityManager;
+    private final SolicitudClienteRepository solicitudRepository;
 
     @Transactional
     @Override
@@ -200,12 +206,14 @@ public class ReservaServicio implements IReservaServicio{
                         ReservaSpecification.fechaFinHasta(fechaHasta),
                         ReservaSpecification.clientePublicIdIgual(clientePublicId)
                 );
-        return reservaRepository.findAll(spec).stream()
-                .map(this::aDTO)
+        List<ReservaEntity> reservas = reservaRepository.findAll(spec);
+        Map<Long, SolicitudClienteEntity> solicitudes = solicitudesDeCancelacion(reservas);
+        return reservas.stream()
+                .map(r -> aDTO(r, solicitudes))
                 .toList();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // ver bloquearYReleer
     @Override
     public void cancelarReservaPorExpiracion(UUID publicId) {
         // Se relee bloqueada: si mientras corría el scheduler se cobró o se pagó, no se toca.
@@ -248,10 +256,11 @@ public class ReservaServicio implements IReservaServicio{
                 () -> emailService.reservaVencida(datosEmail));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // ver bloquearYReleer
     @Override
     public void cancelarReservaPorPersonal(UUID reservaPublicId, boolean cancelarCocherasAsociadas) {
-        ReservaEntity reserva = reservaRepository.findByPublicId(reservaPublicId)
+        // Bloqueada: si se está cobrando o llega el webhook, espera y valida sobre lo que dejaron
+        ReservaEntity reserva = reservaRepository.bloquearPorPublicId(reservaPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("No se puede cancelar. La reserva no existe" +
                         reservaPublicId.toString(),"ReservaEntity"));
 
@@ -272,10 +281,11 @@ public class ReservaServicio implements IReservaServicio{
                 () -> emailService.cancelacionReserva(datosEmail));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // ver bloquearYReleer
     @Override
     public void cancelarReservaConAnticipacion(CancelarReservaDTO dto) {
-        ReservaEntity reserva = reservaRepository.findByPublicId(dto.getPublicId())
+        // Bloqueada, igual que en cancelarReservaPorPersonal
+        ReservaEntity reserva = reservaRepository.bloquearPorPublicId(dto.getPublicId())
                 .orElseThrow(() -> new EntidadNoEncontradaException("No se puede cancelar. La reserva no existe"+
                         dto.getPublicId().toString(),"ReservaEntity"));
 
@@ -293,11 +303,8 @@ public class ReservaServicio implements IReservaServicio{
             throw new DatosInvalidoException("No se puede cancelar una reserva ya pagada. Contacte al administrador para gestionar el reembolso", "ReservaEntity");
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
-        LocalDateTime limiteCancelacion = reserva.getFechaInicio().atStartOfDay().minusHours(HORAS_ANTICIPACION_CANCELACION);
-
         // 1. Validar plazo de anticipación
-        if (ahora.isAfter(limiteCancelacion)) {
+        if (!enPlazoParaCancelar(reserva.getFechaInicio(), LocalDateTime.now())) {
             throw new DatosInvalidoException("Plazo vencido. Las cancelaciones deben hacerse con al menos "
                     + HORAS_ANTICIPACION_CANCELACION + " horas de anticipación", "ReservaEntity");
         }
@@ -314,11 +321,39 @@ public class ReservaServicio implements IReservaServicio{
         DatosReservaEmail datosEmail = DatosReservaEmail.de(reserva);
         notificador.despuesDelCommit("reserva cancelada por el cliente",
                 () -> emailService.cancelacionReserva(datosEmail));
+    }
 
-        // 5. Se conserva el historial: la reserva queda CANCELADA en vez de borrarse
-        marcarCancelada(reserva, "Cancelada por el cliente");
+    /** El cliente cancela, o pide cancelar, hasta 48 horas antes de las 00:00 del día de inicio (justo en el límite, puede). */
+    public static boolean enPlazoParaCancelar(LocalDate fechaInicio, LocalDateTime ahora) {
+        return !ahora.isAfter(fechaInicio.atStartOfDay().minusHours(HORAS_ANTICIPACION_CANCELACION));
+    }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED) // ver bloquearYReleer
+    @Override
+    public List<ReservaEntity> bloquearConCocheras(UUID reservaPublicId) {
+        ReservaEntity reserva = reservaRepository.findByPublicId(reservaPublicId)
+                .orElseThrow(() -> new EntidadNoEncontradaException("La reserva no existe", reservaPublicId.toString()));
+        List<ReservaEntity> bloqueadas = new ArrayList<>();
+        bloquearConPago(reserva);
+        bloqueadas.add(reserva);
+        for (ReservaEntity cochera : enOrdenDeBloqueo(cocherasQueQuedanSinAlojamiento(reserva))) {
+            bloquearConPago(cochera);
+            // Otra operación la cerró mientras tanto: no hay nada que cancelar
+            if (ESTADOS_ACTIVOS.contains(cochera.getEstadoReserva())) bloqueadas.add(cochera);
+        }
+        return bloqueadas;
+    }
 
+    /** Como bloquearYReleer, pero deja en la reserva el pago que se acaba de crear. */
+    private void bloquearConPago(ReservaEntity reserva) {
+        PagoReservaEntity pago = bloquearYReleer(reserva);
+        if (reserva.getPagosReservaaa() == null) reserva.setPagosReservaaa(pago);
+    }
+
+    @Transactional
+    @Override
+    public void marcarCanceladas(List<ReservaEntity> reservas, String detalle) {
+        reservas.forEach(reserva -> marcarCancelada(reserva, detalle));
     }
 
     @Transactional(readOnly = true)
@@ -353,6 +388,19 @@ public class ReservaServicio implements IReservaServicio{
 
     /** Convierte la reserva a DTO y le suma los nombres de los recursos y los datos del cliente. */
     private ReservaDTO aDTO(ReservaEntity reserva) {
+        return aDTO(reserva, solicitudesDeCancelacion(List.of(reserva)));
+    }
+
+    /** La última solicitud de cancelación de cada reserva, en una sola consulta para todo el listado. */
+    private Map<Long, SolicitudClienteEntity> solicitudesDeCancelacion(List<ReservaEntity> reservas) {
+        Map<Long, SolicitudClienteEntity> ultimas = new HashMap<>();
+        if (reservas.isEmpty()) return ultimas;
+        solicitudRepository.findByReserva_IdInOrderByIdAsc(reservas.stream().map(ReservaEntity::getId).toList())
+                .forEach(s -> ultimas.put(s.getReserva().getId(), s));
+        return ultimas;
+    }
+
+    private ReservaDTO aDTO(ReservaEntity reserva, Map<Long, SolicitudClienteEntity> solicitudes) {
         ReservaDTO dto = reservaMapper.convertToDTO(reserva);
         dto.setRecursosDetalle(reserva.getRecursos().stream()
                 .map(r -> new RecursoResumenDTO(r.getPublicId(), r.getNombre(), tipoDe(r)))
@@ -367,6 +415,11 @@ public class ReservaServicio implements IReservaServicio{
             dto.setCobro(new CobroResumenDTO(pago.getMonto(), pago.getDescuento(),
                     pago.getMetodoPago(), pago.getFechaHoraCobro(), pago.getCobradoPor()));
         }
+        SolicitudClienteEntity solicitud = solicitudes.get(reserva.getId());
+        if (solicitud != null) {
+            dto.setSolicitudCancelacion(new SolicitudCancelacionDTO(
+                    solicitud.getEstado(), solicitud.getFechaSolicitud(), solicitud.getMotivoRechazo()));
+        }
         return dto;
     }
 
@@ -378,7 +431,10 @@ public class ReservaServicio implements IReservaServicio{
         return null; // mesa, pileta: no se reservan desde el catálogo
     }
 
-    /** Bloquea la cancelación si deja cocheras sueltas, salvo que se confirme cancelarlas también. */
+    /**
+     * Rechaza la cancelación si deja cocheras sueltas, salvo que se confirme cancelarlas también. Se bloquean y se
+     * validan todas antes de cancelar alguna: si una está paga, no se invalida el link de Mercado Pago de otra.
+     */
     private void resolverCocherasDependientes(ReservaEntity reserva, boolean cancelarTambien) {
         List<ReservaEntity> dependientes = cocherasQueQuedanSinAlojamiento(reserva);
         if (dependientes.isEmpty()) return;
@@ -387,11 +443,45 @@ public class ReservaServicio implements IReservaServicio{
             throw new ReservaException("Hay una cochera reservada dentro de estas fechas que quedaría sin carpa ni sombrilla. "
                     + "Para continuar hay que confirmar que también se cancele la cochera", reserva.getPublicId().toString());
         }
-        for (ReservaEntity cochera : dependientes) {
-            if (cochera.getPagosReservaaa() != null && cochera.getPagosReservaaa().getEestadoPago() == EestadoPago.PAGADO) {
+        List<ReservaEntity> aCancelar = new ArrayList<>();
+        for (ReservaEntity cochera : enOrdenDeBloqueo(dependientes)) {
+            PagoReservaEntity pagoCochera = bloquearYReleer(cochera);
+            // Otra operación la cerró mientras tanto: no hay nada que cancelar
+            if (!ESTADOS_ACTIVOS.contains(cochera.getEstadoReserva())) continue;
+            if (pagoCochera != null && pagoCochera.getEestadoPago() == EestadoPago.PAGADO) {
                 throw new DatosInvalidoException("La cochera asociada ya está paga. Contactá al administrador para cancelarla", "ReservaEntity");
             }
-            marcarCancelada(cochera, "Cancelada junto con la reserva " + reserva.getPublicId().toString().substring(0, 8));        }
+            aCancelar.add(cochera);
+        }
+        String detalle = "Cancelada junto con la reserva " + reserva.getPublicId().toString().substring(0, 8);
+        aCancelar.forEach(cochera -> marcarCancelada(cochera, detalle));
+    }
+
+    /** Siempre el mismo orden (por id, después de su carpa o sombrilla): evita bloqueos cruzados. */
+    private List<ReservaEntity> enOrdenDeBloqueo(List<ReservaEntity> cocheras) {
+        return cocheras.stream()
+                .sorted(Comparator.comparing(ReservaEntity::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    /**
+     * Bloquea la reserva (casi siempre, una cochera), la relee y devuelve su pago actual (null si no tiene). El cobro en el mostrador bloquea la
+     * misma fila, así que uno espera al otro.
+     *
+     * El bloqueo cubre la fila de la reserva, no la del pago: si la cochera no tenía pago, el cobro que se acaba de
+     * registrar se busca con otra consulta. Para que esa consulta lo vea, la transacción tiene que ser
+     * READ_COMMITTED; con el aislamiento por defecto de MySQL seguiría viendo la foto del comienzo.
+     */
+    private PagoReservaEntity bloquearYReleer(ReservaEntity reserva) {
+        entityManager.refresh(reserva, LockModeType.PESSIMISTIC_WRITE);
+        PagoReservaEntity pago = reserva.getPagosReservaaa();
+        if (pago != null) {
+            entityManager.refresh(pago, LockModeType.PESSIMISTIC_WRITE);
+            return pago;
+        }
+        return ipagoRepository.findByReservaPublicId(reserva.getPublicId())
+                .map(PagoReservaEntity.class::cast)
+                .orElse(null);
     }
 
     private void marcarCancelada(ReservaEntity reserva, String detalle) {
@@ -537,16 +627,8 @@ public class ReservaServicio implements IReservaServicio{
      */
     private void cancelarCocherasPorVencimiento(ReservaEntity reserva) {
         String codigo = reserva.getPublicId().toString().substring(0, 8);
-        List<ReservaEntity> cocheras = cocherasQueQuedanSinAlojamiento(reserva).stream()
-                .sorted(Comparator.comparing(ReservaEntity::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
-        for (ReservaEntity cochera : cocheras) {
-            entityManager.refresh(cochera, LockModeType.PESSIMISTIC_WRITE);
-            PagoReservaEntity pagoCochera = cochera.getPagosReservaaa();
-            if (pagoCochera != null) {
-                // Lectura con bloqueo: trae el último estado confirmado del pago, no el de la foto de la transacción
-                entityManager.refresh(pagoCochera, LockModeType.PESSIMISTIC_WRITE);
-            }
+        for (ReservaEntity cochera : enOrdenDeBloqueo(cocherasQueQuedanSinAlojamiento(reserva))) {
+            PagoReservaEntity pagoCochera = bloquearYReleer(cochera);
             if (!ESTADOS_ACTIVOS.contains(cochera.getEstadoReserva())) {
                 // Otra operación la cerró mientras tanto (cancelada, rechazada, vencida): no hay nada que hacer
                 continue;

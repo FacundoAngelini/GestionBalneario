@@ -29,12 +29,6 @@
   color: var(--color-primario);
 }
 
-.galeria__cargando {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
 .galeria__descripcion-campo {
   width: 100%;
 }

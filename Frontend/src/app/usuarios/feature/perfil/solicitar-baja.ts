@@ -3,7 +3,6 @@ import { Component, inject, output, signal } from '@angular/core';
 import { disabled, form, FormField, FormRoot, maxLength, minLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthClient } from '../../../auth/data-access/auth-client';
@@ -14,7 +13,7 @@ import { UsuarioClient } from '../../data-access/usuarios.client';
 
 @Component({
   selector: 'app-solicitar-baja',
-  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [FormRoot, FormField, MatInputModule, MatButtonModule],
   templateUrl: './solicitar-baja.html',
   styleUrl: './perfil-form.css',
 })
