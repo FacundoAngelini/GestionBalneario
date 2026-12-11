@@ -2,6 +2,23 @@
 
 **ArenaDesk** es una aplicación web full-stack para administrar un balneario: reservas de carpas, sombrillas y cocheras, cobros en el mostrador, clientes, empleados y pedidos gastronómicos, con pago online por Mercado Pago.
 
+**Versión:** 1.1.0
+
+**Documentación para usuarios:** [manual de uso por rol](manual/README.md) · **Modelo de datos:** [DER](diagramas/der.md)
+
+---
+
+## Cambios respecto de v1.0.0
+
+* **Solicitudes de clientes:** reactivación de una cuenta dada de baja, cambio de DNI con fotos del documento y cancelación de una reserva pagada, que revisa el personal en *Solicitudes*.
+* **Pedidos gastronómicos completos:** pantallas de cliente, mozo, cocina (con estado por producto), reparto y caja, cobro en efectivo o con posnet, pedido para llevar y cierre del día.
+* **Mercado Pago:** pago online o en el balneario al reservar, avisos de pago firmados, pagos que no se aplican registrados para devolver, anulación de cobros y pantalla de pagos con filtros.
+* **Imágenes con Cloudinary:** foto de productos, galería y portada del balneario, y mapa con zoom al elegir recursos.
+* **Cuentas y seguridad:** recuperación de usuario, límite de intentos en el login, corte inmediato de sesiones al dar de baja o cambiar de estado a un empleado, rutas públicas cerradas por defecto y Swagger apagado.
+* **Configuración y despliegue:** temporada y descuento por efectivo editables, y todo el sistema con Docker Compose y nginx.
+
+Una base creada con v1.0.0 necesita unos pasos de SQL antes de usar esta versión: ver [Actualizar una base de v1.0.0](#actualizar-una-base-de-v100).
+
 ---
 
 ## Propósito del Proyecto
@@ -15,14 +32,14 @@ Reunir en un solo lugar la operación diaria del personal y la experiencia de lo
 | Módulo | Funcionalidades |
 | :--- | :--- |
 | **Cuentas y Sesión** | Registro de clientes, inicio y cierre de sesión con JWT, recuperación de contraseña y de usuario por mail, límite de intentos y gestión de la cuenta propia. |
-| **Solicitudes de Cuenta** | Reactivación de una cuenta dada de baja y cambio de DNI con fotos del documento, con revisión del personal. |
+| **Solicitudes de Clientes** | Reactivación de una cuenta dada de baja, cambio de DNI con fotos del documento y cancelación de una reserva pagada, con revisión del personal. |
 | **Roles y Permisos** | Control de acceso para *Administrador*, *Gerente*, *Administración*, *Carpero*, *Cajero*, *Mozo*, *Cocinero*, *Repartidor* y *Cliente*. |
 | **Recursos** | Catálogo de carpas, sombrillas y cocheras; consulta de disponibilidad; ABM, baja lógica y carga masiva. |
 | **Tarifas** | Precios por recurso y modalidad (*día, quincena, mes y temporada*), consulta y ajuste masivo con vista previa. |
-| **Reservas** | Reserva web con pago online o en el balneario, carga en el mostrador, confirmación, rechazo, cancelación, vencimiento automático y finalización. |
+| **Reservas** | Reserva web con pago online o en el balneario, carga en el mostrador, confirmación, rechazo, cancelación (con aviso del plazo antes de reservar), vencimiento automático y finalización. |
 | **Cobros** | Cobro en el mostrador en efectivo (con descuento configurable), con tarjeta o con Mercado Pago (posnet); anulación con motivo y comprobante interno. |
 | **Pagos Online** | Mercado Pago para reservas y pedidos, con avisos de pago firmados, pantalla de pagos y registro de las devoluciones, que se hacen a mano. |
-| **Pedidos Gastronómicos** | Pedido online desde la carpa o sombrilla, cuenta de mesa, pedido para llevar, cocina, reparto y cobro. Cada rol tiene su pantalla: cliente, mozo, cocinero, repartidor y cajero. |
+| **Pedidos Gastronómicos** | Pedido online desde la carpa o sombrilla, cuenta de mesa, pedido para llevar, cocina con estado por producto, reparto, cobro y cierre del día. Cada rol tiene su pantalla: cliente, mozo, cocinero, repartidor y cajero. |
 | **Productos** | Menú con foto, categoría y precio; cada producto está disponible o agotado. |
 | **Galería y Mapa** | Fotos del balneario en el inicio y mapa con zoom para ubicar las carpas al reservar. |
 | **Clientes** | Listado, búsqueda por DNI, ficha e historial, alta, modificación, baja lógica y reactivación. |
@@ -35,6 +52,11 @@ La aplicación es web y responsive; no hay aplicaciones móviles nativas.
 
 ### Mejoras futuras
 * Pantallas de administración de canchas, piletas y mesas (hoy se gestionan solo por la API).
+* Migraciones de la base versionadas con Flyway.
+* Renovación automática de la sesión en el frontend y token en una cookie `httpOnly`.
+* Límite de solicitudes también en el registro, la renovación de sesión y el restablecimiento de contraseña.
+* Devolución automática por la API de Mercado Pago (hoy se hace a mano y se registra).
+* Paginación de todos los listados.
 
 ---
 
@@ -53,7 +75,12 @@ ArenaDesk implementa una arquitectura **Cliente-Servidor** desacoplada:
 GestionBalneario/
 ├── Backend/            # API REST (Java / Spring Boot)
 ├── Frontend/           # Aplicación web SPA (Angular 22)
+├── manual/             # Manual de uso por rol (índice en manual/README.md)
+├── diagramas/          # DER actual en Mermaid (diagramas/der.md)
+├── DER.pdf             # DER anterior: no refleja el modelo actual
+├── Balneario  endpoints.postman_collection.json  # Colección de Postman para pruebas manuales
 ├── docker-compose.yml  # Base de datos, backend y frontend
+├── package.json        # Dependencias de Cloudinary que la aplicación no usa
 └── .envExample         # Modelo de las variables de entorno
 ```
 
@@ -93,15 +120,16 @@ Los permisos efectivos se validan en el backend para cada operación:
 | Perfil | Permisos y Alcance |
 | :--- | :--- |
 | **Visitante** | Inicio, galería, mapa, catálogo de recursos, menú de productos, registro y login. |
-| **Cliente** | Reservas propias (con pago online o en el balneario), cancelación hasta 48 h antes, pedidos a su carpa o sombrilla, comprobantes, devoluciones, perfil y solicitudes de cuenta. |
+| **Cliente** | Reservas propias (con pago online o en el balneario), cancelación hasta 48 h antes (si está pagada, la solicita), pedidos a su carpa o sombrilla, comprobantes, devoluciones, perfil y solicitudes de cuenta. |
 | **Carpero** | Consulta de reservas (solo lectura, sin modificación). |
-| **Cajero** | Pedidos: mesas, para llevar, cobro, tickets y cancelación de pedidos pagados. Ve los pagos de pedidos. |
+| **Cajero** | Pedidos: mesas, para llevar, reparto, cobro, tickets, cancelación de pedidos (también pagados) y cierre del día. Ve los pagos de pedidos. |
 | **Mozo** | Mesas: abre la cuenta, agrega y quita productos, entrega, cierra y cobra. |
 | **Cocinero** | Pedidos en cocina: los marca como preparando y listo. |
-| **Repartidor** | Pedidos a carpas y sombrillas: los entrega y los cobra en efectivo. No carga pedidos. |
+| **Repartidor** | Pedidos a carpas y sombrillas: los entrega y los cobra en efectivo o con posnet. No carga ni cancela pedidos. |
 | **Administración** | Reservas, carga en el mostrador, cobros y anulaciones, clientes y solicitudes. Consulta recursos y tarifas. Ve los pagos de reservas. No opera pedidos ni empleados. |
 | **Gerente** | Lo mismo que administración, más pedidos, productos, galería, mapa, todos los pagos, devoluciones y empleados de menor rango. |
 | **Administrador** | Lo mismo que el gerente, más alta y edición de recursos, tarifas, carga masiva, sectores, temporada y descuento por efectivo, y empleados de cualquier rol (salvo modificar a otro administrador). |
+| **Empleado** (`ROLE_EMPLEADO`) | Rol heredado: existe en el código y el `DataLoader` lo crea sin permisos, pero no se puede asignar al dar de alta un empleado y no habilita ninguna operación ni pantalla. |
 
 ---
 
@@ -111,7 +139,8 @@ Los permisos efectivos se validan en el backend para cada operación:
 * **Reservas:** Deben estar dentro de la temporada vigente; no se permiten fechas pasadas ni superposición de períodos para un mismo recurso.
   * **Pago online:** hay 15 minutos para pagar; si no, la reserva se cancela.
   * **Pago en el balneario:** solo si la reserva empieza dentro de los próximos 2 días. Si nadie la cobra, pasa a `VENCIDA` al terminar el día de inicio.
-* **Cobros:** El cobro confirma la reserva que estaba pendiente. El descuento se aplica solo al efectivo. Para cancelar una reserva cobrada, primero se anula el cobro con un motivo. El comprobante es interno y no fiscal.
+  * **Cancelación:** el cliente puede cancelar hasta 48 horas antes del inicio. Si la reserva está pagada, la solicita y la revisa el personal; al aprobarse, se registra la devolución del total.
+* **Cobros:** El cobro confirma la reserva que estaba pendiente. El descuento se aplica solo al efectivo. Para que el personal cancele una reserva cobrada, primero se anula el cobro con un motivo. El comprobante es interno y no fiscal.
 * **Pedidos:** Un pedido online tiene 10 minutos para pagarse y entra a cocina recién al estar pagado. Las mesas se cobran con la cuenta cerrada.
 * **Pagos que no se aplican:** Un segundo pago, uno que llega tarde o uno con un monto que no coincide no cambia la reserva ni el pedido: queda registrado para devolver a mano.
 * **Bajas Lógicas:** Clientes, empleados y recursos usan baja lógica para conservar el historial.
@@ -133,6 +162,7 @@ El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activ
 | **Auth** | `POST /api/v1/auth/refresh` | Renovación de sesión mediante refresh token. |
 | **Auth** | `POST /api/v1/auth/logout` | Cierre de sesión y revocación del token activo. |
 | **Auth** | `POST /api/v1/auth/contrasenia-olvidada` | Mail para restablecer la contraseña. |
+| **Auth** | `POST /api/v1/auth/resetear-contrasenia` | Nueva contraseña con el enlace del mail. |
 | **Auth** | `POST /api/v1/auth/usuario-olvidado` | Mail con el nombre de usuario. |
 | **Auth** | `POST /api/v1/auth/reactivacion` | Solicitud de reactivación de una cuenta dada de baja. |
 | **Recursos** | `GET /api/v1/recursos/catalogo` | Consulta general del catálogo de recursos. |
@@ -152,14 +182,25 @@ El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activ
 | **Productos** | `GET /api/v1/productos/disponibles` | Menú público. |
 | **Clientes** | `GET /api/v1/clientes/buscar?dni=` | Búsqueda de cliente por documento. |
 
+### Rutas Públicas
+
+Son las únicas que no piden sesión (`SecurityConfig`), con su método exacto. Todo lo demás requiere el token.
+
+| Método | Rutas |
+| :--- | :--- |
+| `POST` | `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/refresh`, `/api/v1/auth/contrasenia-olvidada`, `/api/v1/auth/resetear-contrasenia`, `/api/v1/auth/usuario-olvidado`, `/api/v1/auth/reactivacion` y `/api/v1/public/webhooks/mercadopago` (lo llama Mercado Pago; se valida la firma). |
+| `GET` | `/api/v1/productos/disponibles`, `/api/v1/recursos/catalogo`, `/api/v1/temporada`, `/api/v1/galeria` y `/api/v1/mapa`. |
+
+Con `SWAGGER_ENABLED=true` también se abren las rutas de Swagger (`/swagger-ui.html`, `/swagger-ui/**` y `/v3/api-docs/**`).
+
 ---
 
 ## Instalación y Ejecución
 
 ### Requisitos Previos
-* **JDK 21**
-* **Node.js y npm** (compatibles con Angular 22)
-* **Docker y Docker Compose** (para la base de datos), o un **MySQL 8** propio
+* **JDK 21** (las imágenes de Docker compilan con Amazon Corretto 21 y ejecutan con Eclipse Temurin 21)
+* **Node.js 22 y npm** (la versión que usa el `Dockerfile` del frontend, `node:22-alpine`; si Angular 22 admite otras: a confirmar)
+* **Docker con Docker Compose v2** (para la base de datos), o un **MySQL 8.0** propio (el compose usa `mysql:8.0`)
 * Cuentas de **Mercado Pago** (credenciales de prueba), **Brevo** y **Cloudinary**
 
 ### Configuración Inicial
@@ -194,7 +235,7 @@ npm start
 
 ### Opción 2: Todo con Docker Compose
 
-Levanta la base, el backend y el frontend con nginx. La única entrada es nginx, en `http://localhost:4200`: el backend no publica ningún puerto y la base solo responde en `127.0.0.1:3307`. No mezclar esta opción con un backend ejecutado por separado.
+Levanta la base, el backend y el frontend con nginx. La única entrada es nginx, en `http://localhost:4200`: el backend no publica ningún puerto y la base solo responde en `127.0.0.1:3307`. El compose publica nginx como `4200:80` en **todas las interfaces** de la máquina, así que también se llega desde otros equipos de la red (`http://<ip-de-la-máquina>:4200`), si el firewall lo permite. No mezclar esta opción con un backend ejecutado por separado.
 
 **Requisitos**
 * Docker Desktop, o Docker Engine con Docker Compose v2. No hacen falta Java ni Node.
@@ -271,9 +312,49 @@ nginx sirve HTTP. En un servidor público hace falta un proxy con HTTPS adelante
 
 ---
 
+## Actualizar una base de v1.0.0
+
+Una base nueva no necesita nada: Hibernate la crea completa. Una base que ya existía sí, porque `ddl-auto: update` agrega tablas y columnas, pero **no amplía** la lista de valores permitidos de una columna que ya existe. Si falta un valor nuevo, la operación que lo usa falla en la base (error 3819 o 1265) y se revierte entera.
+
+El SQL completo está en `docs/sql-bases-existentes.md`, que es documentación interna y no se versiona: se le pide al equipo. Según el propio documento, la secuencia completa todavía no se probó contra una base real (a confirmar).
+
+**Antes de empezar**
+1. Hacer un backup y comprobar que se puede restaurar. En MySQL cada `ALTER` se confirma solo y no se puede deshacer.
+2. Arrancar el backend una vez con esta versión, para que Hibernate cree las tablas y columnas nuevas, y detenerlo.
+3. Revisar cada tabla con `SHOW CREATE TABLE <tabla>;`: el nombre de cada restricción `CHECK` puede ser otro. Si ya tiene la lista completa, saltear su paso; si el `CHECK` no existe, saltear su `DROP`.
+
+**Pasos según la base**
+
+| Tabla | Qué hace el paso | Base de v1.0.0 |
+| :--- | :--- | :--- |
+| `reserva_evento` (C.2) | Amplía las acciones que registra el historial de reservas (revisión de pagos, cobros registrados y anulados, finalización). | Necesario. |
+| `cliente_evento` (G.2 y G.3) | Amplía las acciones del historial de clientes con la solicitud de reactivación, su rechazo, la solicitud de cambio de DNI y el DNI cambiado. | Necesario. |
+| `solicitudes_cliente` (G.3 y ADR 0017) | Amplía los tipos de solicitud con la cancelación de reserva. | No hace falta: la tabla no existía en v1.0.0 y Hibernate la crea completa. Solo para bases creadas entre G.2 y la cancelación de reservas pagadas. |
+| `pagos_a_devolver` (C.5 y C.6) | Amplía los motivos de devolución y completa filas anteriores. | No hace falta: la tabla no existía en v1.0.0. |
+| `pago_reserva` (C.4) | Completa la hora y el responsable de los cobros online anteriores a la auditoría, tomando la fecha del primer ticket. | Opcional, solo si hay cobros online sin esos datos. |
+
+Los pasos de G.3 y del ADR 0017:
+
+```sql
+-- cliente_evento (G.2 y G.3)
+ALTER TABLE cliente_evento DROP CHECK cliente_evento_chk_1;
+ALTER TABLE cliente_evento ADD CONSTRAINT cliente_evento_chk_1 CHECK (accion IN
+  ('ALTA','DATOS_MODIFICADOS','BAJA','REACTIVADO','SOLICITUD_REACTIVACION',
+   'SOLICITUD_RECHAZADA','SOLICITUD_CAMBIO_DNI','DNI_CAMBIADO'));
+
+-- solicitudes_cliente (G.3 y ADR 0017), solo si la tabla existía antes del ADR 0017
+ALTER TABLE solicitudes_cliente DROP CHECK solicitudes_cliente_chk_2;
+ALTER TABLE solicitudes_cliente ADD CONSTRAINT solicitudes_cliente_chk_2
+  CHECK (tipo IN ('REACTIVACION','CAMBIO_DNI','CANCELACION_RESERVA'));
+```
+
+Al terminar, repetir los `SHOW CREATE TABLE`, comparar las listas y arrancar el backend.
+
+---
+
 ## Pruebas y Limitaciones Conocidas
 
-* **Tests automáticos:** el backend se prueba con JUnit y Mockito, y el frontend con Vitest. No usan la base real ni llaman a Mercado Pago o Cloudinary.
+* **Tests automáticos:** el backend se prueba con JUnit y Mockito, y el frontend con Vitest. No usan la base real ni llaman a Mercado Pago o Cloudinary. Casos declarados, por conteo estático al 11/12/2026: 613 en el backend y 473 en el frontend (458 `it` y 15 `it.each`). Los parametrizados cuentan una sola vez.
   ```bash
   # Backend, desde Backend/ (en Windows, .\mvnw.cmd test)
   ./mvnw test
@@ -283,9 +364,9 @@ nginx sirve HTTP. En un servidor público hace falta un proxy con HTTPS adelante
   ```
 * **Pruebas manuales:** la colección de Postman está en la raíz del repositorio; el plan de pruebas es parte de la documentación interna.
 * **Esquema de BD:** Gestionado mediante `ddl-auto` de Hibernate (sin migraciones versionadas como Flyway/Liquibase).
-* **Sesiones:** La baja de una cuenta o el cambio de estado de un empleado corta sus sesiones abiertas al instante.
+* **Sesiones:** La baja de una cuenta o el cambio de estado de un empleado corta sus sesiones abiertas al instante. Cambiar la contraseña cierra todas las sesiones de la cuenta. Al vencer la sesión hay que volver a ingresar: el frontend no la renueva.
 * **Mercado Pago:** Para probarlo en desarrollo hace falta una URL pública `https` (por ejemplo, un túnel con ngrok).
-* **Paginación:** Algunos listados aplican filtrado del lado del cliente.
+* **Paginación:** Solo la pantalla de pagos está paginada; otros listados traen todo y filtran en el navegador.
 
 ---
 
