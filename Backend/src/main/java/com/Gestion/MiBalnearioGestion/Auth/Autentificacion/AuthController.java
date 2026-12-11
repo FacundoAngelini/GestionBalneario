@@ -142,6 +142,7 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Cierre de sesión e invalidación de token", description = "Recibe el token Bearer activo en las cabeceras HTTP y lo envía a la lista negra del servidor (Blacklist) para revocar su capacidad de acceso de forma inmediata.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Sesión cerrada con éxito. Token invalidado (Sin contenido)", content = @Content),

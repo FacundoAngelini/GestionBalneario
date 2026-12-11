@@ -29,6 +29,10 @@ MAIL_FROM=remitente_verificado@ejemplo.com
 # JPA_SHOW_SQL=true
 # LOG_LEVEL_SECURITY=DEBUG
 
+# Swagger (documentación de la API), solo para desarrollo: en true queda abierto sin sesión. En producción, false.
+# No dejarla vacía: el backend no arranca. Spring Boot no lee .env: en IntelliJ va en la configuración de ejecución.
+SWAGGER_ENABLED=false
+
 #Frontend
 FRONTEND_URL=http://localhost:4200
 
