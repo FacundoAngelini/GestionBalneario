@@ -52,6 +52,9 @@ CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 
+#Swagger 
+SWAGGER_ENABLED=
+
 # Contraseña de admin_supremo: obligatoria. Vacía o sin definir, el backend no arranca.
 SEED_ADMIN_PASSWORD=
 # Contraseña de gerente_prueba, solo para desarrollo: vacía, no se crea la cuenta. En producción, dejarla vacía.
