@@ -43,7 +43,7 @@ public class RecursoLoteControlador {
     @Operation(
             summary = "Crear un nuevo lote",
             description = "Registra un nuevo lote en el sistema a partir de los datos proporcionados. Requiere rol de administrador.",
-            security = @SecurityRequirement(name = "bearerAuth")
+            security = @SecurityRequirement(name = "BearerAuth")
     )
     @ApiResponses(value = {
             @ApiResponse(

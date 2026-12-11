@@ -17,7 +17,7 @@ public class RolDTO {
     @Schema(description = "UUID público único del rol en el sistema", example = "8a7b6c5d-4e3f-2a1b-0c9d-e8f7d6c5b4a3")
     private UUID publicId;
 
-    @Schema(description = "Nombre o categoría del rol que define los permisos de seguridad (Ej: MOZO, CAJERO, CLIENTE, GERENTE, ADMIN)", implementation = EtipoRol.class)
+    @Schema(description = "Función del empleado (Ej: MOZO, CAJERO, GERENTE, ADMINISTRATIVO, ADMINISTRADOR)", implementation = EtipoRol.class)
     @NotNull
     private EtipoRol tipoRol;
 }

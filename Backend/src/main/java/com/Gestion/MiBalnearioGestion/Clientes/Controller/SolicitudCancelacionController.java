@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -30,15 +31,17 @@ public class SolicitudCancelacionController {
     @PostMapping
     @PreAuthorize("hasRole('CLIENTE')")
     @Operation(summary = "Pedir la cancelación de una reserva pagada",
-            description = "Hasta 48 horas antes de las 00:00 del día de inicio. La reserva sigue vigente hasta que el personal la apruebe.")
+            description = "Hasta 48 horas antes de las 00:00 del día de inicio. La reserva sigue vigente hasta que el personal la apruebe. Solo CLIENTE, sobre sus propias reservas.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Solicitud registrada"),
-            @ApiResponse(responseCode = "404", description = "La reserva no existe o es de otro cliente"),
-            @ApiResponse(responseCode = "409", description = "Ya hay una solicitud pendiente"),
-            @ApiResponse(responseCode = "422", description = "Sin pagar, fuera de plazo, ya revisada o con una cochera sin confirmar")
+            @ApiResponse(responseCode = "400", description = "Comentario de más de 300 caracteres o id con formato inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo CLIENTE", content = @Content),
+            @ApiResponse(responseCode = "404", description = "La reserva no existe o es de otro cliente", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Ya hay una solicitud pendiente", content = @Content),
+            @ApiResponse(responseCode = "422", description = "Sin pagar, fuera de plazo, ya revisada o con una cochera sin confirmar", content = @Content)
     })
     public ResponseEntity<SolicitudCancelacionDTO> solicitar(@Parameter(hidden = true) Principal principal,
-                                                             @PathVariable UUID id,
+                                                             @Parameter(description = "UUID público de la reserva", example = "d3b07384-d113-4c4e-9c8e-cfbd6c4e3012") @PathVariable UUID id,
                                                              @Valid @RequestBody PedidoCancelacionDTO pedido) {
         return ResponseEntity.status(HttpStatus.CREATED).body(servicio.solicitar(principal.getName(), id, pedido));
     }

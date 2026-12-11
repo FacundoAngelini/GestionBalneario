@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,13 +24,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/productos")
 @RequiredArgsConstructor
-@Tag(name = "Producto Controller", description = "Endpoints para el catálogo de productos, venta, filtrado y gestión de inventario de consumos")
+@Tag(name = "Producto Controller", description = "Endpoints para el catálogo de productos, filtrado, fotos y disponibilidad. Sin control de stock: un producto está disponible o agotado")
 public class ProductoController {
 
     private final IProductoService productoService;
 
     @GetMapping("/disponibles")
     @PreAuthorize("permitAll()")
+    @SecurityRequirements // público: sin candado
     @Operation(summary = "Listar productos disponibles (Público)", description = "Retorna de forma abierta el catálogo de productos disponibles para la venta (los agotados no aparecen), ordenado por categoría y nombre. No requiere autenticación.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Catálogo disponible obtenido con éxito")

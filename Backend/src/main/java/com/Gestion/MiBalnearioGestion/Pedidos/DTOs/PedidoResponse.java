@@ -40,7 +40,7 @@ public class PedidoResponse {
     @Schema(description = "Modalidad o tipo de pedido registrado", implementation = ETipoPedido.class)
     private ETipoPedido tipoPedido;
 
-    @Schema(description = "Estado actual del ciclo de vida del pedido (Ej: PENDIENTE, PREPARANDO, ENTREGADO, CANCELADO)", implementation = EEstadoPedido.class)
+    @Schema(description = "Estado de pago del pedido (PENDIENTE_PAGO, CONFIRMADO o CANCELADO). El avance en cocina y entrega está en estadoCocina", implementation = EEstadoPedido.class)
     private EEstadoPedido estadoPedido;
 
     @Schema(description = "Listado detallado de los productos adquiridos, cantidades y precios históricos facturados")

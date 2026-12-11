@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Reservas.Servicio.ITemporadaServicio;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -29,6 +30,7 @@ public class TemporadaController {
             @NotNull @Schema(example = "2026-12-01") LocalDate inicioTemporada,
             @NotNull @Schema(example = "2027-03-31") LocalDate finTemporada) {}
 
+    @SecurityRequirements // público: sin candado
     @Operation(
             summary = "Obtener configuración de temporada",
             description = "Devuelve las fechas de inicio y fin de la temporada vigente en el sistema."

@@ -34,11 +34,13 @@ public class PedidoController {
 
     @PostMapping("/mesa")
     @PreAuthorize("hasAnyRole('MOZO', 'CAJERO', 'GERENTE', 'ADMIN')")
-    @Operation(summary = "Crear pedido para una mesa", description = "Registra una comanda vinculada a una mesa física del salón gastronómico. Requiere rol de personal interno (MOZO, CAJERO, etc.).")
+    @Operation(summary = "Crear pedido para una mesa", description = "Registra una comanda vinculada a una mesa física del salón gastronómico. Roles: MOZO, CAJERO, GERENTE y ADMIN.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Pedido de mesa creado con éxito"),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos o mesa inexistente", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos o producto agotado", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo MOZO, CAJERO, GERENTE y ADMIN", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Mesa o producto no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "La mesa ya tiene una cuenta abierta", content = @Content)
     })
     public ResponseEntity<PedidoResponse> crearPedidoMesa(@Valid @RequestBody PedidoLugarDTO dto) {
         return ResponseEntity.ok(pedidoService.crearPedidoMesa(dto));
@@ -46,8 +48,15 @@ public class PedidoController {
 
     @PostMapping("/mesa/{mesaPublicId}/cuenta")
     @PreAuthorize("hasAnyRole('MOZO', 'CAJERO', 'GERENTE', 'ADMIN')")
-    @Operation(summary = "Abrir una cuenta vacía para una mesa")
-    public ResponseEntity<PedidoResponse> abrirCuentaMesa(@PathVariable UUID mesaPublicId) {
+    @Operation(summary = "Abrir una cuenta vacía para una mesa", description = "La mesa queda ocupada y sin productos. Roles: MOZO, CAJERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Cuenta abierta"),
+            @ApiResponse(responseCode = "400", description = "Formato de UUID inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo MOZO, CAJERO, GERENTE y ADMIN", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Mesa no encontrada", content = @Content),
+            @ApiResponse(responseCode = "409", description = "La mesa ya tiene una cuenta abierta", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> abrirCuentaMesa(@Parameter(description = "UUID público de la mesa", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID mesaPublicId) {
         return ResponseEntity.status(201).body(pedidoService.abrirCuentaMesa(mesaPublicId));
     }
 
@@ -62,7 +71,8 @@ public class PedidoController {
             @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente o clienteId ajeno", content = @Content),
             @ApiResponse(responseCode = "404", description = "Cliente, carpa, sombrilla o producto no encontrado", content = @Content),
-            @ApiResponse(responseCode = "422", description = "El cliente no tiene una reserva confirmada de ese recurso para hoy", content = @Content)
+            @ApiResponse(responseCode = "422", description = "El cliente no tiene una reserva confirmada de ese recurso para hoy", content = @Content),
+            @ApiResponse(responseCode = "502", description = "Mercado Pago no pudo generar el link de pago", content = @Content)
     })
     public ResponseEntity<PedidoResponse> crearPedidoLugarOnline(@Valid @RequestBody PedidoLugarDTO dto) {
         return ResponseEntity.ok(pedidoService.crearPedidoLugarOnline(dto));
@@ -131,9 +141,10 @@ public class PedidoController {
     @Operation(summary = "Agregar un producto a la cuenta de una mesa", description = "Añade una línea de producto a una mesa sin cobrar y con la cuenta abierta. Lo hacen admin, gerente, mozo o cajero.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Producto añadido con éxito al detalle"),
-            @ApiResponse(responseCode = "400", description = "ID de producto inválido o cantidad errónea", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado - Restricción de seguridad", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Datos inválidos, producto agotado o pedido que no es de mesa", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE, MOZO y CAJERO", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido o producto no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Mesa cobrada, cancelada o con la cuenta cerrada", content = @Content)
     })
     public ResponseEntity<DetallePedidoResponse> agregarDetalle(
             @Parameter(description = "UUID público del pedido al que se le suma el ítem", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
@@ -147,9 +158,10 @@ public class PedidoController {
     @Operation(summary = "Quitar un producto de la cuenta de una mesa", description = "Remueve una línea de detalle de una mesa sin cobrar y con la cuenta abierta. Carpa y sombrilla no se editan: se cancelan y se cargan de nuevo. Lo hacen admin, gerente, mozo o cajero.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Línea de detalle eliminada con éxito (Sin contenido)", content = @Content),
-            @ApiResponse(responseCode = "400", description = "Pedido que no es de mesa, cuenta cerrada, o mesa cobrada o cancelada", content = @Content),
+            @ApiResponse(responseCode = "400", description = "El pedido no es de una mesa", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado - Rol insuficiente", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Línea de detalle no encontrada", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Línea de detalle no encontrada", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Cuenta cerrada, o mesa cobrada o cancelada", content = @Content)
     })
     public ResponseEntity<Void> eliminarDetalle(
             @Parameter(description = "UUID público de la línea de detalle específica a remover", example = "c1b2a3f4-e5d6-7a8b-9c0d-1e2f3a4b5c6d")
@@ -194,43 +206,73 @@ public class PedidoController {
 
     @GetMapping("/cocina")
     @PreAuthorize("hasAnyRole('COCINERO','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Pedidos de la cocina", description = "Pedidos pendientes, en preparación o listos, del más viejo al más nuevo.")
+    @Operation(summary = "Pedidos de la cocina", description = "Pedidos pendientes, en preparación o listos, del más viejo al más nuevo. Roles: COCINERO, CAJERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Listado obtenido"),
+            @ApiResponse(responseCode = "403", description = "Solo COCINERO, CAJERO, GERENTE y ADMIN", content = @Content)
+    })
     public ResponseEntity<List<PedidoResponse>> listarCocina() {
         return ResponseEntity.ok(pedidoService.listarCocina());
     }
 
     @GetMapping("/entregados")
     @PreAuthorize("hasAnyRole('MOZO','REPARTIDOR','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Entregados de hoy", description = "Pedidos de hoy con al menos un producto entregado, del más nuevo al más viejo. El mozo ve mesas; el repartidor, carpas y sombrillas.")
+    @Operation(summary = "Entregados de hoy", description = "Pedidos de hoy con al menos un producto entregado, del más nuevo al más viejo. El mozo ve mesas; el repartidor, carpas y sombrillas; CAJERO, GERENTE y ADMIN, todo.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Listado obtenido"),
+            @ApiResponse(responseCode = "403", description = "Solo MOZO, REPARTIDOR, CAJERO, GERENTE y ADMIN", content = @Content)
+    })
     public ResponseEntity<List<PedidoResponse>> listarEntregadosDeHoy() {
         return ResponseEntity.ok(pedidoService.listarEntregadosDeHoy());
     }
 
     @GetMapping("/reparto")
     @PreAuthorize("hasAnyRole('REPARTIDOR','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Pedidos listos para repartir", description = "Pedidos de carpa o sombrilla listos para llevar, con su ubicación.")
+    @Operation(summary = "Pedidos listos para repartir", description = "Pedidos de carpa o sombrilla listos para llevar, con su ubicación. Roles: REPARTIDOR, CAJERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Listado obtenido"),
+            @ApiResponse(responseCode = "403", description = "Solo REPARTIDOR, CAJERO, GERENTE y ADMIN", content = @Content)
+    })
     public ResponseEntity<List<PedidoResponse>> listarReparto() {
         return ResponseEntity.ok(pedidoService.listarReparto());
     }
 
     @PatchMapping("/{pedidoPublicId}/preparando")
     @PreAuthorize("hasAnyRole('COCINERO','GERENTE','ADMIN')")
-    @Operation(summary = "Marcar pedido en preparación")
-    public ResponseEntity<PedidoResponse> preparando(@PathVariable UUID pedidoPublicId) {
+    @Operation(summary = "Marcar pedido en preparación", description = "Pasa a PREPARANDO los productos pendientes. Roles: COCINERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Pedido actualizado"),
+            @ApiResponse(responseCode = "403", description = "Solo COCINERO, GERENTE y ADMIN", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "No tiene productos pendientes, está cancelado o todavía no se pagó", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> preparando(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.PREPARANDO));
     }
 
     @PatchMapping("/{pedidoPublicId}/listo")
     @PreAuthorize("hasAnyRole('COCINERO','GERENTE','ADMIN')")
-    @Operation(summary = "Marcar pedido listo")
-    public ResponseEntity<PedidoResponse> listo(@PathVariable UUID pedidoPublicId) {
+    @Operation(summary = "Marcar pedido listo", description = "Pasa a LISTO los productos en preparación. Roles: COCINERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Pedido actualizado"),
+            @ApiResponse(responseCode = "403", description = "Solo COCINERO, GERENTE y ADMIN", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "No tiene productos en preparación, está cancelado o todavía no se pagó", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> listo(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.LISTO));
     }
 
     @PatchMapping("/{pedidoPublicId}/entregado")
     @PreAuthorize("hasAnyRole('REPARTIDOR','MOZO','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Marcar pedido entregado")
-    public ResponseEntity<PedidoResponse> entregado(@PathVariable UUID pedidoPublicId) {
+    @Operation(summary = "Marcar pedido entregado", description = "Pasa a ENTREGADO los productos listos. El mozo entrega mesas; el repartidor, carpas y sombrillas. Si se paga al entregar, primero se cobra. Roles: MOZO, REPARTIDOR, CAJERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Pedido actualizado"),
+            @ApiResponse(responseCode = "403", description = "Solo MOZO, REPARTIDOR, CAJERO, GERENTE y ADMIN, o pedido de un tipo que el rol no opera", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "No tiene productos listos, está cancelado o falta cobrarlo", content = @Content)
+    })
+    public ResponseEntity<PedidoResponse> entregado(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cambiarEstadoCocina(pedidoPublicId, EEstadoCocina.ENTREGADO));
     }
 
@@ -238,14 +280,22 @@ public class PedidoController {
 
     @GetMapping("/mesas")
     @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Estado de las mesas y sus cuentas pendientes")
+    @Operation(summary = "Estado de las mesas y sus cuentas pendientes", description = "Roles: MOZO, CAJERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Listado obtenido"),
+            @ApiResponse(responseCode = "403", description = "Solo MOZO, CAJERO, GERENTE y ADMIN", content = @Content)
+    })
     public ResponseEntity<List<EstadoMesaDTO>> estadoMesas() {
         return ResponseEntity.ok(pedidoService.listarEstadoMesas());
     }
 
     @GetMapping("/mesas/pedidos-listos")
     @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Pedidos de mesa listos para entregar")
+    @Operation(summary = "Pedidos de mesa listos para entregar", description = "Roles: MOZO, CAJERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Listado obtenido"),
+            @ApiResponse(responseCode = "403", description = "Solo MOZO, CAJERO, GERENTE y ADMIN", content = @Content)
+    })
     public ResponseEntity<List<PedidoResponse>> pedidosMesaListos() {
         return ResponseEntity.ok(pedidoService.listarPedidosMesaListos());
     }
@@ -268,11 +318,12 @@ public class PedidoController {
     @Operation(summary = "Cerrar la cuenta de una mesa", description = "Desde ese momento la mesa no acepta ni quita productos. Devuelve el detalle y el total para la precuenta.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cuenta cerrada"),
-            @ApiResponse(responseCode = "400", description = "No es una mesa, ya está cerrada, pagada, cancelada o sin productos", content = @Content),
+            @ApiResponse(responseCode = "400", description = "No es una mesa o la cuenta no tiene productos", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "La cuenta ya está cerrada, cobrada o cancelada", content = @Content)
     })
-    public ResponseEntity<PedidoResponse> cerrarCuenta(@PathVariable UUID pedidoPublicId) {
+    public ResponseEntity<PedidoResponse> cerrarCuenta(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cerrarCuentaMesa(pedidoPublicId));
     }
 
@@ -285,7 +336,7 @@ public class PedidoController {
             @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
             @ApiResponse(responseCode = "409", description = "La cuenta tiene productos o ya no está abierta", content = @Content)
     })
-    public ResponseEntity<Void> liberarMesa(@PathVariable UUID pedidoPublicId) {
+    public ResponseEntity<Void> liberarMesa(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         pedidoService.liberarMesa(pedidoPublicId);
         return ResponseEntity.noContent().build();
     }
@@ -295,11 +346,12 @@ public class PedidoController {
     @Operation(summary = "Reabrir la cuenta de una mesa", description = "Vuelve a aceptar productos en una cuenta cerrada que todavía no se cobró.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cuenta reabierta"),
-            @ApiResponse(responseCode = "400", description = "No es una mesa, ya está abierta, pagada o cancelada", content = @Content),
+            @ApiResponse(responseCode = "400", description = "No es una mesa", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "La cuenta ya está abierta, cobrada o cancelada", content = @Content)
     })
-    public ResponseEntity<PedidoResponse> reabrirCuenta(@PathVariable UUID pedidoPublicId) {
+    public ResponseEntity<PedidoResponse> reabrirCuenta(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.reabrirCuentaMesa(pedidoPublicId));
     }
 
@@ -322,19 +374,27 @@ public class PedidoController {
     @Operation(summary = "Cobrar la cuenta de una mesa", description = "Con la cuenta cerrada, registra el pago en EFECTIVO o MERCADO_PAGO (posnet) y devuelve el ticket para imprimir. El empleado que cobra sale del token.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
-            @ApiResponse(responseCode = "400", description = "Cuenta sin cerrar, ya pagada, cancelada o medio de pago no permitido", content = @Content),
+            @ApiResponse(responseCode = "400", description = "No es una mesa, no tiene productos o medio de pago no permitido", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Cuenta sin cerrar, ya cobrada o cancelada", content = @Content)
     })
-    public ResponseEntity<TicketPedidoDTO> cobrarMesa(@PathVariable UUID pedidoPublicId,
+    public ResponseEntity<TicketPedidoDTO> cobrarMesa(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId,
                                                       @Valid @RequestBody CobroMesaRequest request) {
         return ResponseEntity.ok(pedidoService.cobrarMesa(pedidoPublicId, request.metodoPago()));
     }
 
     @GetMapping("/{pedidoPublicId}/cotizacion-efectivo")
     @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
-    @Operation(summary = "Cotizar el cobro en efectivo de un pedido")
-    public ResponseEntity<CotizacionEfectivoDTO> cotizarEfectivo(@PathVariable UUID pedidoPublicId) {
+    @Operation(summary = "Cotizar el cobro en efectivo de un pedido", description = "Calcula el total con el descuento por efectivo vigente. No registra nada. Roles: MOZO, REPARTIDOR, CAJERO, GERENTE y ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cotización calculada"),
+            @ApiResponse(responseCode = "400", description = "Pedido sin productos o con total 0", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo MOZO, REPARTIDOR, CAJERO, GERENTE y ADMIN, o pedido de un tipo que el rol no opera", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado, está cancelado o es una mesa con la cuenta abierta", content = @Content)
+    })
+    public ResponseEntity<CotizacionEfectivoDTO> cotizarEfectivo(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cotizarEfectivo(pedidoPublicId));
     }
 
@@ -346,13 +406,12 @@ public class PedidoController {
                     + "El pedido pasa a CONFIRMADO: un pedido de carpa o sombrilla entra a cocina en ese momento; una mesa ya estaba en cocina.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
-            @ApiResponse(responseCode = "400", description = "Pedido sin productos o mesa con la cuenta abierta", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Pedido sin productos o con total 0", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado o pedido de un tipo que el rol no opera", content = @Content),
             @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
-            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado o tiene un pago en curso en Mercado Pago", content = @Content),
-            @ApiResponse(responseCode = "422", description = "Pedido cancelado o en un estado que no se cobra", content = @Content)
+            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado, está cancelado, tiene un pago en curso en Mercado Pago o es una mesa con la cuenta abierta", content = @Content)
     })
-    public ResponseEntity<TicketPedidoDTO> cobrarEfectivo(@PathVariable UUID pedidoPublicId) {
+    public ResponseEntity<TicketPedidoDTO> cobrarEfectivo(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cobrarEfectivo(pedidoPublicId));
     }
 
@@ -363,11 +422,12 @@ public class PedidoController {
                     + "Mismo alcance y validaciones que cobrar-efectivo: el mozo, mesas con la cuenta cerrada; el repartidor, carpas y sombrillas.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
+            @ApiResponse(responseCode = "400", description = "Pedido sin productos o con total 0", content = @Content),
             @ApiResponse(responseCode = "403", description = "Acceso denegado o pedido de un tipo que el rol no opera", content = @Content),
             @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
-            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado, cancelado o es una mesa con la cuenta abierta", content = @Content)
+            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado, está cancelado, tiene un pago en curso en Mercado Pago o es una mesa con la cuenta abierta", content = @Content)
     })
-    public ResponseEntity<TicketPedidoDTO> cobrarPosnet(@PathVariable UUID pedidoPublicId) {
+    public ResponseEntity<TicketPedidoDTO> cobrarPosnet(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cobrarPosnet(pedidoPublicId));
     }
 
@@ -379,7 +439,7 @@ public class PedidoController {
             @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
             @ApiResponse(responseCode = "404", description = "Pedido inexistente o todavía sin ticket", content = @Content)
     })
-    public ResponseEntity<TicketPedidoDTO> ticketDePedido(@PathVariable UUID pedidoPublicId) {
+    public ResponseEntity<TicketPedidoDTO> ticketDePedido(@Parameter(description = "UUID público del pedido", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d") @PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.ticketDePedido(pedidoPublicId));
     }
 }

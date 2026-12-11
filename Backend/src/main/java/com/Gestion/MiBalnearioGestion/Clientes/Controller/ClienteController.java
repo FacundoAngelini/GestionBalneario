@@ -90,6 +90,13 @@ public class ClienteController {
     @PostMapping("/me/baja")
     @PreAuthorize("hasRole('CLIENTE')")
     @Operation(summary = "El cliente se da de baja", description = "Pide motivo. Se rechaza si tiene reservas pendientes o confirmadas.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Cuenta dada de baja", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Motivo inválido (de 5 a 300 caracteres) o cuenta ya dada de baja", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Solo CLIENTE", content = @Content),
+            @ApiResponse(responseCode = "404", description = "La cuenta no tiene una ficha de cliente", content = @Content),
+            @ApiResponse(responseCode = "422", description = "Tiene reservas pendientes o confirmadas", content = @Content)
+    })
     public ResponseEntity<Void> darmeDeBaja(
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody BajaPropiaDTO body) {
         gestionService.darseDeBaja(principal.getName(), body.motivo());
