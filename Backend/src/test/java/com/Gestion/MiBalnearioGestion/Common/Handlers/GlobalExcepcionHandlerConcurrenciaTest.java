@@ -62,7 +62,7 @@ class GlobalExcepcionHandlerConcurrenciaTest {
     }
 
     @RestController
-    static class ControladorQueFalla {
+    class ControladorQueFalla {
         private final RuntimeException falla;
 
         ControladorQueFalla(RuntimeException falla) {

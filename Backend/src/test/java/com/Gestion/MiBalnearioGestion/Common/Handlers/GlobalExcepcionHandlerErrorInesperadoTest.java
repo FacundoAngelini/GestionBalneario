@@ -101,7 +101,7 @@ class GlobalExcepcionHandlerErrorInesperadoTest {
     }
 
     @RestController
-    static class ControladorQueFalla {
+    class ControladorQueFalla {
         private final RuntimeException falla;
 
         ControladorQueFalla(RuntimeException falla) {
