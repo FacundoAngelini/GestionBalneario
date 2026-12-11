@@ -1,4 +1,113 @@
-<section class="pantalla-pedidos">
-  <h1>Caja de pedidos</h1>
-  <p class="card vacio">Pantalla en construcción.</p>
+<section class="pantalla-caja">
+  <header class="encabezado">
+    <div>
+      <h1>Caja</h1>
+      <p>Pedidos de todos los lugares. La lista se actualiza sola.</p>
+    </div>
+    <a class="btn btn--secundario" routerLink="/pedidos/mesas">Supervisar mesas</a>
+  </header>
+
+  <nav class="pestanias no-imprimir" aria-label="Secciones de la caja">
+    <button type="button" class="btn pestania" [class.pestania--activa]="vista() === 'lista'"
+            [attr.aria-pressed]="vista() === 'lista'" (click)="vista.set('lista')">Pedidos</button>
+    <button type="button" class="btn pestania" [class.pestania--activa]="vista() === 'nuevo'"
+            [attr.aria-pressed]="vista() === 'nuevo'" (click)="vista.set('nuevo')">Nuevo pedido para llevar</button>
+    <button type="button" class="btn pestania" [class.pestania--activa]="vista() === 'cierre'"
+            [attr.aria-pressed]="vista() === 'cierre'" (click)="vista.set('cierre')">Cierre del día</button>
+  </nav>
+
+  @if (ticket(); as ticketActual) {
+    <section class="ticket-resultado" aria-label="Ticket">
+      <app-ticket-pedido [ticket]="ticketActual" />
+      <button type="button" class="btn btn--secundario no-imprimir" (click)="cerrarTicket()">Cerrar ticket</button>
+    </section>
+  }
+
+  @if (vista() === 'nuevo') {
+    <app-nuevo-pedido-llevar (creado)="pedidoCreado($event)" />
+  } @else if (vista() === 'cierre') {
+    <app-cierre-dia />
+  } @else {
+    <form class="filtros card no-imprimir" (submit)="$event.preventDefault()" aria-label="Filtros">
+      <div class="field">
+        <label class="field__label" for="filtro-buscar">Buscar lugar</label>
+        <input id="filtro-buscar" type="search" class="field__control" placeholder="Carpa 12, pasillo 3, mesa 5…" autocomplete="off"
+               [value]="busqueda()" (input)="buscar($event)" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="filtro-estado">Estado</label>
+        <select id="filtro-estado" class="field__control" [value]="filtroEstado()" (change)="cambiarFiltro(filtroEstado, $event)">
+          <option value="">Todos</option>
+          @for (e of estados; track e[0]) { <option [value]="e[0]">{{ e[1] }}</option> }
+        </select>
+      </div>
+      <div class="field">
+        <label class="field__label" for="filtro-tipo">Lugar</label>
+        <select id="filtro-tipo" class="field__control" [value]="filtroTipo()" (change)="cambiarFiltro(filtroTipo, $event)">
+          <option value="">Todos</option>
+          @for (t of tipos; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }
+        </select>
+      </div>
+      <div class="field">
+        <label class="field__label" for="filtro-fecha">Fecha</label>
+        <input id="filtro-fecha" class="field__control control-fecha" readonly placeholder="dd/mm/aaaa"
+               [matDatepicker]="calFecha" [value]="fechaElegida()" [max]="fechaMaxima"
+               (dateChange)="elegirFecha($event.value)"
+               (click)="calFecha.open()" (keydown.enter)="$event.preventDefault(); calFecha.open()" />
+        <mat-datepicker #calFecha panelClass="calendario-brisa" [touchUi]="esMovil" />
+      </div>
+      <button type="button" class="btn btn--secundario" (click)="limpiarFiltros()">Ver todos</button>
+    </form>
+
+    @if (pedidos.error()) {
+      <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
+    }
+
+    @if (pedidos.datos() !== null) {
+      @if (visibles().length === 0) {
+        <p class="vacio">No hay pedidos con esos filtros.</p>
+      } @else {
+        <div class="lista">
+          @for (pedido of visibles(); track pedido.publicId) {
+            <app-tarjeta-pedido [pedido]="pedido" [procesando]="procesando() === pedido.publicId">
+              <ng-container ngProjectAs="[acciones]">
+                @if (esMesaAbierta(pedido)) {
+                  <a class="btn btn--secundario ancho" routerLink="/pedidos/mesas">Cuenta abierta: ir a mesas</a>
+                }
+                @if (puedeCobrar(pedido)) {
+                  <button type="button" class="btn btn--primary" [disabled]="procesando() !== null"
+                          (click)="cobrar(pedido, 'EFECTIVO')">Cobrar efectivo</button>
+                  <button type="button" class="btn btn--primary" [disabled]="procesando() !== null"
+                          (click)="cobrar(pedido, 'MERCADO_PAGO')">Cobrar posnet</button>
+                }
+                @if (tieneTicket(pedido)) {
+                  <button type="button" class="btn btn--secundario" [disabled]="procesando() !== null"
+                          (click)="verTicket(pedido)">Ver ticket</button>
+                }
+                @if (puedeCancelar(pedido)) {
+                  <button type="button" class="btn btn--secundario ancho" [disabled]="procesando() !== null"
+                          (click)="cancelar(pedido)">Cancelar pedido</button>
+                }
+                @if (puedeCancelarPagado(pedido)) {
+                  <button type="button" class="btn btn--secundario" [disabled]="procesando() !== null"
+                          (click)="pedirMotivo(pedido)">Cancelar pedido</button>
+                }
+              </ng-container>
+              @if (cancelandoPagado() === pedido.publicId) {
+                <div class="motivo no-imprimir">
+                  <label class="field__label" [for]="'motivo-' + pedido.publicId">Motivo de la cancelación ({{ minMotivo }} a {{ maxMotivo }} caracteres)</label>
+                  <textarea class="field__control" rows="2" [id]="'motivo-' + pedido.publicId" [maxLength]="maxMotivo"
+                            [value]="motivo()" (input)="escribirMotivo($event)"></textarea>
+                  <button type="button" class="btn btn--primary" [disabled]="procesando() !== null || !motivoValido()"
+                          (click)="cancelarPagado(pedido)">Anular pago y cancelar</button>
+                </div>
+              }
+            </app-tarjeta-pedido>
+          }
+        </div>
+      }
+    } @else if (pedidos.cargando()) {
+      <p role="status">Cargando pedidos…</p>
+    }
+  }
 </section>

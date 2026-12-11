@@ -1,11 +1,14 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Servicios;
 
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoEstadoException;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IDetallePedidoRepository;
+import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +43,7 @@ import static org.mockito.Mockito.*;
 class DetallePedidoServiceTest {
 
     @Mock private IDetallePedidoRepository detallePedidoRepository;
+    @Mock private IPedidoRepository pedidoRepository;
     @Spy private AlcancePedidos alcancePedidos = new AlcancePedidos();
 
     @InjectMocks private DetallePedidoService detallePedidoService;
@@ -75,7 +79,7 @@ class DetallePedidoServiceTest {
         mesa.setFechaCierreCuenta(LocalDateTime.now());
         lineaDe(mesa);
         // Ejecuta y verifica: quitarla da un error de datos (400) por la cuenta cerrada
-        DatosInvalidoException error = assertThrows(DatosInvalidoException.class,
+        ConflictoEstadoException error = assertThrows(ConflictoEstadoException.class,
                 () -> detallePedidoService.eliminarDetalle(idLinea));
         assertTrue(error.getMessage().contains("cerrada"), "mensaje: " + error.getMessage());
         // Verifica: no se borró nada
@@ -89,7 +93,7 @@ class DetallePedidoServiceTest {
         loguearComo("ROLE_MOZO");
         lineaDe(pedido(ETipoPedido.MESA, estado));
         // Ejecuta y verifica: quitarla da un error de datos (400)
-        assertThrows(DatosInvalidoException.class, () -> detallePedidoService.eliminarDetalle(idLinea));
+        assertThrows(ConflictoEstadoException.class, () -> detallePedidoService.eliminarDetalle(idLinea));
         // Verifica: no se borró nada
         verify(detallePedidoRepository, never()).delete(any());
     }
@@ -105,6 +109,21 @@ class DetallePedidoServiceTest {
         // Verifica: se borró de la base (falsa) y salió del pedido
         verify(detallePedidoRepository).delete(linea);
         assertFalse(mesa.getDetallePedidos().contains(linea));
+    }
+
+    @Test
+    void alQuitarElProductoPendienteElPedidoNoQuedaTrabadoEnCocina() {
+        // Prepara: una mesa con un producto ya entregado y otro pendiente, que es el que se quita
+        loguearComo("ROLE_MOZO");
+        PedidoLugarEntity mesa = pedido(ETipoPedido.MESA, EEstadoPedido.PENDIENTE_PAGO);
+        mesa.setEstadoCocina(EEstadoCocina.PENDIENTE);
+        mesa.getDetallePedidos().add(DetallePedidoEntity.builder()
+                .cantidad(1).precio(1000.0).pedido(mesa).estadoCocina(EEstadoCocina.ENTREGADO).build());
+        lineaDe(mesa).setEstadoCocina(EEstadoCocina.PENDIENTE);
+        // Ejecuta: quita el pendiente
+        detallePedidoService.eliminarDetalle(idLinea);
+        // Verifica: el pedido vuelve a figurar entregado
+        assertEquals(EEstadoCocina.ENTREGADO, mesa.getEstadoCocina());
     }
 
     @Test
@@ -141,6 +160,7 @@ class DetallePedidoServiceTest {
                 .publicId(idLinea).cantidad(1).precio(1000.0).pedido(pedido).build();
         pedido.getDetallePedidos().add(linea);
         when(detallePedidoRepository.findByPublicId(idLinea)).thenReturn(Optional.of(linea));
+        when(pedidoRepository.bloquearPorPublicId(pedido.getPublicId())).thenReturn(Optional.of(pedido));
         return linea;
     }
 }

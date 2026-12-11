@@ -3,6 +3,8 @@ package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago;
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
+import com.Gestion.MiBalnearioGestion.Pagos.DTOs.CierreDiaDTO;
+import com.Gestion.MiBalnearioGestion.Pagos.DTOs.CobroDelDia;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.PagoADevolverDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.PagoDetalleDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.PagoResumenDTO;
@@ -33,11 +35,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Listado paginado y detalle de pagos (C.7). El alcance por rol se aplica acá (AlcancePagos):
@@ -87,6 +92,52 @@ public class PagoConsultaService {
                 estadoDevolucionPorPago(page.getContent().stream().map(PagoEntity::getId).toList());
         return PaginaDTO.de(page, p -> resumen(p,
                 devoluciones.getOrDefault(p.getId(), PagoResumenDTO.EstadoDevolucion.NINGUNA)));
+    }
+
+    /** Cierre del día: cobros de pedidos por medio de pago y por empleado. Sin fecha, hoy. */
+    @Transactional(readOnly = true)
+    public CierreDiaDTO cierreDelDia(LocalDate fecha) {
+        LocalDate dia = fecha == null ? LocalDate.now() : fecha;
+        List<CobroDelDia> cobros = pagoRepository.cobrosDePedidosEntre(dia.atStartOfDay(), dia.plusDays(1).atStartOfDay());
+
+        // El pago online no lo cobra nadie: no va en el detalle por empleado
+        Map<String, List<CobroDelDia>> porEmpleado = cobros.stream()
+                .filter(c -> !c.online())
+                .collect(Collectors.groupingBy(c -> String.valueOf(c.empleadoPublicId())));
+        List<CierreDiaDTO.Empleado> empleados = porEmpleado.values().stream()
+                .map(PagoConsultaService::cierreDeEmpleado)
+                .sorted(Comparator.comparingDouble(CierreDiaDTO.Empleado::efectivo).reversed()
+                        .thenComparing(CierreDiaDTO.Empleado::nombre))
+                .toList();
+
+        return new CierreDiaDTO(dia,
+                sumar(cobros, c -> !c.anulado()),
+                sumar(cobros, c -> !c.anulado() && c.efectivo()),
+                sumar(cobros, c -> !c.anulado() && !c.efectivo() && !c.online()),
+                sumar(cobros, c -> !c.anulado() && c.online()),
+                contar(cobros, c -> !c.anulado()),
+                sumar(cobros, CobroDelDia::anulado),
+                contar(cobros, CobroDelDia::anulado),
+                empleados);
+    }
+
+    private static CierreDiaDTO.Empleado cierreDeEmpleado(List<CobroDelDia> cobros) {
+        CobroDelDia uno = cobros.getFirst();
+        return new CierreDiaDTO.Empleado(uno.empleadoPublicId(),
+                uno.empleadoPublicId() == null ? "Sin empleado" : uno.nombre() + " " + uno.apellido(),
+                uno.rol(),
+                sumar(cobros, c -> !c.anulado() && c.efectivo()),
+                sumar(cobros, c -> !c.anulado() && !c.efectivo()),
+                sumar(cobros, CobroDelDia::anulado),
+                contar(cobros, c -> !c.anulado()));
+    }
+
+    private static double sumar(List<CobroDelDia> cobros, Predicate<CobroDelDia> filtro) {
+        return Math.round(cobros.stream().filter(filtro).mapToDouble(CobroDelDia::monto).sum() * 100.0) / 100.0;
+    }
+
+    private static int contar(List<CobroDelDia> cobros, Predicate<CobroDelDia> filtro) {
+        return (int) cobros.stream().filter(filtro).count();
     }
 
     @Transactional(readOnly = true)

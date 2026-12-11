@@ -79,6 +79,16 @@ export class PedidoService {
     return this.http.get<Pedido[]>(`${this.apiUrl}/reparto`);
   }
 
+  /** Pedidos de hoy con algún producto entregado, el más nuevo primero. MOZO ve mesas; REPARTIDOR, carpas y sombrillas. */
+  entregadosDeHoy() {
+    return this.http.get<Pedido[]>(`${this.apiUrl}/entregados`);
+  }
+
+  /** Mesas con algún producto LISTO para llevar (filtro del servidor); puede tener otros en preparación. */
+  pedidosMesaListos() {
+    return this.http.get<Pedido[]>(`${this.apiUrl}/mesas/pedidos-listos`);
+  }
+
   marcarPreparando(pedidoPublicId: string) {
     return this.http.patch<Pedido>(`${this.apiUrl}/${pedidoPublicId}/preparando`, {});
   }

@@ -72,4 +72,7 @@ public class PedidoResponse {
 
     @Schema(description = "Solo pedidos para llevar: true si lo cobra el repartidor al entregar")
     private boolean pagaAlEntregar;
+
+    @Schema(description = "Solo en GET /pedidos y con el pedido pagado: cuánto, cómo y con qué descuento se cobró. Null en el resto")
+    private CobroPedidoDTO cobro;
 }

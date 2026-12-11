@@ -1,7 +1,53 @@
 /* Mobile first: se usa de pie, en el celular */
-.pantalla-pedidos {
+.pantalla-reparto {
   display: grid;
   gap: var(--espacio-4);
   max-width: 70rem;
   margin-inline: auto;
+}
+
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.encabezado p {
+  margin: 0;
+}
+
+.vacio {
+  grid-column: 1 / -1;
+  padding: var(--espacio-5);
+  color: var(--color-texto-suave);
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.buscador {
+  display: grid;
+  max-width: 24rem;
+}
+
+.pedidos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--espacio-4);
+}
+
+.ticket-resultado {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.mensaje-error {
+  color: var(--color-error);
+}
+
+/* Con un ticket abierto se imprime solo el ticket */
+@media print {
+  .pantalla-reparto:has(> .ticket-resultado) > :not(.ticket-resultado) {
+    display: none;
+  }
 }

@@ -1,0 +1,62 @@
+<section class="cierre" aria-labelledby="titulo-cierre">
+  <header class="cierre__cabecera">
+    <div>
+      <h2 id="titulo-cierre">Cierre del día</h2>
+      <p class="ayuda">Cobros de pedidos. No incluye reservas.</p>
+    </div>
+    <div class="cierre__controles">
+      <div class="field">
+        <label class="field__label" for="fecha-cierre">Día</label>
+        <input id="fecha-cierre" class="field__control control-fecha" readonly placeholder="dd/mm/aaaa"
+               [matDatepicker]="calCierre" [value]="fechaElegida()" [max]="fechaMaxima"
+               (dateChange)="elegirFecha($event.value)"
+               (click)="calCierre.open()" (keydown.enter)="$event.preventDefault(); calCierre.open()" />
+        <mat-datepicker #calCierre panelClass="calendario-brisa" [touchUi]="esMovil" />
+      </div>
+      <button type="button" class="btn btn--secundario" [disabled]="cargando()" (click)="cargar()">Actualizar</button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="mensaje-error" role="alert">No se pudo cargar el cierre. Tocá Actualizar para intentar de nuevo.</p>
+  }
+
+  @if (cierre(); as c) {
+    <dl class="totales">
+      <div class="totales__total">
+        <dt>Total cobrado</dt>
+        <dd>{{ formatoPrecio(c.total) }}</dd>
+        <dd class="ayuda">{{ c.cobros }} {{ c.cobros === 1 ? 'cobro' : 'cobros' }}</dd>
+      </div>
+      <div><dt>Efectivo</dt><dd>{{ formatoPrecio(c.efectivo) }}</dd></div>
+      <div><dt>Mercado Pago (posnet)</dt><dd>{{ formatoPrecio(c.posnet) }}</dd></div>
+      <div><dt>Mercado Pago online</dt><dd>{{ formatoPrecio(c.online) }}</dd></div>
+    </dl>
+    @if (c.cobrosAnulados > 0) {
+      <p class="ayuda">
+        Aparte: {{ c.cobrosAnulados }} {{ c.cobrosAnulados === 1 ? 'cobro anulado' : 'cobros anulados' }} por
+        {{ formatoPrecio(c.anulado) }}. No suman al total.
+      </p>
+    }
+
+    <h3>Qué tiene que entregar cada uno</h3>
+    @if (c.empleados.length === 0) {
+      <p class="ayuda">Nadie registró cobros en el balneario ese día.</p>
+    } @else {
+      <ul class="empleados">
+        @for (e of c.empleados; track e.empleadoPublicId) {
+          <li>
+            <p class="empleados__nombre"><strong>{{ e.nombre }}</strong> @if (rol(e)) { <span class="ayuda">{{ rol(e) }}</span> }</p>
+            <p class="empleados__efectivo"><span>Entrega en efectivo</span> <strong>{{ formatoPrecio(e.efectivo) }}</strong></p>
+            <p><span>Cobró con posnet</span> <strong>{{ formatoPrecio(e.posnet) }}</strong></p>
+            @if (e.anulado > 0) {
+              <p class="ayuda"><span>Anulado (no suma)</span> <span>{{ formatoPrecio(e.anulado) }}</span></p>
+            }
+          </li>
+        }
+      </ul>
+    }
+  } @else if (cargando()) {
+    <p role="status">Cargando el cierre…</p>
+  }
+</section>
