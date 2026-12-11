@@ -1,5 +1,6 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.Servicios;
 
+import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGastronomicoService;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
@@ -24,6 +25,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,6 +47,7 @@ class PedidoServicePermisosPorLugarTest {
 
     @Mock private IPedidoRepository pedidoRepository;
     @Mock private PedidoMapper pedidoMapper;
+    @Mock private IPagoRepository pagoRepository;
     @Mock private IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
     @Spy private AlcancePedidos alcancePedidos = new AlcancePedidos();
 
@@ -178,13 +181,71 @@ class PedidoServicePermisosPorLugarTest {
         verify(pedidoMapper, never()).convertToResponseDTO(mesa);
     }
 
+    // ---------- cancelar un pedido sin pagar ----------
+
+    @ParameterizedTest
+    @EnumSource(value = ETipoPedido.class, names = {"CARPA", "SOMBRILLA"})
+    void repartidorNoCancelaUnPedidoOnlineSinPagar(ETipoPedido tipo) {
+        loguearComo("ROLE_REPARTIDOR");
+        verificarQueNoCancela(pedido(tipo));
+    }
+
+    @Test
+    void repartidorNoCancelaUnPedidoQuePagaAlEntregar() {
+        loguearComo("ROLE_REPARTIDOR");
+        PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
+        pedido.setPagaAlEntregar(true);
+        verificarQueNoCancela(pedido);
+    }
+
+    @Test
+    void quienEsMozoYRepartidorCancelaMesasPeroNoPedidosDeCarpa() {
+        // Como mozo pasa el permiso del endpoint: la regla del servicio es la que lo frena
+        loguearComo("ROLE_MOZO", "ROLE_REPARTIDOR");
+        verificarQueNoCancela(pedido(ETipoPedido.CARPA));
+        verificarQueCancela(pedido(ETipoPedido.MESA));
+    }
+
+    @Test
+    void mozoCancelaUnaMesa() {
+        loguearComo("ROLE_MOZO");
+        verificarQueCancela(pedido(ETipoPedido.MESA));
+    }
+
+    @ParameterizedTest(name = "{0} cancela un pedido de {1}")
+    @MethodSource("rolesSinRestriccionPorTipo")
+    void cajeroGerenteYAdminCancelanPedidosDeCualquierLugar(String rol, ETipoPedido tipo) {
+        loguearComo(rol);
+        verificarQueCancela(pedido(tipo));
+    }
+
+    @Test
+    void elVencimientoAutomaticoSigueCancelandoPedidosOnline() {
+        // Sin usuario en el contexto, como corre el scheduler
+        verificarQueCancela(pedido(ETipoPedido.CARPA));
+    }
+
     // ---------- ayudas ----------
 
-    /** Simula un usuario logueado con ese rol (lo mismo que deja el filtro JWT). */
-    private static void loguearComo(String rol) {
+    private void verificarQueNoCancela(PedidoLugarEntity pedido) {
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+        assertThrows(AccessDeniedException.class, () -> pedidoService.cancelarPedido(id));
+        assertEquals(EEstadoPedido.PENDIENTE_PAGO, pedido.getEstadoPedido());
+        verify(pedidoRepository, never()).save(pedido);
+    }
+
+    private void verificarQueCancela(PedidoLugarEntity pedido) {
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+        assertDoesNotThrow(() -> pedidoService.cancelarPedido(id));
+        assertEquals(EEstadoPedido.CANCELADO, pedido.getEstadoPedido());
+        verify(pedidoRepository).save(pedido);
+    }
+
+    /** Simula un usuario logueado con esos roles (lo mismo que deja el filtro JWT). */
+    private static void loguearComo(String... roles) {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("usuario-de-prueba", null,
-                        List.of(new SimpleGrantedAuthority(rol))));
+                        Arrays.stream(roles).map(SimpleGrantedAuthority::new).toList()));
     }
 
     private PedidoLugarEntity pedido(ETipoPedido tipo) {

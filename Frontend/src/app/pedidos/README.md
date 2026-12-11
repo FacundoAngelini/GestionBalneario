@@ -27,7 +27,7 @@ Base para que varias personas hagan en paralelo las pantallas de mozo, cocinero,
 | `/pedidos/caja` | `ROLES_PEDIDOS_CAJA`: CAJERO, GERENTE, ADMIN | |
 | `/pedidos/mis-pedidos` | `ROLES_PEDIDOS_CLIENTE`: CLIENTE | |
 
-La única diferencia de acciones dentro de una misma pantalla: en **reparto**, un pedido que paga al entregar y no se cobró lo cancelan solo `ROLES_CANCELAN_PEDIDO_REPARTO` (CAJERO, GERENTE, ADMIN). El repartidor recibe 403 (`PedidoService.cancelarPedido`). Mostrá el botón con `auth.tieneAlgunRol(ROLES_CANCELAN_PEDIDO_REPARTO)`.
+La única diferencia de acciones dentro de una misma pantalla: en **reparto**, un pedido sin cobrar (online o que paga al entregar) lo cancelan solo `ROLES_CANCELAN_PEDIDO_REPARTO` (CAJERO, GERENTE, ADMIN). El repartidor no cancela ningún pedido: recibe 403 (`PATCH /pedidos/{id}/cancelar`). Mostrá el botón con `auth.tieneAlgunRol(ROLES_CANCELAN_PEDIDO_REPARTO)`.
 
 ## Modelos (`data-access/pedido-model.ts`)
 

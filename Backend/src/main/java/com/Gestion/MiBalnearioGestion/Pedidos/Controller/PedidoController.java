@@ -159,8 +159,8 @@ public class PedidoController {
     }
 
     @PatchMapping("/{pedidoPublicId}/cancelar")
-    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','CAJERO', 'MOZO', 'REPARTIDOR') or @securityService.esDuenioDelPedido(#pedidoPublicId)")
-    @Operation(summary = "Cancelar pedido estándar (No pagado)", description = "Da de baja y cancela un pedido que aún no fue transaccionado monetariamente.")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','CAJERO', 'MOZO') or @securityService.esDuenioDelPedido(#pedidoPublicId)")
+    @Operation(summary = "Cancelar pedido estándar (No pagado)", description = "Da de baja y cancela un pedido que aún no fue transaccionado monetariamente. El repartidor no cancela pedidos.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Pedido cancelado con éxito", content = @Content),
             @ApiResponse(responseCode = "400", description = "El pedido no se puede cancelar en su estado actual", content = @Content),
