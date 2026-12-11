@@ -273,9 +273,10 @@ public class PedidoService implements IPedidoService {
         if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
             throw new DatosInvalidoException("El pedido ya se encuentra cancelado", "PedidoEntity");
         }
-        // Un pedido que paga al entregar lo cancelan cajero, gerente o admin, no el repartidor (6C.4)
-        if (esPagaAlEntregar(pedido) && tieneRol("ROLE_REPARTIDOR") && alcancePedidos.tiposPermitidos().isPresent()) {
-            throw new AccessDeniedException("Un pedido que paga al entregar lo cancela el cajero, el gerente o el admin");
+        // El repartidor no cancela pedidos. El endpoint ya lo rechaza; esto cubre a quien además es mozo
+        if (pedido.getTipoPedido() != ETipoPedido.MESA && tieneRol("ROLE_REPARTIDOR")
+                && alcancePedidos.tiposPermitidos().isPresent()) {
+            throw new AccessDeniedException("Un pedido de carpa o sombrilla lo cancela el cajero, el gerente o el admin");
         }
 
         pedido.setEstadoPedido(EEstadoPedido.CANCELADO);

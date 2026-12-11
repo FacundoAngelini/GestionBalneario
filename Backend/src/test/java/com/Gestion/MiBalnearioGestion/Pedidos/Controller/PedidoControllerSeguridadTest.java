@@ -113,6 +113,31 @@ class PedidoControllerSeguridadTest {
         verifyNoInteractions(pedidoService);
     }
 
+    @ParameterizedTest(name = "{0} no puede cancelar un pedido")
+    @ValueSource(strings = {"ROLE_REPARTIDOR", "ROLE_COCINERO", "ROLE_ADMINISTRACION"})
+    void repartidorCocineroYAdministracionNoCancelanPedidos(String rol) {
+        loguearComo(rol);
+        assertThrows(AccessDeniedException.class, () -> controller.cancelarPedido(ID));
+        verifyNoInteractions(pedidoService);
+    }
+
+    @ParameterizedTest(name = "{0} puede cancelar un pedido sin pagar")
+    @ValueSource(strings = {"ROLE_MOZO", "ROLE_CAJERO", "ROLE_GERENTE", "ROLE_ADMIN"})
+    void mozoCajeroGerenteYAdminCancelanPedidosSinPagar(String rol) {
+        loguearComo(rol);
+        assertDoesNotThrow(() -> controller.cancelarPedido(ID));
+        // Verifica: llegó al servicio (que después controla el lugar del pedido)
+        verify(pedidoService).cancelarPedido(ID);
+    }
+
+    @Test
+    void clienteCancelaSuPropioPedido() {
+        loguearComo("ROLE_CLIENTE");
+        when(securityService.esDuenioDelPedido(ID)).thenReturn(true);
+        assertDoesNotThrow(() -> controller.cancelarPedido(ID));
+        verify(pedidoService).cancelarPedido(ID);
+    }
+
     @ParameterizedTest(name = "{0} puede usar cobrar-efectivo")
     @ValueSource(strings = {"ROLE_MOZO", "ROLE_CAJERO", "ROLE_REPARTIDOR", "ROLE_GERENTE", "ROLE_ADMIN"})
     void mozoCajeroRepartidorGerenteYAdminPuedenUsarCobrarEfectivo(String rol) {
