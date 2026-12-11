@@ -5,14 +5,25 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.MercadoPagoException;
 import io.jsonwebtoken.ExpiredJwtException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
  * Errores no previsto: el cliente recibe un mensaje genérico y un id; el detalle
@@ -58,6 +69,53 @@ class GlobalExcepcionHandlerErrorInesperadoTest {
         assertEquals(500, r.getStatusCode().value());
         assertEquals("Ocurrió un error inesperado", r.getBody().getMessage());
         assertNotNull(r.getBody().getIdError());
+    }
+
+    /** Antes daban 400 y una falla del código parecía un dato mal cargado. Pasa por Spring MVC: prueba qué handler elige. */
+    @ParameterizedTest
+    @ValueSource(classes = {NullPointerException.class, IllegalArgumentException.class})
+    void unaFallaDelCodigoDa500ConIdYNo400(Class<? extends RuntimeException> tipo, CapturedOutput log) throws Exception {
+        RuntimeException falla = tipo.getConstructor(String.class).newInstance(DETALLE_INTERNO);
+
+        MockHttpServletResponse respuesta = MockMvcBuilders.standaloneSetup(new ControladorQueFalla(falla))
+                .setControllerAdvice(handler).build()
+                .perform(get("/prueba")).andReturn().getResponse();
+        String cuerpo = respuesta.getContentAsString(StandardCharsets.UTF_8);
+
+        assertEquals(500, respuesta.getStatus());
+        assertTrue(cuerpo.contains("Ocurrió un error inesperado"), cuerpo);
+        assertTrue(cuerpo.contains("idError"), cuerpo);
+        assertFalse(cuerpo.contains("credenciales"), "el mensaje original nunca sale");
+        assertTrue(log.getAll().contains(DETALLE_INTERNO));
+    }
+
+    @Test
+    void unParametroMalFormadoSigueDando400ConSuNombre() throws Exception {
+        // La conversión falla con IllegalArgumentException, pero Spring la envuelve y tiene su propio handler
+        MockHttpServletResponse respuesta = MockMvcBuilders.standaloneSetup(new ControladorQueFalla(null))
+                .setControllerAdvice(handler).build()
+                .perform(get("/prueba/esto-no-es-un-uuid")).andReturn().getResponse();
+
+        assertEquals(400, respuesta.getStatus());
+        assertTrue(respuesta.getContentAsString(StandardCharsets.UTF_8).contains("El parámetro 'id' tiene un valor inválido"));
+    }
+
+    @RestController
+    static class ControladorQueFalla {
+        private final RuntimeException falla;
+
+        ControladorQueFalla(RuntimeException falla) {
+            this.falla = falla;
+        }
+
+        @GetMapping("/prueba")
+        void fallar() {
+            throw falla;
+        }
+
+        @GetMapping("/prueba/{id}")
+        void buscar(@PathVariable("id") UUID id) {
+        }
     }
 
     @Test

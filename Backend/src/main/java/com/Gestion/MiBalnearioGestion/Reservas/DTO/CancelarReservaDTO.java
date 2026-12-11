@@ -19,6 +19,7 @@ public class CancelarReservaDTO {
     private Boolean cancelarCocherasAsociadas;
 
     @Schema(description = "UUID público de la reserva que se desea cancelar", example = "b9f8e7d6-c5b4-a3f2-e1d0-9c8b7a6f5e4d")
+    @NotNull(message = "Falta indicar la reserva a cancelar")
     private UUID publicId;
 
     @Schema(description = "UUID público del cliente asociado a la reserva", example = "123e4567-e89b-12d3-a456-426614174000")

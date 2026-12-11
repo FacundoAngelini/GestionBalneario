@@ -14,7 +14,7 @@ public record ReservaPresencialDTO(
         @NotNull LocalDate fechaInicio,
         @NotNull LocalDate fechaFin,
         @NotNull EModalidad modalidad,
-        @NotEmpty List<UUID> recursosPublicIds,
+        @NotEmpty List<@NotNull(message = "Hay un recurso sin identificar") UUID> recursosPublicIds,
         boolean cobrarAhora,
         // Solo con cobrarAhora: EFECTIVO (con descuento), TARJETA o MERCADO_PAGO (posnet). Vacío = EFECTIVO.
         MetodoPago metodoPago

@@ -7,9 +7,12 @@ import com.Gestion.MiBalnearioGestion.Reservas.Exception.ReservaException;
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaEncontradaException;
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
 import io.jsonwebtoken.JwtException;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -80,7 +83,11 @@ public class GlobalExcepcionHandler {
         return errorInesperado(ex, request);
     }
 
-    /** Toda RuntimeException sin handler propio es un error no previsto: nunca se devuelve su mensaje. */
+    /**
+     * Toda RuntimeException sin handler propio es un error no previsto: nunca se devuelve su mensaje.
+     * Incluye NullPointerException e IllegalArgumentException: son fallas del código. Los datos que faltan o
+     * son inválidos se rechazan antes, en los DTO o con DatosInvalidoException.
+     */
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleRuntime(RuntimeException ex, HttpServletRequest request) {
         return errorInesperado(ex, request);
@@ -94,6 +101,26 @@ public class GlobalExcepcionHandler {
         log.warn("Error {} en {}: {}", estado, request.getRequestURI(), ex.getMessage());
         HttpStatus conocido = HttpStatus.resolve(estado);
         return respuesta(estado, conocido != null ? conocido.getReasonPhrase() : "Solicitud inválida", request);
+    }
+
+    // ---- Dos operaciones sobre los mismos datos: 409 con id; el detalle (Hibernate, SQL) solo en el log ----
+
+    static final String MENSAJE_CONCURRENCIA =
+            "Otra operación está usando estos datos. Esperá unos segundos y volvé a intentarlo";
+
+    /**
+     * Espera de un bloqueo que venció, deadlock o fila que otro modificó. No se guardó nada: se puede reintentar.
+     * Las dos de jakarta.persistence son las mismas fallas cuando el bloqueo se pide con EntityManager.refresh,
+     * que no pasa por la traducción de Spring.
+     */
+    @ExceptionHandler({ConcurrencyFailureException.class, LockTimeoutException.class, PessimisticLockException.class})
+    public ResponseEntity<ErrorResponse> handleConcurrencia(RuntimeException ex, HttpServletRequest request) {
+        String idError = UUID.randomUUID().toString().substring(0, 8);
+        log.warn("Conflicto de concurrencia [{}] en {} {}", idError, request.getMethod(), request.getRequestURI(), ex);
+        ErrorResponse error = new ErrorResponse(409, MENSAJE_CONCURRENCIA);
+        error.setPath(request.getRequestURI());
+        error.setIdError(idError);
+        return ResponseEntity.status(409).body(error);
     }
 
     // ---- Datos de entrada ----
@@ -118,12 +145,6 @@ public class GlobalExcepcionHandler {
     public ResponseEntity<ErrorResponse> handleCuerpoIlegible(HttpMessageNotReadableException ex, HttpServletRequest request) {
         log.warn("Cuerpo ilegible en {}: {}", request.getRequestURI(), ex.getMessage());
         return respuesta(400, "El cuerpo de la solicitud no es válido o tiene un valor que no corresponde", request);
-    }
-
-    @ExceptionHandler({NullPointerException.class, IllegalArgumentException.class})
-    public ResponseEntity<ErrorResponse> handleDatosIncompletos(Exception ex, HttpServletRequest request) {
-        log.warn("Datos inválidos en {}: {}", request.getRequestURI(), ex.getMessage());
-        return respuesta(400, "Los datos enviados son inválidos o están incompletos", request);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

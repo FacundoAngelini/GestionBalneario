@@ -53,6 +53,5 @@ public class RecursoLoteDTO {
 
     @Schema(description = "Lista de precios asociados a este lote de recursos")
     @NotEmpty
-    @Valid
-    private List<PrecioLoteDTO> precios;
+    private List<@NotNull(message = "Hay un precio sin datos") @Valid PrecioLoteDTO> precios;
 }

@@ -8,6 +8,9 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Mappers.PedidoMapper;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +51,7 @@ class PedidoServicePermisosPorLugarTest {
     @Mock private IPedidoRepository pedidoRepository;
     @Mock private PedidoMapper pedidoMapper;
     @Mock private IPagoRepository pagoRepository;
+    @Mock private EntityManager entityManager;
     @Mock private IPagoPedidoGastronomicoService pagoPedidoGastronomicoService;
     @Spy private AlcancePedidos alcancePedidos = new AlcancePedidos();
 
@@ -223,6 +227,25 @@ class PedidoServicePermisosPorLugarTest {
     void elVencimientoAutomaticoSigueCancelandoPedidosOnline() {
         // Sin usuario en el contexto, como corre el scheduler
         verificarQueCancela(pedido(ETipoPedido.CARPA));
+    }
+
+    @Test
+    void elClienteNoCancelaUnPedidoQueSePagoMientrasSeEsperabaElBloqueo() {
+        // El control de permisos ya había cargado el pedido sin pagar: el bloqueo devuelve esa copia
+        loguearComo("ROLE_CLIENTE");
+        PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
+        // Al releerlo aparece el pago que confirmó el webhook
+        doAnswer(inv -> {
+            pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
+            return null;
+        }).when(entityManager).refresh(pedido, LockModeType.PESSIMISTIC_WRITE);
+
+        assertThrows(DatosInvalidoException.class, () -> pedidoService.cancelarPedido(id));
+
+        assertEquals(EEstadoPedido.CONFIRMADO, pedido.getEstadoPedido());
+        verify(pedidoRepository, never()).save(any());
+        verifyNoInteractions(pagoRepository);
     }
 
     // ---------- ayudas ----------
