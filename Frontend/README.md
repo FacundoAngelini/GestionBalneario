@@ -4,7 +4,7 @@ Aplicación web de ArenaDesk en Angular 22 (componentes standalone, rutas con ca
 
 ## Levantar
 
-Requiere Node.js, npm y el backend en `http://localhost:8080`.
+Requiere Node.js 22 (la versión del `Dockerfile`, `node:22-alpine`), npm y el backend en `http://localhost:8080`.
 
 ```bash
 npm install
@@ -12,6 +12,8 @@ npm start
 ```
 
 Abre en `http://localhost:4200`. `proxy.conf.json` manda `/api` al backend. Para probar Mercado Pago hace falta una URL pública `https` (un túnel con ngrok).
+
+La Content Security Policy y las demás cabeceras de seguridad las pone nginx (`nginx.conf`): con `npm start` no existen. Un origen externo nuevo (imágenes, fuentes o scripts) hay que sumarlo ahí y probarlo con Docker.
 
 ## Estructura
 
@@ -32,4 +34,4 @@ npm test
 npm run build
 ```
 
-Los tests usan Vitest. El build queda en `dist/`.
+Los tests usan Vitest: 458 `it` y 15 `it.each` en 88 specs (casos declarados, conteo estático al 11/12/2026). El build queda en `dist/`.
