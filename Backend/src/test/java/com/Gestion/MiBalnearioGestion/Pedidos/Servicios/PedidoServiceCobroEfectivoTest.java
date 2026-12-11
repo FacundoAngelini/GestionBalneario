@@ -94,10 +94,9 @@ class PedidoServiceCobroEfectivoTest {
     @ParameterizedTest
     @EnumSource(value = ETipoPedido.class, names = {"CARPA", "SOMBRILLA"})
     void repartidorCobraEnEfectivoPedidosDeCarpaYSombrilla(ETipoPedido tipo) {
-        // Prepara: usuario REPARTIDOR y un pedido de carpa (y después de sombrilla) que paga al entregar
+        // Prepara: usuario REPARTIDOR y un pedido de carpa (y después de sombrilla)
         loguearComo("ROLE_REPARTIDOR");
         PedidoLugarEntity pedido = pedido(tipo);
-        pedido.setPagaAlEntregar(true);
         prepararCobroExitoso(pedido);
         // Ejecuta: cobra en efectivo
         pedidoService.cobrarEfectivo(id);
@@ -113,6 +112,19 @@ class PedidoServiceCobroEfectivoTest {
         // Ejecuta y verifica: cobrar lanza "acceso denegado" (403) y no se cobra
         assertThrows(AccessDeniedException.class, () -> pedidoService.cobrarEfectivo(id));
         verify(pagoService, never()).registrarCobro(any(), any(), any());
+    }
+
+    @Test
+    void repartidorCobraConPosnetUnaCarpaPeroNoUnaMesa() {
+        loguearComo("ROLE_REPARTIDOR");
+        PedidoLugarEntity carpa = pedido(ETipoPedido.CARPA);
+        prepararCobroExitoso(carpa, MetodoPago.MERCADO_PAGO);
+        pedidoService.cobrarPosnet(id);
+        verify(pagoService).registrarCobro(eq(carpa), any(), eq(MetodoPago.MERCADO_PAGO));
+
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido(ETipoPedido.MESA)));
+        assertThrows(AccessDeniedException.class, () -> pedidoService.cobrarPosnet(id));
+        verifyNoMoreInteractions(pagoService);
     }
 
     /** Todas las combinaciones de rol (cajero, gerente, admin) y tipo de pedido (mesa, carpa, sombrilla). */
@@ -159,12 +171,16 @@ class PedidoServiceCobroEfectivoTest {
 
     /** El repositorio devuelve el pedido y el servicio de pago contesta con un ticket de $900 (10 % de descuento). */
     private void prepararCobroExitoso(PedidoLugarEntity pedido) {
+        prepararCobroExitoso(pedido, MetodoPago.EFECTIVO);
+    }
+
+    private void prepararCobroExitoso(PedidoLugarEntity pedido, MetodoPago metodo) {
         when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
         PagoPedidoLugarEntity pago = PagoPedidoLugarEntity.builder()
-                .metodoPago(MetodoPago.EFECTIVO).descuento(10.0).monto(900.0).build();
+                .metodoPago(metodo).descuento(10.0).monto(900.0).build();
         TicketEntity ticket = TicketEntity.builder()
                 .publicId(UUID.randomUUID()).total(900.0).pagoEntity(pago).build();
-        when(pagoService.registrarCobro(eq(pedido), any(), eq(MetodoPago.EFECTIVO))).thenReturn(ticket);
+        when(pagoService.registrarCobro(eq(pedido), any(), eq(metodo))).thenReturn(ticket);
         when(pedidoMapper.convertToResponseDTO(pedido)).thenReturn(new PedidoResponse());
     }
 }

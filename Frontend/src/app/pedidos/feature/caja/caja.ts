@@ -1,17 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { hoyIso } from '../../../core/utils/fechas';
+import { aIso, desdeIso, hoyIso } from '../../../core/utils/fechas';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import { actualizacionPeriodica } from '../../data-access/actualizacion-periodica';
 import { CobroPedidoService } from '../../data-access/cobro-pedido-service';
+import { CobroPosnet } from '../../data-access/cobro-posnet';
 import { ErroresPedido } from '../../data-access/errores-pedido';
 import {
+  coincideLugar,
   EstadoPedido,
   ETIQUETA_ESTADO_PEDIDO,
   ETIQUETA_TIPO_PEDIDO,
   MAX_MOTIVO_CANCELACION,
+  MetodoCobroPedido,
   MIN_MOTIVO_CANCELACION,
   Pedido,
   PedidoPresencialResponse,
@@ -23,14 +28,17 @@ import { INTERVALO_CAJA_MS } from '../../data-access/pedidos.constants';
 import { CobroEfectivo } from '../../ui/confirmar-cobro-efectivo/confirmar-cobro-efectivo';
 import { TarjetaPedido } from '../../ui/tarjeta-pedido/tarjeta-pedido';
 import { TicketPedidoVista } from '../../ui/ticket-pedido/ticket-pedido';
+import { CierreDelDia } from './cierre-dia/cierre-dia';
 import { NuevoPedidoLlevar } from './nuevo-pedido-llevar/nuevo-pedido-llevar';
 
-type Vista = 'lista' | 'nuevo';
+type Vista = 'lista' | 'nuevo' | 'cierre';
 
-/** Mostrador: ve pedidos de cualquier lugar, cobra, cancela y carga pedidos para llevar. */
+/** Mostrador: ve pedidos de cualquier lugar, cobra, cancela, carga pedidos para llevar y hace el cierre del día. */
 @Component({
   selector: 'app-caja',
-  imports: [RouterLink, TarjetaPedido, TicketPedidoVista, NuevoPedidoLlevar],
+  imports: [RouterLink, TarjetaPedido, TicketPedidoVista, NuevoPedidoLlevar, CierreDelDia, MatDatepickerModule],
+  // Mismo calendario que Pagos y el catálogo
+  providers: [provideNativeDateAdapter(), { provide: MAT_DATE_LOCALE, useValue: 'es-AR' }],
   templateUrl: './caja.html',
   styleUrl: './caja.css',
 })
@@ -40,6 +48,7 @@ export class Caja {
   private readonly errores = inject(ErroresPedido);
   private readonly dialogos = inject(Dialogos);
   private readonly cobroEfectivo = inject(CobroEfectivo);
+  private readonly cobroPosnet = inject(CobroPosnet);
 
   protected readonly estados = Object.entries(ETIQUETA_ESTADO_PEDIDO) as [EstadoPedido, string][];
   protected readonly tipos = Object.entries(ETIQUETA_TIPO_PEDIDO) as [TipoPedido, string][];
@@ -50,6 +59,13 @@ export class Caja {
   protected readonly filtroEstado = signal<EstadoPedido | ''>('');
   protected readonly filtroTipo = signal<TipoPedido | ''>('');
   protected readonly filtroFecha = signal(hoyIso());
+  protected readonly fechaElegida = computed(() => desdeIso(this.filtroFecha()));
+  /** Los pedidos son siempre del día en que se cargan: no hay futuros. */
+  protected readonly fechaMaxima = desdeIso(hoyIso());
+  // En pantallas chicas, el calendario se muestra en un modal (como en el catálogo)
+  protected readonly esMovil =
+    typeof window !== 'undefined' && window.matchMedia?.('(max-width: 40rem)').matches;
+  protected readonly busqueda = signal('');
   protected readonly ticket = signal<TicketPedido | null>(null);
   protected readonly procesando = signal<string | null>(null);
   /** Pedido pagado que se está por cancelar (pide motivo). */
@@ -73,6 +89,7 @@ export class Caja {
     const fecha = this.filtroFecha();
     return (this.pedidos.datos() ?? [])
       .filter((p) => (!estado || p.estadoPedido === estado) && (!tipo || p.tipoPedido === tipo) && (!fecha || p.fechaPedido === fecha))
+      .filter((p) => coincideLugar(p.ubicacion, this.busqueda()))
       .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion));
   });
 
@@ -106,18 +123,28 @@ export class Caja {
     this.pedidos.refrescar();
   }
 
+  protected elegirFecha(fecha: Date | null): void {
+    this.filtroFecha.set(fecha ? aIso(fecha) : '');
+    this.pedidos.refrescar();
+  }
+
+  protected buscar(evento: Event): void {
+    this.busqueda.set((evento.target as HTMLInputElement).value);
+  }
+
   protected limpiarFiltros(): void {
+    this.busqueda.set('');
     this.filtroEstado.set('');
     this.filtroTipo.set('');
     this.filtroFecha.set('');
     this.pedidos.refrescar();
   }
 
-  protected async cobrar(pedido: Pedido): Promise<void> {
+  protected async cobrar(pedido: Pedido, medio: MetodoCobroPedido): Promise<void> {
     if (this.procesando() || !this.puedeCobrar(pedido)) return;
     this.procesando.set(pedido.publicId);
     try {
-      const ticket = await this.cobroEfectivo.cobrar(pedido);
+      const ticket = await (medio === 'EFECTIVO' ? this.cobroEfectivo : this.cobroPosnet).cobrar(pedido);
       if (ticket) this.ticket.set(ticket);
     } finally {
       this.procesando.set(null);
@@ -165,6 +192,8 @@ export class Caja {
     this.ticket.set(respuesta.ticket);
     this.vista.set('lista');
     this.pedidos.refrescar();
+    // El formulario es más largo que la lista: sin subir, el aviso deja la página en blanco y el ticket no se ve
+    window.scrollTo({ top: 0, behavior: 'instant' });
     if (!respuesta.ticket) {
       await this.dialogos.avisar('info', 'Pedido cargado', 'El pedido entró a cocina. Lo cobra el repartidor al entregar.');
     }

@@ -7,12 +7,17 @@ import { Producto } from '../../../productos/data-access/producto-model';
 import { ProductoService } from '../../../productos/data-access/producto-service';
 import { CobroEfectivo } from '../../ui/confirmar-cobro-efectivo/confirmar-cobro-efectivo';
 import { ResumenCuenta, lineasDePedido } from '../../ui/resumen-cuenta/resumen-cuenta';
+import { FiltrosEstado } from '../../ui/filtros-estado/filtros-estado';
 import { SelectorProductos, LineaSeleccion } from '../../ui/selector-productos/selector-productos';
+import { TarjetaPedido } from '../../ui/tarjeta-pedido/tarjeta-pedido';
 import { TicketPedidoVista } from '../../ui/ticket-pedido/ticket-pedido';
 import { CuentaMesaService } from '../../data-access/cuenta-mesa-service';
+import { CobroPosnet } from '../../data-access/cobro-posnet';
 import { ErroresPedido, AccionPedido } from '../../data-access/errores-pedido';
 import {
+  detallesEn,
   EstadoMesa,
+  MetodoCobroPedido,
   Pedido,
   TicketPedido,
 } from '../../data-access/pedido-model';
@@ -22,7 +27,7 @@ import { INTERVALO_COCINA_MS, INTERVALO_MESAS_MS } from '../../data-access/pedid
 
 @Component({
   selector: 'app-mesas',
-  imports: [SelectorProductos, ResumenCuenta, TicketPedidoVista],
+  imports: [SelectorProductos, ResumenCuenta, TicketPedidoVista, TarjetaPedido, FiltrosEstado],
   templateUrl: './mesas.html',
   styleUrl: './mesas.css',
 })
@@ -33,6 +38,7 @@ export class Mesas {
   private readonly errores = inject(ErroresPedido);
   private readonly dialogos = inject(Dialogos);
   private readonly cobroEfectivo = inject(CobroEfectivo);
+  private readonly cobroPosnet = inject(CobroPosnet);
 
   protected readonly formatoPrecio = formatoPrecio;
   protected readonly estadoMesas = actualizacionPeriodica(
@@ -42,6 +48,27 @@ export class Mesas {
   protected readonly pedidosListos = actualizacionPeriodica(
     () => this.pedidosApi.pedidosMesaListos(),
     { intervaloMs: INTERVALO_COCINA_MS },
+  );
+  protected readonly entregados = actualizacionPeriodica(
+    () => this.pedidosApi.entregadosDeHoy(),
+    { intervaloMs: INTERVALO_COCINA_MS },
+  );
+  protected readonly vistaPedidos = signal<'LISTOS' | 'ENTREGADOS'>('LISTOS');
+  /** Solo lo que está en ese estado: la mesa puede tener otros productos en cocina o ya entregados. */
+  private readonly pedidosPorVista = computed(() => ({
+    LISTOS: (this.pedidosListos.datos() ?? []).map((pedido) => ({ pedido, detalles: detallesEn(pedido, 'LISTO') })),
+    // Cajero, gerente y admin reciben también carpas y sombrillas: acá van solo mesas
+    ENTREGADOS: (this.entregados.datos() ?? [])
+      .filter((pedido) => pedido.tipoPedido === 'MESA')
+      .map((pedido) => ({ pedido, detalles: detallesEn(pedido, 'ENTREGADO') })),
+  }));
+  protected readonly opcionesPedidos = computed(() => [
+    { valor: 'LISTOS' as const, etiqueta: 'Listos para llevar', cantidad: this.pedidosPorVista().LISTOS.length },
+    { valor: 'ENTREGADOS' as const, etiqueta: 'Entregados hoy', cantidad: this.pedidosPorVista().ENTREGADOS.length },
+  ]);
+  protected readonly pedidosVisibles = computed(() => this.pedidosPorVista()[this.vistaPedidos()]);
+  protected readonly consultaPedidos = computed(() =>
+    this.vistaPedidos() === 'LISTOS' ? this.pedidosListos : this.entregados,
   );
   protected readonly productos = signal<Producto[]>([]);
   protected readonly cargandoProductos = signal(true);
@@ -74,7 +101,7 @@ export class Mesas {
 
   protected estadoDeMesa(mesa: EstadoMesa): string {
     if (!mesa.cuentaPublicId) return 'Libre';
-    return mesa.cuentaCerrada ? 'Por cobrar' : 'Con cuenta abierta';
+    return mesa.cuentaCerrada ? 'Por cobrar' : 'Cuenta abierta';
   }
 
   protected async seleccionarMesa(mesa: EstadoMesa): Promise<void> {
@@ -201,21 +228,14 @@ export class Mesas {
     }
   }
 
-  protected async cobrar(): Promise<void> {
+  protected async cobrar(medio: MetodoCobroPedido): Promise<void> {
     const cuenta = this.cuentaActual();
     if (!cuenta || !cuenta.cuentaCerrada || this.procesando()) return;
     this.procesando.set('cobrar');
     try {
-      const ticket = await this.cobroEfectivo.cobrar(cuenta);
-      if (ticket) {
-        this.ticket.set(ticket);
-        this.mesaActual.set(null);
-        this.cuentaActual.set(null);
-        this.seleccion.set([]);
-        this.estadoMesas.refrescar();
-      } else {
-        await this.actualizarCuenta();
-      }
+      const ticket = await (medio === 'EFECTIVO' ? this.cobroEfectivo : this.cobroPosnet).cobrar(cuenta);
+      if (ticket) this.mostrarTicket(ticket);
+      else await this.actualizarCuenta();
     } finally {
       this.procesando.set(null);
     }
@@ -228,6 +248,7 @@ export class Mesas {
     try {
       await firstValueFrom(this.pedidosApi.marcarEntregado(pedido.publicId));
       this.pedidosListos.refrescar();
+      this.entregados.refrescar();
     } catch (error) {
       await this.mostrarError(error, 'entregar');
       this.pedidosListos.refrescar();
@@ -238,6 +259,14 @@ export class Mesas {
 
   protected cerrarTicket(): void {
     this.ticket.set(null);
+  }
+
+  private mostrarTicket(ticket: TicketPedido): void {
+    this.ticket.set(ticket);
+    this.mesaActual.set(null);
+    this.cuentaActual.set(null);
+    this.seleccion.set([]);
+    this.estadoMesas.refrescar();
   }
 
   private async actualizarCuenta(): Promise<void> {

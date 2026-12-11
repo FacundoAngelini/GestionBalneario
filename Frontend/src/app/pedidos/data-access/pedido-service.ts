@@ -79,7 +79,12 @@ export class PedidoService {
     return this.http.get<Pedido[]>(`${this.apiUrl}/reparto`);
   }
 
-  /** Pedidos en estado de cocina LISTO, exclusivamente de mesas (filtro del servidor). */
+  /** Pedidos de hoy con algún producto entregado, el más nuevo primero. MOZO ve mesas; REPARTIDOR, carpas y sombrillas. */
+  entregadosDeHoy() {
+    return this.http.get<Pedido[]>(`${this.apiUrl}/entregados`);
+  }
+
+  /** Mesas con algún producto LISTO para llevar (filtro del servidor); puede tener otros en preparación. */
   pedidosMesaListos() {
     return this.http.get<Pedido[]>(`${this.apiUrl}/mesas/pedidos-listos`);
   }

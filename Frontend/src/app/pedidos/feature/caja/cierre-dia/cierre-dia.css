@@ -1,0 +1,99 @@
+.cierre {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.cierre h2,
+.cierre h3,
+.cierre p {
+  margin: 0;
+}
+
+.cierre__cabecera,
+.cierre__controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+/* El calendario no ocupa lugar en el campo: sin esto, la fecha queda más arriba que lo de al lado */
+mat-datepicker {
+  position: absolute;
+}
+
+.ayuda {
+  color: var(--color-texto-suave);
+  font-weight: 400;
+}
+
+.mensaje-error {
+  color: var(--color-error);
+}
+
+.totales,
+.empleados {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.totales {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.totales > div,
+.empleados li {
+  padding: var(--espacio-4);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+}
+
+.totales dt {
+  color: var(--color-texto-suave);
+}
+
+.totales dd {
+  margin: 0;
+}
+
+.totales dd:not(.ayuda) {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.totales > .totales__total {
+  border-color: var(--color-primario);
+  background: var(--color-info-fondo);
+}
+
+.empleados {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+
+.empleados li {
+  display: grid;
+  align-content: start;
+  gap: var(--espacio-2);
+}
+
+.empleados li p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.empleados__nombre strong {
+  font-size: 1.2rem;
+}
+
+.empleados__efectivo strong {
+  font-size: 1.4rem;
+}

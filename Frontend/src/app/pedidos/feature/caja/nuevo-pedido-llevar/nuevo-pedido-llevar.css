@@ -43,6 +43,24 @@
   color: var(--color-texto-sobre-primario);
 }
 
+.resultados {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--espacio-2);
+}
+
+.elegido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+  padding: var(--espacio-3);
+  border: 2px solid var(--color-primario);
+  border-radius: var(--radio);
+  font-size: 1.25rem;
+}
+
 .ayuda {
   color: var(--color-texto-suave);
 }

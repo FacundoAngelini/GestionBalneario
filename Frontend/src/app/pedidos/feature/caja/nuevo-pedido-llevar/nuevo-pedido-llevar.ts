@@ -9,6 +9,7 @@ import { RecursoService } from '../../../../recursos/data-access/recurso-service
 import { Dialogos } from '../../../../shared/mensaje-dialog/dialogos';
 import { ErroresPedido } from '../../../data-access/errores-pedido';
 import {
+  coincideLugar,
   PedidoPresencialRequest,
   PedidoPresencialResponse,
   TipoLugar,
@@ -27,8 +28,10 @@ export type FormaDePago = 'EFECTIVO' | 'MERCADO_PAGO' | 'AL_ENTREGAR';
 const OPCIONES_PAGO: { valor: FormaDePago; titulo: string; ayuda: string }[] = [
   { valor: 'EFECTIVO', titulo: 'Paga ahora en efectivo', ayuda: 'Se cobra en el momento, con el descuento por efectivo, y entra a cocina.' },
   { valor: 'MERCADO_PAGO', titulo: 'Paga ahora con posnet', ayuda: 'Se cobra en el momento con el posnet y entra a cocina.' },
-  { valor: 'AL_ENTREGAR', titulo: 'Paga el repartidor al entregar', ayuda: 'Entra a cocina sin cobrar; el cobro lo hace quien reparte.' },
+  { valor: 'AL_ENTREGAR', titulo: 'Paga el repartidor al entregar', ayuda: 'Entra a cocina sin cobrar; lo cobra quien reparte, en efectivo o con posnet.' },
 ];
+
+const MAX_RESULTADOS = 8;
 
 /** Formulario del cajero para cargar un pedido para llevar a una carpa o sombrilla. */
 @Component({
@@ -53,6 +56,19 @@ export class NuevoPedidoLlevar {
   protected readonly cargandoRecursos = signal(true);
   protected readonly errorRecursos = signal(false);
   protected readonly recursoId = signal('');
+  protected readonly busqueda = signal('');
+  protected readonly recursoElegido = computed(() => this.recursos().find((r) => r.publicId === this.recursoId()));
+  /** Con un número solo se busca por número: primero el exacto. Sin escribir nada no se lista nada. */
+  private readonly encontrados = computed(() => {
+    const texto = this.busqueda().trim();
+    if (!texto) return [];
+    const soloNumero = /^\d+$/.test(texto);
+    return this.recursos()
+      .filter((r) => (soloNumero ? String(r.numero).startsWith(texto) : coincideLugar(this.etiquetaRecurso(r), texto)))
+      .sort((a, b) => a.numero - b.numero);
+  });
+  protected readonly resultados = computed(() => this.encontrados().slice(0, MAX_RESULTADOS));
+  protected readonly masResultados = computed(() => this.encontrados().length - this.resultados().length);
   protected readonly productos = signal<Producto[]>([]);
   protected readonly cargandoProductos = signal(true);
   protected readonly errorProductos = signal(false);
@@ -89,17 +105,30 @@ export class NuevoPedidoLlevar {
   protected elegirTipo(tipo: TipoLugar): void {
     if (this.procesando() || tipo === this.tipo()) return;
     this.tipo.set(tipo);
-    this.recursoId.set('');
+    this.quitarRecurso();
     this.cargarRecursos();
   }
 
-  protected elegirRecurso(evento: Event): void {
-    this.recursoId.set((evento.target as HTMLSelectElement).value);
+  protected buscar(evento: Event): void {
+    this.busqueda.set((evento.target as HTMLInputElement).value);
+  }
+
+  protected elegirUnico(evento: Event): void {
+    evento.preventDefault();
+    const [primero] = this.resultados();
+    if (primero && (this.resultados().length === 1 || String(primero.numero) === this.busqueda().trim())) {
+      this.recursoId.set(primero.publicId);
+    }
+  }
+
+  protected quitarRecurso(): void {
+    this.recursoId.set('');
+    this.busqueda.set('');
   }
 
   protected async crear(): Promise<void> {
     if (!this.puedeCrear()) return;
-    const recurso = this.recursos().find((r) => r.publicId === this.recursoId());
+    const recurso = this.recursoElegido();
     const lugar = recurso ? this.etiquetaRecurso(recurso) : 'el lugar elegido';
     const pago = OPCIONES_PAGO.find((o) => o.valor === this.forma())?.titulo.toLowerCase();
     if (!(await this.dialogos.confirmar('Cargar pedido', `${lugar}: ${pago}. ¿Querés cargar el pedido?`))) return;
@@ -108,7 +137,7 @@ export class NuevoPedidoLlevar {
     try {
       const respuesta = await firstValueFrom(this.pedidosApi.crearPresencial(this.armarPedido()));
       this.seleccion.set([]);
-      this.recursoId.set('');
+      this.quitarRecurso();
       this.creado.emit(respuesta);
     } catch (error) {
       if (!(error instanceof HttpErrorResponse)) throw error;

@@ -27,6 +27,21 @@ public interface IPedidoRepository extends JpaRepository<PedidoEntity, Long>, Jp
     // Pedidos de un cliente, del más nuevo al más viejo (GET /pedidos/mios)
     List<PedidoEntity> findByCliente_PublicIdOrderByFechaCreacionDesc(UUID clientePublicId);
 
+    // Cuentas de mesa en un estado dado, con su mesa cargada (GET /pedidos/mesas)
+    @EntityGraph(attributePaths = "pedido")
+    List<PedidoLugarEntity> findByTipoPedidoAndEstadoPedidoOrderByFechaCreacionDesc(
+            ETipoPedido tipoPedido, EEstadoPedido estadoPedido);
+
+    // Pedidos de un tipo en alguno de esos estados de cocina, con sus productos (GET /pedidos/mesas/pedidos-listos)
+    @EntityGraph(attributePaths = {"detallePedidos", "detallePedidos.producto"})
+    List<PedidoEntity> findByTipoPedidoAndEstadoCocinaInAndEstadoPedidoNotOrderByFechaCreacionAsc(
+            ETipoPedido tipoPedido, List<EEstadoCocina> estadosCocina, EEstadoPedido estadoExcluido);
+
+    // Pedidos de un día, con sus productos, del más nuevo al más viejo (GET /pedidos/entregados)
+    @EntityGraph(attributePaths = {"detallePedidos", "detallePedidos.producto"})
+    List<PedidoEntity> findByFechaPedidoAndEstadoPedidoNotOrderByFechaCreacionDesc(
+            LocalDate fechaPedido, EEstadoPedido estadoExcluido);
+
     // Lee y bloquea la fila del pedido hasta el fin de la transacción
     // Usarlo como primera lectura del pedido en la transacción: si ya estaba cargado, se devuelve la copia en memoria.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

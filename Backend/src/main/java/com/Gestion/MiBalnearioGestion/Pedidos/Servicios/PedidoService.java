@@ -151,9 +151,23 @@ public class PedidoService implements IPedidoService {
                         PedidoSpecification.fechaIgual(fecha)
                 );
 
-        return pedidoRepository.findAll(spec).stream()
+        List<PedidoResponse> pedidos = pedidoRepository.findAll(spec).stream()
                 .map(pedidoMapper::convertToResponseDTO)
                 .toList();
+        return conCobro(pedidos);
+    }
+
+    /** Agrega a los pedidos pagados cómo se cobraron, con una sola consulta para toda la lista. */
+    private List<PedidoResponse> conCobro(List<PedidoResponse> pedidos) {
+        List<UUID> pagados = pedidos.stream()
+                .filter(p -> p.getEstadoPedido() == EEstadoPedido.CONFIRMADO)
+                .map(PedidoResponse::getPublicId)
+                .toList();
+        if (pagados.isEmpty()) return pedidos;
+        Map<UUID, CobroPedidoDTO> cobros = new HashMap<>();
+        pagoRepository.cobrosDePedidos(pagados).forEach(c -> cobros.put(c.pedidoPublicId(), c));
+        pedidos.forEach(p -> p.setCobro(cobros.get(p.getPublicId())));
+        return pedidos;
     }
 
 
@@ -234,12 +248,11 @@ public class PedidoService implements IPedidoService {
             throw new ConflictoEstadoException("La cuenta de la mesa está cerrada. No se pueden añadir productos.");
         }
 
+        // Solo el producto nuevo pasa por cocina: los demás conservan su estado
+        pedido.fijarEstadoDeLineasViejas();
         DetallePedidoEntity detalle = detallePedidoService.crearDetallePedido(request, pedido);
         pedido.getDetallePedidos().add(detalle);
-        // Un producto nuevo en una mesa ya lista o entregada tiene que volver a pasar por cocina
-        if (pedido.getEstadoCocina() == EEstadoCocina.LISTO || pedido.getEstadoCocina() == EEstadoCocina.ENTREGADO) {
-            pedido.setEstadoCocina(EEstadoCocina.PENDIENTE);
-        }
+        pedido.recalcularEstadoCocina();
         pedidoRepository.save(pedido);
 
         return detallePedidoMapper.convertToResponseDTO(detalle);
@@ -456,7 +469,7 @@ public class PedidoService implements IPedidoService {
 
         if (pagaAlEntregar && dto.getMetodoPago() != null) {
             throw new DatosInvalidoException(
-                    "Un pedido que paga al entregar no lleva medio de pago: lo cobra el repartidor en efectivo", "PedidoEntity");
+                    "Un pedido que paga al entregar no lleva medio de pago: lo elige el repartidor al cobrar", "PedidoEntity");
         }
         // Set.of no admite contains(null): se chequea antes
         if (!pagaAlEntregar && (dto.getMetodoPago() == null || !MEDIOS_COBRO_PRESENCIAL.contains(dto.getMetodoPago()))) {
@@ -509,7 +522,7 @@ public class PedidoService implements IPedidoService {
                 .sum();
     }
 
-    // Para pasar a un estado, el pedido tiene que estar en el anterior
+    // Para pasar a un estado, el producto tiene que estar en el anterior
     private static final Map<EEstadoCocina, EEstadoCocina> PASO_PREVIO = Map.of(
             EEstadoCocina.PREPARANDO, EEstadoCocina.PENDIENTE,
             EEstadoCocina.LISTO, EEstadoCocina.PREPARANDO,
@@ -537,21 +550,43 @@ public class PedidoService implements IPedidoService {
             throw new ConflictoEstadoException("Primero hay que cobrar el pedido (cobrar-efectivo) y después marcarlo entregado.");
         }
 
-        EEstadoCocina actual = pedido.getEstadoCocina() == null ? EEstadoCocina.PENDIENTE : pedido.getEstadoCocina();
-        if (actual != PASO_PREVIO.get(nuevo)) {
+        // Avanzan solo los productos que están en el paso anterior; el resto queda como está
+        EEstadoCocina previo = PASO_PREVIO.get(nuevo);
+        if (!pedido.tieneProductosEn(previo)) {
+            EEstadoCocina actual = pedido.getEstadoCocina() == null ? EEstadoCocina.PENDIENTE : pedido.getEstadoCocina();
             throw new ConflictoEstadoException(
                     "El pedido está en '" + actual + "' y no puede pasar a '" + nuevo + "'.");
         }
-
-        pedido.setEstadoCocina(nuevo);
+        pedido.fijarEstadoDeLineasViejas();
+        pedido.getDetallePedidos().stream()
+                .filter(d -> d.getEstadoCocina() == previo)
+                .forEach(d -> d.setEstadoCocina(nuevo));
+        pedido.recalcularEstadoCocina();
         return pedidoMapper.convertToResponseDTO(pedidoRepository.save(pedido));
+    }
+
+    // El pedido vale lo que su producto más atrasado: en estos estados queda algo por preparar o llevar
+    private static final List<EEstadoCocina> SIN_TERMINAR_DE_ENTREGAR =
+            List.of(EEstadoCocina.PENDIENTE, EEstadoCocina.PREPARANDO, EEstadoCocina.LISTO);
+
+    /** Mozo: sus mesas. Repartidor: carpas y sombrillas. Cajero, gerente y admin: todo. */
+    @Transactional(readOnly = true)
+    @Override
+    public List<PedidoResponse> listarEntregadosDeHoy() {
+        Optional<Set<ETipoPedido>> permitidos = alcancePedidos.tiposPermitidos();
+        return pedidoRepository.findByFechaPedidoAndEstadoPedidoNotOrderByFechaCreacionDesc(
+                        LocalDate.now(), EEstadoPedido.CANCELADO).stream()
+                .filter(p -> permitidos.isEmpty() || permitidos.get().contains(p.getTipoPedido()))
+                .filter(p -> p.tieneProductosEn(EEstadoCocina.ENTREGADO))
+                .map(pedidoMapper::convertToResponseDTO)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     @Override
     public List<PedidoResponse> listarCocina() {
         return pedidoRepository.findByEstadoCocinaInAndEstadoPedidoNotOrderByFechaCreacionAsc(
-                        List.of(EEstadoCocina.PENDIENTE, EEstadoCocina.PREPARANDO, EEstadoCocina.LISTO),
+                        SIN_TERMINAR_DE_ENTREGAR,
                         EEstadoPedido.CANCELADO).stream()
                 .filter(p -> p.getEstadoPedido() == EEstadoPedido.CONFIRMADO || entraACocinaSinPagar(p))
                 .filter(p -> p.getTipoPedido() != ETipoPedido.MESA
@@ -564,9 +599,10 @@ public class PedidoService implements IPedidoService {
     @Transactional(readOnly = true)
     @Override
     public List<PedidoResponse> listarPedidosMesaListos() {
-        return pedidoRepository.findByTipoPedidoAndEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
-                        ETipoPedido.MESA, EEstadoCocina.LISTO, EEstadoPedido.CANCELADO).stream()
-                .filter(p -> p.getDetallePedidos() != null && !p.getDetallePedidos().isEmpty())
+        // Una mesa puede tener algo listo aunque otro producto siga en preparación
+        return pedidoRepository.findByTipoPedidoAndEstadoCocinaInAndEstadoPedidoNotOrderByFechaCreacionAsc(
+                        ETipoPedido.MESA, SIN_TERMINAR_DE_ENTREGAR, EEstadoPedido.CANCELADO).stream()
+                .filter(p -> p.tieneProductosEn(EEstadoCocina.LISTO))
                 .map(pedidoMapper::convertToResponseDTO)
                 .toList();
     }
@@ -721,14 +757,23 @@ public class PedidoService implements IPedidoService {
     @Transactional
     @Override
     public TicketPedidoDTO cobrarEfectivo(UUID pedidoPublicId) {
+        return cobrar(pedidoPublicId, MetodoPago.EFECTIVO);
+    }
+
+    @Transactional
+    @Override
+    public TicketPedidoDTO cobrarPosnet(UUID pedidoPublicId) {
+        return cobrar(pedidoPublicId, MetodoPago.MERCADO_PAGO);
+    }
+
+    private TicketPedidoDTO cobrar(UUID pedidoPublicId, MetodoPago metodoPago) {
         PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
 
         // Mozo: solo mesas. Repartidor: solo carpas y sombrillas
         alcancePedidos.verificar(pedido);
-        verificarCobroDelRepartidor(pedido);
 
-        TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, empleadoLogueado(), MetodoPago.EFECTIVO);
+        TicketEntity ticket = pagoPedidoGastronomicoService.registrarCobro(pedido, empleadoLogueado(), metodoPago);
         return armarTicket(ticket, pedido);
     }
 
@@ -738,15 +783,7 @@ public class PedidoService implements IPedidoService {
         PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", pedidoPublicId.toString()));
         alcancePedidos.verificar(pedido);
-        verificarCobroDelRepartidor(pedido);
         return pagoPedidoGastronomicoService.cotizarEfectivo(pedido);
-    }
-
-    /** El repartidor solo cobra en la entrega los pedidos que pagan al entregar; el resto lo cobra caja o MP. */
-    private void verificarCobroDelRepartidor(PedidoEntity pedido) {
-        if (tieneRol("ROLE_REPARTIDOR") && alcancePedidos.tiposPermitidos().isPresent() && !esPagaAlEntregar(pedido)) {
-            throw new AccessDeniedException("El repartidor solo cobra los pedidos que pagan al entregar");
-        }
     }
 
     @Transactional(readOnly = true)
@@ -811,7 +848,7 @@ public class PedidoService implements IPedidoService {
                 .map(d -> TicketPedidoDTO.Linea.builder()
                         .producto(d.getProducto() == null ? null : d.getProducto().getNombre())
                         .cantidad(d.getCantidad())
-                        .precioUnitario(d.getCantidad() == 0 ? 0 : d.getPrecio() / d.getCantidad())
+                        .precioUnitario(d.precioUnitario())
                         .subtotal(d.getPrecio())
                         .build())
                 .toList();

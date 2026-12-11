@@ -73,7 +73,7 @@ public class PedidoController {
     @Operation(summary = "Pedido para llevar a una carpa o sombrilla",
             description = "Pedido cargado en el mostrador para llevar a una carpa o sombrilla. Lo cargan cajero, gerente o admin (el repartidor no). El empleado que lo carga sale del token. "
                     + "Paga ahora: metodoPago EFECTIVO (con el descuento configurado) o MERCADO_PAGO (posnet); queda CONFIRMADO, entra a cocina y devuelve el ticket. "
-                    + "Paga al entregar (pagaAlEntregar = true, sin metodoPago): queda PENDIENTE_PAGO, entra a cocina igual, no vence y lo cobra el repartidor con cobrar-efectivo antes de marcarlo entregado; ticket null.")
+                    + "Paga al entregar (pagaAlEntregar = true, sin metodoPago): queda PENDIENTE_PAGO, entra a cocina igual, no vence y lo cobra el repartidor con cobrar-efectivo o cobrar-posnet antes de marcarlo entregado; ticket null.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Pedido creado. Devuelve el pedido y, si pagó, el ticket."),
             @ApiResponse(responseCode = "400", description = "Sin productos, medio de pago inválido o medio de pago en un pedido que paga al entregar", content = @Content),
@@ -197,6 +197,13 @@ public class PedidoController {
     @Operation(summary = "Pedidos de la cocina", description = "Pedidos pendientes, en preparación o listos, del más viejo al más nuevo.")
     public ResponseEntity<List<PedidoResponse>> listarCocina() {
         return ResponseEntity.ok(pedidoService.listarCocina());
+    }
+
+    @GetMapping("/entregados")
+    @PreAuthorize("hasAnyRole('MOZO','REPARTIDOR','CAJERO','GERENTE','ADMIN')")
+    @Operation(summary = "Entregados de hoy", description = "Pedidos de hoy con al menos un producto entregado, del más nuevo al más viejo. El mozo ve mesas; el repartidor, carpas y sombrillas.")
+    public ResponseEntity<List<PedidoResponse>> listarEntregadosDeHoy() {
+        return ResponseEntity.ok(pedidoService.listarEntregadosDeHoy());
     }
 
     @GetMapping("/reparto")
@@ -347,6 +354,21 @@ public class PedidoController {
     })
     public ResponseEntity<TicketPedidoDTO> cobrarEfectivo(@PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cobrarEfectivo(pedidoPublicId));
+    }
+
+    @PostMapping("/{pedidoPublicId}/cobrar-posnet")
+    @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
+    @Operation(summary = "Cobrar un pedido con posnet",
+            description = "Registra que se cobró con el posnet de Mercado Pago (sin integración), por el total sin descuento, y devuelve el ticket. "
+                    + "Mismo alcance y validaciones que cobrar-efectivo: el mozo, mesas con la cuenta cerrada; el repartidor, carpas y sombrillas.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
+            @ApiResponse(responseCode = "403", description = "Acceso denegado o pedido de un tipo que el rol no opera", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
+            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado, cancelado o es una mesa con la cuenta abierta", content = @Content)
+    })
+    public ResponseEntity<TicketPedidoDTO> cobrarPosnet(@PathVariable UUID pedidoPublicId) {
+        return ResponseEntity.ok(pedidoService.cobrarPosnet(pedidoPublicId));
     }
 
     @GetMapping("/{pedidoPublicId}/ticket")

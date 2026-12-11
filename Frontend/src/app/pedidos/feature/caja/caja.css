@@ -45,25 +45,19 @@
   align-items: end;
 }
 
+/* El calendario no ocupa lugar en el campo: sin esto, la fecha queda más arriba que lo de al lado */
+mat-datepicker {
+  position: absolute;
+}
+
 .lista {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: var(--espacio-4);
 }
 
-.acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2);
-  margin-top: var(--espacio-3);
-}
-
-.acciones .btn {
-  flex: 1 1 10rem;
-  min-height: 3rem;
-}
-
-.btn--grande {
-  font-size: 1.1rem;
+/* Botón que ocupa toda la fila de botones de la tarjeta */
+.ancho {
+  grid-column: 1 / -1;
 }
 
 .ticket-resultado {
@@ -75,9 +69,26 @@
   color: var(--color-error);
 }
 
+.motivo {
+  padding: 0 var(--espacio-4) var(--espacio-4);
+}
+
+.motivo textarea {
+  min-height: 5rem;
+  padding-block: var(--espacio-2);
+  resize: none;
+}
+
 @media print {
   .encabezado,
   .pestanias {
+    display: none;
+  }
+}
+
+/* Con un ticket abierto se imprime solo el ticket */
+@media print {
+  .pantalla-caja:has(> .ticket-resultado) > :not(.ticket-resultado) {
     display: none;
   }
 }

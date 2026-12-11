@@ -3,6 +3,7 @@ package com.Gestion.MiBalnearioGestion.Pedidos.Servicios;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoEstadoException;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
@@ -108,6 +109,21 @@ class DetallePedidoServiceTest {
         // Verifica: se borró de la base (falsa) y salió del pedido
         verify(detallePedidoRepository).delete(linea);
         assertFalse(mesa.getDetallePedidos().contains(linea));
+    }
+
+    @Test
+    void alQuitarElProductoPendienteElPedidoNoQuedaTrabadoEnCocina() {
+        // Prepara: una mesa con un producto ya entregado y otro pendiente, que es el que se quita
+        loguearComo("ROLE_MOZO");
+        PedidoLugarEntity mesa = pedido(ETipoPedido.MESA, EEstadoPedido.PENDIENTE_PAGO);
+        mesa.setEstadoCocina(EEstadoCocina.PENDIENTE);
+        mesa.getDetallePedidos().add(DetallePedidoEntity.builder()
+                .cantidad(1).precio(1000.0).pedido(mesa).estadoCocina(EEstadoCocina.ENTREGADO).build());
+        lineaDe(mesa).setEstadoCocina(EEstadoCocina.PENDIENTE);
+        // Ejecuta: quita el pendiente
+        detallePedidoService.eliminarDetalle(idLinea);
+        // Verifica: el pedido vuelve a figurar entregado
+        assertEquals(EEstadoCocina.ENTREGADO, mesa.getEstadoCocina());
     }
 
     @Test

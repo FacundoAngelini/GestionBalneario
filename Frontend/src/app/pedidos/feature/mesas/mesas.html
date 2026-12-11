@@ -41,7 +41,9 @@
               <button type="button" class="btn btn--secundario"
                       [disabled]="procesando()" (click)="reabrirCuenta()">Reabrir</button>
               <button type="button" class="btn btn--primary"
-                      [disabled]="procesando()" (click)="cobrar()">Cobrar en efectivo</button>
+                      [disabled]="procesando()" (click)="cobrar('EFECTIVO')">Cobrar en efectivo</button>
+              <button type="button" class="btn btn--primary"
+                      [disabled]="procesando()" (click)="cobrar('MERCADO_PAGO')">Cobrar con Mercado Pago (posnet)</button>
             </div>
           }
         </div>
@@ -89,13 +91,13 @@
       @if (estadoMesas.datos(); as mesas) {
         <div class="leyenda" aria-label="Estados de mesa">
           <span><i class="punto punto--libre"></i>Libre</span>
-          <span><i class="punto punto--abierta"></i>Con cuenta abierta</span>
+          <span><i class="punto punto--abierta"></i>Cuenta abierta</span>
           <span><i class="punto punto--cerrada"></i>Por cobrar</span>
         </div>
         <div class="grilla-mesas">
           @for (mesa of mesas; track mesa.mesaPublicId) {
             <button type="button"
-                    class="tarjeta-mesa"
+                    class="btn tarjeta-mesa"
                     [class.tarjeta-mesa--libre]="!mesa.cuentaPublicId"
                     [class.tarjeta-mesa--abierta]="mesa.cuentaPublicId && !mesa.cuentaCerrada"
                     [class.tarjeta-mesa--cerrada]="mesa.cuentaPublicId && mesa.cuentaCerrada"
@@ -117,34 +119,32 @@
 
   <section class="pedidos-listos" aria-labelledby="titulo-listos">
     <div class="seccion-cabecera">
-      <h2 id="titulo-listos">Pedidos de mesa listos</h2>
-      @if (pedidosListos.cargando()) { <span role="status">Actualizando…</span> }
+      <h2 id="titulo-listos">Pedidos de mesa</h2>
+      @if (consultaPedidos().cargando()) { <span role="status">Actualizando…</span> }
     </div>
-    @if (pedidosListos.error()) {
-      <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos listos. Se volverá a intentar automáticamente.</p>
+    <app-filtros-estado [opciones]="opcionesPedidos()" [(valor)]="vistaPedidos" etiqueta="Pedidos de mesa" />
+    @if (consultaPedidos().error()) {
+      <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
     }
-    @if (pedidosListos.datos(); as listos) {
+    @if (consultaPedidos().datos() !== null) {
       <div class="lista-listos">
-        @for (pedido of listos; track pedido.publicId) {
-          <article class="pedido-listo card">
-            <div>
-              <h3>{{ pedido.ubicacion ?? 'Mesa' }}</h3>
-              <ul>
-                @for (detalle of pedido.detalles; track detalle.publicId) {
-                  <li>{{ detalle.cantidad }} × {{ detalle.producto.nombre }}</li>
-                }
-              </ul>
-            </div>
-            <button type="button" class="btn btn--primary"
-                    [disabled]="procesando() !== null"
-                    (click)="marcarEntregado(pedido)">Marcar entregado</button>
-          </article>
+        @for (item of pedidosVisibles(); track item.pedido.publicId) {
+          @if (vistaPedidos() === 'LISTOS') {
+            <app-tarjeta-pedido [pedido]="item.pedido" [detalles]="item.detalles" estado="Listo para llevar" tono="exito"
+                                [mostrarImporte]="false" [procesando]="procesando() === item.pedido.publicId">
+              <button acciones type="button" class="btn btn--primary" [disabled]="procesando() !== null"
+                      (click)="marcarEntregado(item.pedido)">Marcar entregado</button>
+            </app-tarjeta-pedido>
+          } @else {
+            <app-tarjeta-pedido [pedido]="item.pedido" [detalles]="item.detalles" estado="Entregado" tono="neutro"
+                                [mostrarImporte]="false" />
+          }
         } @empty {
-          <p class="card">No hay pedidos de mesa listos para entregar.</p>
+          <p>{{ vistaPedidos() === 'LISTOS' ? 'No hay pedidos listos para llevar.' : 'Todavía no se entregaron pedidos hoy.' }}</p>
         }
       </div>
-    } @else if (pedidosListos.cargando()) {
-      <p role="status">Cargando pedidos listos…</p>
+    } @else if (consultaPedidos().cargando()) {
+      <p role="status">Cargando pedidos…</p>
     }
   </section>
 </section>

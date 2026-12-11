@@ -51,6 +51,23 @@ describe('NuevoPedidoLlevar', () => {
     expect(JSON.stringify(request)).not.toMatch(/total|precio|descuento/i);
   });
 
+  it('busca por número o pasillo, con pocos resultados y el número exacto primero', () => {
+    const c = preparar();
+    c.recursos.set(
+      Array.from({ length: 30 }, (_, i) => ({ publicId: `c${i + 1}`, tipo: 'CARPA', numero: i + 1, pasillo: (i % 3) + 1 })),
+    );
+    const numeros = () => c.resultados().map((r: { numero: number }) => r.numero);
+    expect(numeros()).toEqual([]);
+    c.busqueda.set('2');
+    expect(numeros()).toEqual([2, 20, 21, 22, 23, 24, 25, 26]);
+    expect(c.masResultados()).toBe(3);
+    c.busqueda.set('pasillo 3');
+    expect(numeros()).toEqual([3, 6, 9, 12, 15, 18, 21, 24]);
+    c.busqueda.set('2');
+    c.elegirUnico(new Event('keydown'));
+    expect(c.recursoId()).toBe('c2');
+  });
+
   it('no crea sin lugar, sin productos o si se rechaza la confirmación', async () => {
     const c = preparar();
     confirmar.mockResolvedValue(false);

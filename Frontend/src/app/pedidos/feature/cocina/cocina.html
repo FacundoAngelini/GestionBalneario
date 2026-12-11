@@ -2,38 +2,48 @@
   <header class="encabezado">
     <div>
       <h1>Cocina</h1>
-      <p>Del pedido más antiguo al más nuevo. Se actualiza sola.</p>
+      <p>Se actualiza sola.</p>
     </div>
     @if (pedidos.cargando()) { <span role="status">Actualizando…</span> }
   </header>
+
+  <app-filtros-estado [opciones]="filtros()" [(valor)]="filtro" />
 
   @if (pedidos.error()) {
     <p class="mensaje-error" role="alert">No se pudieron cargar los pedidos. Se volverá a intentar automáticamente.</p>
   }
 
-  @if (pedidos.datos(); as lista) {
-    @if (lista.length === 0) {
-      <p class="vacio">No hay pedidos en cocina.</p>
+  @if (pedidos.datos() !== null) {
+    @if (visibles().length === 0) {
+      <p class="vacio">
+        @switch (filtro()) {
+          @case ('PENDIENTES') { No hay pedidos pendientes. }
+          @case ('LISTOS') { No hay pedidos esperando que los lleven. }
+        }
+      </p>
     } @else {
       <ul class="pedidos">
-        @for (pedido of lista; track pedido.publicId) {
-          <li class="pedido" [class.pedido--procesando]="procesando() === pedido.publicId">
+        @for (tarjeta of visibles(); track tarjeta.clave) {
+          <li class="pedido pedido--{{ tarjeta.estado.toLowerCase() }}"
+              [class.pedido--procesando]="procesando() === tarjeta.pedido.publicId">
             <div class="pedido__cabecera">
-              <h2>{{ pedido.ubicacion }}</h2>
-              <span class="pedido__estado {{ clase[estado(pedido)] }}">{{ etiqueta[estado(pedido)] }}</span>
+              <h2>{{ tarjeta.pedido.ubicacion }}</h2>
+              <span class="pedido__estado">{{ etiqueta[tarjeta.estado] }}</span>
             </div>
-            <p class="pedido__tiempo">{{ hora(pedido) }} · {{ antiguedad(pedido) }}</p>
             <ul class="productos">
-              @for (detalle of pedido.detalles; track detalle.publicId) {
-                <li><strong>{{ detalle.cantidad }} ×</strong> {{ detalle.producto.nombre }}</li>
+              @for (detalle of tarjeta.detalles; track detalle.publicId) {
+                <li><strong>{{ detalle.cantidad }}×</strong> <span>{{ detalle.producto.nombre }}</span></li>
               }
             </ul>
-            @if (estado(pedido) === 'PENDIENTE') {
+            <p class="pedido__tiempo">
+              {{ horaDe(tarjeta.desde) }} · {{ antiguedad(tarjeta) }}
+            </p>
+            @if (tarjeta.estado === 'PENDIENTE') {
               <button type="button" class="btn btn--primary btn--grande"
-                      [disabled]="procesando() !== null" (click)="preparando(pedido)">Empezar a preparar</button>
-            } @else if (estado(pedido) === 'PREPARANDO') {
+                      [disabled]="procesando() !== null" (click)="preparando(tarjeta.pedido)">Empezar a preparar</button>
+            } @else if (tarjeta.estado === 'PREPARANDO') {
               <button type="button" class="btn btn--primary btn--grande"
-                      [disabled]="procesando() !== null" (click)="listo(pedido)">Marcar listo</button>
+                      [disabled]="procesando() !== null" (click)="listo(tarjeta.pedido)">Marcar listo</button>
             }
           </li>
         }

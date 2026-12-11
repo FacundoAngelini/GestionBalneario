@@ -10,6 +10,7 @@
 .seccion-cabecera,
 .cuenta__acciones {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--espacio-3);
@@ -29,12 +30,15 @@
   display: grid;
   place-content: center;
   gap: var(--espacio-1);
-  min-height: 6rem;
+  min-height: 6.5rem;
   padding: var(--espacio-2);
-  border: 2px solid var(--color-borde-campo);
+  border: 2px solid transparent;
   border-radius: var(--radio);
   background: var(--color-superficie);
   color: var(--color-texto);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -50,19 +54,25 @@
 }
 
 .tarjeta-mesa--libre {
-  border-color: var(--color-exito, #438a56);
+  border-color: var(--color-borde-campo);
+  color: var(--color-texto-suave);
 }
 
 .tarjeta-mesa--abierta {
-  border-color: var(--color-primario);
+  border-color: var(--color-info);
+  background: var(--color-info-fondo);
+  color: var(--color-info);
 }
 
 .tarjeta-mesa--cerrada {
-  border-color: var(--color-advertencia, #b97818);
+  border-color: var(--color-advertencia);
+  background: var(--color-advertencia-fondo);
+  color: var(--color-advertencia);
 }
 
 .tarjeta-mesa__numero {
-  font-size: 1.5rem;
+  font-size: 2.25rem;
+  line-height: 1.1;
 }
 
 .leyenda {
@@ -85,15 +95,16 @@
 }
 
 .punto--libre {
-  background: var(--color-exito, #438a56);
+  border: 2px solid var(--color-borde-campo);
+  background: var(--color-superficie);
 }
 
 .punto--abierta {
-  background: var(--color-primario);
+  background: var(--color-info);
 }
 
 .punto--cerrada {
-  background: var(--color-advertencia, #b97818);
+  background: var(--color-advertencia);
 }
 
 .cuenta,
@@ -104,8 +115,7 @@
 }
 
 .cuenta__cabecera h2,
-.cuenta__cabecera p,
-.pedido-listo h3 {
+.cuenta__cabecera p {
   margin: 0;
 }
 
@@ -114,7 +124,7 @@
 }
 
 .estado-cuenta--abierta {
-  color: var(--color-primario);
+  color: var(--color-info);
 }
 
 .estado-cuenta--cerrada {
@@ -127,19 +137,7 @@
 }
 
 .lista-listos {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-}
-
-.pedido-listo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-3);
-}
-
-.pedido-listo ul {
-  margin-block: var(--espacio-2) 0;
-  padding-left: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
 }
 
 .ticket-resultado {
@@ -153,8 +151,7 @@
 
 @media (max-width: 38rem) {
   .encabezado,
-  .cuenta__cabecera,
-  .pedido-listo {
+  .cuenta__cabecera {
     align-items: stretch;
     flex-direction: column;
   }
@@ -166,5 +163,12 @@
 
   .tarjeta-mesa {
     min-height: 5.25rem;
+  }
+}
+
+/* Con un ticket abierto se imprime solo el ticket */
+@media print {
+  .pantalla-pedidos:has(> .ticket-resultado) > :not(.ticket-resultado) {
+    display: none;
   }
 }

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { environment } from '../../core/environments/environment';
-import { CotizacionEfectivo, MetodoCobroPedido, PagoPedido, TicketPedido } from './pedido-model';
+import { CierreDia, CotizacionEfectivo, MetodoCobroPedido, PagoPedido, TicketPedido } from './pedido-model';
 
 /**
  * Cobros y tickets de pedidos. Quien cobra sale del token; la cotización y el descuento por efectivo
@@ -20,6 +20,16 @@ export class CobroPedidoService {
   /** Cobro en efectivo de un pedido sin pagar. 409 si ya está cobrado o tiene un pago en curso. */
   cobrarEfectivo(pedidoPublicId: string) {
     return this.http.post<TicketPedido>(`${this.pedidosUrl}/${pedidoPublicId}/cobrar-efectivo`, {});
+  }
+
+  /** Registra un cobro hecho con el posnet, por el total sin descuento. Mismas reglas que cobrarEfectivo. */
+  cobrarPosnet(pedidoPublicId: string) {
+    return this.http.post<TicketPedido>(`${this.pedidosUrl}/${pedidoPublicId}/cobrar-posnet`, {});
+  }
+
+  /** Cobros de pedidos de un día (AAAA-MM-DD), por medio y por empleado. CAJERO, GERENTE, ADMIN. */
+  cierreDelDia(fecha: string) {
+    return this.http.get<CierreDia>(`${environment.apiUrl}/pagos/cierre`, { params: { fecha } });
   }
 
   /** Total de efectivo calculado en el servidor con el descuento vigente. */

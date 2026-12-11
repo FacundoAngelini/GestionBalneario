@@ -30,6 +30,7 @@ public interface IPedidoService {
     PedidoPresencialResponse crearPedidoLugarPresencial(PedidoLugarDTO dto);
     PedidoResponse cambiarEstadoCocina(UUID publicId, EEstadoCocina nuevo);
     List<PedidoResponse> listarCocina();
+    List<PedidoResponse> listarEntregadosDeHoy();
     List<PedidoResponse> listarPedidosMesaListos();
     List<EstadoMesaDTO> listarEstadoMesas();
     List<PedidoResponse> listarReparto();
@@ -43,6 +44,8 @@ public interface IPedidoService {
     TicketPedidoDTO cobrarMesa(UUID pedidoPublicId, MetodoPago metodoPago);
     // Cobro en efectivo de cualquier pedido
     TicketPedidoDTO cobrarEfectivo(UUID pedidoPublicId);
+    // Cobro con el posnet de Mercado Pago de cualquier pedido, sin descuento
+    TicketPedidoDTO cobrarPosnet(UUID pedidoPublicId);
     CotizacionEfectivoDTO cotizarEfectivo(UUID pedidoPublicId);
     TicketPedidoDTO ticketDePedido(UUID pedidoPublicId);
 }

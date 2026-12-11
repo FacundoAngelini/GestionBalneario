@@ -14,13 +14,29 @@
     } @else if (cargandoRecursos()) {
       <p role="status">Cargando…</p>
     } @else {
-      <label class="field__label" for="recurso-llevar">{{ tipo() === 'CARPA' ? 'Carpa' : 'Sombrilla' }}</label>
-      <select id="recurso-llevar" class="field__control" [value]="recursoId()" (change)="elegirRecurso($event)">
-        <option value="">Elegí una opción…</option>
-        @for (recurso of recursos(); track recurso.publicId) {
-          <option [value]="recurso.publicId">{{ etiquetaRecurso(recurso) }}</option>
+      @if (recursoElegido(); as elegido) {
+        <div class="elegido">
+          <strong>{{ etiquetaRecurso(elegido) }}</strong>
+          <button type="button" class="btn btn--secundario" (click)="quitarRecurso()">Cambiar</button>
+        </div>
+      } @else {
+        <label class="field__label" for="recurso-llevar">Buscar {{ tipo() === 'CARPA' ? 'carpa' : 'sombrilla' }}</label>
+        <input id="recurso-llevar" type="search" class="field__control" autocomplete="off"
+               [placeholder]="tipo() === 'CARPA' ? 'Número, o «pasillo 3»' : 'Número'"
+               [value]="busqueda()" (input)="buscar($event)" (keydown.enter)="elegirUnico($event)" />
+        @if (resultados().length > 0) {
+          <div class="resultados" role="group" aria-label="Resultados">
+            @for (recurso of resultados(); track recurso.publicId) {
+              <button type="button" class="btn opcion" (click)="recursoId.set(recurso.publicId)">{{ etiquetaRecurso(recurso) }}</button>
+            }
+          </div>
+          @if (masResultados() > 0) {
+            <p class="ayuda">Hay {{ masResultados() }} más. Seguí escribiendo para encontrar la que buscás.</p>
+          }
+        } @else if (busqueda().trim()) {
+          <p class="ayuda" role="status">No hay {{ tipo() === 'CARPA' ? 'carpas' : 'sombrillas' }} que coincidan.</p>
         }
-      </select>
+      }
     }
   </fieldset>
 

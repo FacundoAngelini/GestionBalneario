@@ -76,6 +76,22 @@ class PagoControllerSeguridadTest {
         verifyNoInteractions(consulta);
     }
 
+    @ParameterizedTest(name = "{0} ve el cierre del día")
+    @ValueSource(strings = {"ROLE_ADMIN", "ROLE_GERENTE", "ROLE_CAJERO"})
+    void cajeroGerenteYAdminVenElCierre(String rol) {
+        loguearComo(rol);
+        assertDoesNotThrow(() -> controller.cierreDelDia(null));
+        verify(consulta).cierreDelDia(null);
+    }
+
+    @ParameterizedTest(name = "{0} no ve el cierre del día")
+    @ValueSource(strings = {"ROLE_ADMINISTRACION", "ROLE_MOZO", "ROLE_REPARTIDOR", "ROLE_COCINERO", "ROLE_CARPERO", "ROLE_CLIENTE"})
+    void elRestoNoVeElCierre(String rol) {
+        loguearComo(rol);
+        assertThrows(AccessDeniedException.class, () -> controller.cierreDelDia(null));
+        verifyNoInteractions(consulta);
+    }
+
     @Test
     void sinSesionNoPasa() {
         assertThrows(AuthenticationCredentialsNotFoundException.class, this::listar);

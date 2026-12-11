@@ -141,15 +141,16 @@ class PedidoServicePermisosPorLugarTest {
         verify(pedidoRepository, never()).save(any());
     }
 
+    // El cobro de este mismo caso está en PedidoServiceCobroEfectivoTest
     @Test
-    void repartidorNoCobraUnPedidoQueNoPagaAlEntregar() {
+    void repartidorCotizaUnPedidoOnlineSinPagar() {
         loguearComo("ROLE_REPARTIDOR");
         PedidoLugarEntity pedido = pedido(ETipoPedido.CARPA);
         when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(pedido));
 
-        assertThrows(AccessDeniedException.class, () -> pedidoService.cobrarEfectivo(id));
-        assertThrows(AccessDeniedException.class, () -> pedidoService.cotizarEfectivo(id));
-        verifyNoInteractions(pagoPedidoGastronomicoService);
+        pedidoService.cotizarEfectivo(id);
+
+        verify(pagoPedidoGastronomicoService).cotizarEfectivo(pedido);
     }
 
     @Test

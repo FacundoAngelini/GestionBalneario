@@ -5,6 +5,7 @@ import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.EstadoMesaDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.PedidoResponse;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
@@ -27,6 +28,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -121,26 +123,82 @@ class PedidoServiceCuentaMesaTest {
     }
 
     @Test
-    void agregarProductosAUnaMesaYaListaLaVuelveAPonerEnCocina() {
+    void agregarUnProductoSoloMandaACocinaElNuevo() {
+        // Una mesa con una línea vieja (sin estado propio) ya entregada y otra lista sin llevar
         PedidoLugarEntity mesa = mesaSinPagar();
-        mesa.setEstadoCocina(com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina.LISTO);
+        mesa.setEstadoCocina(EEstadoCocina.ENTREGADO);
+        DetallePedidoEntity vieja = linea(mesa, null);
+        DetallePedidoEntity lista = linea(mesa, EEstadoCocina.LISTO);
+        DetallePedidoEntity nueva = DetallePedidoEntity.builder()
+                .cantidad(1).precio(1000.0).pedido(mesa).estadoCocina(EEstadoCocina.PENDIENTE).build();
         when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(mesa));
-        when(detallePedidoService.crearDetallePedido(unProducto, mesa))
-                .thenReturn(DetallePedidoEntity.builder().cantidad(1).precio(1000.0).pedido(mesa).build());
+        when(detallePedidoService.crearDetallePedido(unProducto, mesa)).thenReturn(nueva);
 
         pedidoService.agregarDetalleAMesa(id, unProducto);
 
-        assertEquals(com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina.PENDIENTE, mesa.getEstadoCocina());
+        assertEquals(EEstadoCocina.ENTREGADO, vieja.getEstadoCocina());
+        assertEquals(EEstadoCocina.LISTO, lista.getEstadoCocina());
+        assertEquals(EEstadoCocina.PENDIENTE, nueva.getEstadoCocina());
+        assertEquals(EEstadoCocina.PENDIENTE, mesa.getEstadoCocina());
     }
 
     @Test
-    void noListaComoParaEntregarUnaMesaListaSinProductos() {
-        PedidoLugarEntity vacia = mesaSinPagar();
-        when(pedidoRepository.findByTipoPedidoAndEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
-                ETipoPedido.MESA, com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina.LISTO,
-                EEstadoPedido.CANCELADO)).thenReturn(List.of(vacia));
+    void cadaPasoDeCocinaMueveSoloLosProductosDelPasoAnterior() {
+        PedidoLugarEntity mesa = mesaSinPagar();
+        mesa.setEstadoCocina(EEstadoCocina.PENDIENTE);
+        DetallePedidoEntity entregada = linea(mesa, EEstadoCocina.ENTREGADO);
+        DetallePedidoEntity preparando = linea(mesa, EEstadoCocina.PREPARANDO);
+        DetallePedidoEntity pendiente = linea(mesa, EEstadoCocina.PENDIENTE);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(mesa));
 
-        assertTrue(pedidoService.listarPedidosMesaListos().isEmpty());
+        pedidoService.cambiarEstadoCocina(id, EEstadoCocina.LISTO);
+
+        assertEquals(EEstadoCocina.LISTO, preparando.getEstadoCocina());
+        assertEquals(EEstadoCocina.PENDIENTE, pendiente.getEstadoCocina());
+        assertEquals(EEstadoCocina.ENTREGADO, entregada.getEstadoCocina());
+        assertEquals(EEstadoCocina.PENDIENTE, mesa.getEstadoCocina());
+
+        // El mozo lleva lo listo aunque quede algo sin preparar
+        pedidoService.cambiarEstadoCocina(id, EEstadoCocina.ENTREGADO);
+        assertEquals(EEstadoCocina.ENTREGADO, preparando.getEstadoCocina());
+        assertEquals(EEstadoCocina.PENDIENTE, pendiente.getEstadoCocina());
+
+        // Ya no queda nada en preparación: no hay qué marcar listo
+        assertThrows(ConflictoEstadoException.class, () -> pedidoService.cambiarEstadoCocina(id, EEstadoCocina.LISTO));
+    }
+
+    @Test
+    void entregadosDeHoyIncluyeSoloPedidosConAlgoEntregado() {
+        PedidoLugarEntity conEntregado = mesaSinPagar();
+        linea(conEntregado, EEstadoCocina.ENTREGADO);
+        linea(conEntregado, EEstadoCocina.PENDIENTE);
+        PedidoLugarEntity sinEntregar = mesaSinPagar();
+        linea(sinEntregar, EEstadoCocina.LISTO);
+        // El mozo ve mesas, no las carpas entregadas por el repartidor
+        PedidoLugarEntity carpa = mesaSinPagar();
+        carpa.setTipoPedido(ETipoPedido.CARPA);
+        linea(carpa, EEstadoCocina.ENTREGADO);
+        when(pedidoRepository.findByFechaPedidoAndEstadoPedidoNotOrderByFechaCreacionDesc(
+                LocalDate.now(), EEstadoPedido.CANCELADO)).thenReturn(List.of(conEntregado, sinEntregar, carpa));
+
+        assertEquals(1, pedidoService.listarEntregadosDeHoy().size());
+        verify(pedidoMapper).convertToResponseDTO(conEntregado);
+    }
+
+    @Test
+    void listaParaEntregarSoloMesasConAlgunProductoListo() {
+        PedidoLugarEntity vacia = mesaSinPagar();
+        PedidoLugarEntity soloPendiente = mesaSinPagar();
+        linea(soloPendiente, EEstadoCocina.PENDIENTE);
+        PedidoLugarEntity conAlgoListo = mesaSinPagar();
+        linea(conAlgoListo, EEstadoCocina.PENDIENTE);
+        linea(conAlgoListo, EEstadoCocina.LISTO);
+        when(pedidoRepository.findByTipoPedidoAndEstadoCocinaInAndEstadoPedidoNotOrderByFechaCreacionAsc(
+                ETipoPedido.MESA, List.of(EEstadoCocina.PENDIENTE, EEstadoCocina.PREPARANDO, EEstadoCocina.LISTO),
+                EEstadoPedido.CANCELADO)).thenReturn(List.of(vacia, soloPendiente, conAlgoListo));
+
+        assertEquals(1, pedidoService.listarPedidosMesaListos().size());
+        verify(pedidoMapper).convertToResponseDTO(conAlgoListo);
     }
 
     @Test
@@ -172,14 +230,6 @@ class PedidoServiceCuentaMesaTest {
     }
 
     @Test
-    void listaPedidosListosUsandoElFiltroDeMesaEnRepositorio() {
-        pedidoService.listarPedidosMesaListos();
-        verify(pedidoRepository).findByTipoPedidoAndEstadoCocinaAndEstadoPedidoNotOrderByFechaCreacionAsc(
-                ETipoPedido.MESA, com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina.LISTO,
-                EEstadoPedido.CANCELADO);
-    }
-
-    @Test
     void estadoMesasSoloIncluyeLosNumerosDelUnoAlCincuenta() {
         UUID mesaId = UUID.randomUUID();
         UUID pedidoId = UUID.randomUUID();
@@ -208,6 +258,14 @@ class PedidoServiceCuentaMesaTest {
         org.mockito.ArgumentCaptor<PedidoLugarEntity> pedido = org.mockito.ArgumentCaptor.forClass(PedidoLugarEntity.class);
         verify(pedidoRepository, atLeastOnce()).save(pedido.capture());
         return pedido.getValue();
+    }
+
+    /** Agrega al pedido una línea de $1000 en ese estado de cocina (null: línea vieja, sin estado propio). */
+    private static DetallePedidoEntity linea(PedidoLugarEntity pedido, EEstadoCocina estado) {
+        DetallePedidoEntity linea = DetallePedidoEntity.builder()
+                .cantidad(1).precio(1000.0).pedido(pedido).estadoCocina(estado).build();
+        pedido.getDetallePedidos().add(linea);
+        return linea;
     }
 
     private PedidoLugarEntity mesaSinPagar() {

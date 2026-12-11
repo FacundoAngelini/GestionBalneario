@@ -8,6 +8,7 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
 import org.hibernate.Hibernate;
+import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IDetallePedidoRepository;
@@ -19,6 +20,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
@@ -48,6 +50,8 @@ public class DetallePedidoService implements IDetallePedidoService {
                 .precio(precioCalculado)
                 .producto(producto)
                 .pedido(pedido)
+                .estadoCocina(EEstadoCocina.PENDIENTE)
+                .fechaCreacion(LocalDateTime.now())
                 .build();
 
         return detallePedidoRepository.save(detalle);
@@ -80,7 +84,10 @@ public class DetallePedidoService implements IDetallePedidoService {
             throw new ConflictoEstadoException("La mesa ya fue cobrada o cancelada. No se pueden quitar productos.");
         }
 
+        pedido.fijarEstadoDeLineasViejas();
         pedido.getDetallePedidos().remove(detalle);
         detallePedidoRepository.delete(detalle);
+        // Si se quita el producto que faltaba preparar, el pedido no queda trabado en cocina
+        pedido.recalcularEstadoCocina();
     }
 }

@@ -31,7 +31,7 @@ public class PedidoResponse {
     @Schema(description = "Fecha en la que se registró y dio de alta el pedido", example = "2026-06-16")
     private LocalDate fechaPedido;
 
-   @Schema(description = "Fecha y hora en que se creó el pedido", example = "2026-12-09T13:05:12")
+    @Schema(description = "Fecha y hora en que se creó el pedido", example = "2026-12-09T13:05:12")
     private LocalDateTime fechaCreacion;
 
     @Schema(description = "Solo pedido online sin pagar: hasta cuándo se puede pagar (creación + 10 minutos). Null en el resto", example = "2026-12-09T13:15:12")
@@ -72,4 +72,7 @@ public class PedidoResponse {
 
     @Schema(description = "Solo pedidos para llevar: true si lo cobra el repartidor al entregar")
     private boolean pagaAlEntregar;
+
+    @Schema(description = "Solo en GET /pedidos y con el pedido pagado: cuánto, cómo y con qué descuento se cobró. Null en el resto")
+    private CobroPedidoDTO cobro;
 }
