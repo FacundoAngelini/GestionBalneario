@@ -20,6 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -120,6 +122,42 @@ class PedidoServiceCuentaMesaTest {
         // Verifica: la línea quedó en el pedido y el pedido se guardó
         assertEquals(List.of(linea), mesa.getDetallePedidos());
         verify(pedidoRepository).save(mesa);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EEstadoPedido.class, names = {"CONFIRMADO", "CANCELADO"})
+    void unaCuentaCobradaOCanceladaNoAdmiteCambios(EEstadoPedido estado) {
+        // Al conseguir el bloqueo, el cobro (o la cancelación) que lo tenía ya había terminado
+        PedidoLugarEntity mesa = mesaSinPagar();
+        linea(mesa, EEstadoCocina.ENTREGADO);
+        mesa.setFechaCierreCuenta(LocalDateTime.now());
+        mesa.setEstadoPedido(estado);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(mesa));
+
+        assertThrows(ConflictoEstadoException.class, () -> pedidoService.agregarDetalleAMesa(id, unProducto));
+        assertThrows(ConflictoEstadoException.class, () -> pedidoService.cerrarCuentaMesa(id));
+        assertThrows(ConflictoEstadoException.class, () -> pedidoService.reabrirCuentaMesa(id));
+
+        assertEquals(estado, mesa.getEstadoPedido());
+        assertTrue(mesa.isCuentaCerrada());
+        verify(pedidoRepository, times(3)).bloquearPorPublicId(id);
+        verify(pedidoRepository, never()).findByPublicId(any());
+        verify(pedidoRepository, never()).save(any());
+    }
+
+    @Test
+    void cerrarYReabrirLeenElPedidoConBloqueo() {
+        PedidoLugarEntity mesa = mesaSinPagar();
+        linea(mesa, EEstadoCocina.ENTREGADO);
+        when(pedidoRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(mesa));
+
+        pedidoService.cerrarCuentaMesa(id);
+        assertTrue(mesa.isCuentaCerrada());
+        pedidoService.reabrirCuentaMesa(id);
+        assertFalse(mesa.isCuentaCerrada());
+
+        verify(pedidoRepository, times(2)).bloquearPorPublicId(id);
+        verify(pedidoRepository, never()).findByPublicId(any());
     }
 
     @Test

@@ -11,6 +11,7 @@ import com.Gestion.MiBalnearioGestion.Pagos.Entity.Enum.MetodoPago;
 import com.Gestion.MiBalnearioGestion.Pagos.Entity.PagoReservaEntity;
 import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoRepository;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.CarpaEntity;
+import com.Gestion.MiBalnearioGestion.Recursos.Entity.CocheraEntity;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.PrecioRecursoEntity;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.RecursoEntity;
 import com.Gestion.MiBalnearioGestion.Recursos.Entity.TemporadaValidator;
@@ -27,11 +28,15 @@ import com.Gestion.MiBalnearioGestion.Reservas.Exception.ReservaException;
 import com.Gestion.MiBalnearioGestion.Reservas.Mapper.ReservaMapper;
 import com.Gestion.MiBalnearioGestion.Reservas.Repositorios.ReservaRepository;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -160,13 +165,15 @@ class ReservaServicioTransicionesTest {
         PagoReservaEntity pago = PagoReservaEntity.builder()
                 .eestadoPago(EestadoPago.PENDIENTE).metodoPago(MetodoPago.MERCADO_PAGO).preferenceIdMp("pref-1").build();
         ReservaEntity reserva = reserva(EReservaEstado.PENDIENTE, LocalDate.now().plusDays(5), pago);
-        when(reservaRepository.findByPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+        when(reservaRepository.bloquearPorPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
 
         reservaServicio.cancelarReservaConAnticipacion(cancelacion(reserva, clienteId));
 
         assertEquals(EReservaEstado.CANCELADA, reserva.getEstadoReserva());
         assertFalse(reserva.isReservado());
         assertEquals(EestadoPago.RECHAZADO, pago.getEestadoPago());
+        // Se lee con bloqueo: espera al webhook y al cobro en el mostrador
+        verify(reservaRepository, never()).findByPublicId(any());
         // Una sola vez: antes se marcaba cancelada dos veces (auditoría y aviso a Mercado Pago duplicados)
         verify(auditoria, times(1)).registrar(eq(reserva), eq(EAccionReserva.CANCELADA), isNull(), eq("Cancelada por el cliente"));
         verify(mercadoPagoService, times(1)).invalidarPreferenciaPago(eq("pref-1"), any());
@@ -177,7 +184,7 @@ class ReservaServicioTransicionesTest {
     @Test
     void elClienteNoPuedeCancelarConMenosDe48HorasDeAnticipacion() {
         ReservaEntity reserva = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(1), null);
-        when(reservaRepository.findByPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+        when(reservaRepository.bloquearPorPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
 
         assertThrows(DatosInvalidoException.class,
                 () -> reservaServicio.cancelarReservaConAnticipacion(cancelacion(reserva, clienteId)));
@@ -190,7 +197,7 @@ class ReservaServicioTransicionesTest {
     @Test
     void unClienteNoPuedeCancelarLaReservaDeOtro() {
         ReservaEntity reserva = reserva(EReservaEstado.PENDIENTE, LocalDate.now().plusDays(5), null);
-        when(reservaRepository.findByPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+        when(reservaRepository.bloquearPorPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
 
         assertThrows(DatosInvalidoException.class,
                 () -> reservaServicio.cancelarReservaConAnticipacion(cancelacion(reserva, UUID.randomUUID())));
@@ -204,7 +211,7 @@ class ReservaServicioTransicionesTest {
     void elClienteNoPuedeCancelarUnaReservaPagada() {
         PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PAGADO).build();
         ReservaEntity reserva = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(5), pago);
-        when(reservaRepository.findByPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+        when(reservaRepository.bloquearPorPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
 
         assertThrows(DatosInvalidoException.class,
                 () -> reservaServicio.cancelarReservaConAnticipacion(cancelacion(reserva, clienteId)));
@@ -220,7 +227,7 @@ class ReservaServicioTransicionesTest {
     void elPersonalNoCancelaUnaReservaCobradaSinAnularAntesElCobro() {
         PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PAGADO).build();
         ReservaEntity reserva = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(1), pago);
-        when(reservaRepository.findByPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+        when(reservaRepository.bloquearPorPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
 
         assertThrows(DatosInvalidoException.class,
                 () -> reservaServicio.cancelarReservaPorPersonal(reserva.getPublicId(), false));
@@ -233,7 +240,7 @@ class ReservaServicioTransicionesTest {
     @Test
     void elPersonalNoCancelaUnaReservaQueYaNoEstaActiva() {
         ReservaEntity reserva = reserva(EReservaEstado.FINALIZADA, LocalDate.now().minusDays(3), null);
-        when(reservaRepository.findByPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+        when(reservaRepository.bloquearPorPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
 
         assertThrows(DatosInvalidoException.class,
                 () -> reservaServicio.cancelarReservaPorPersonal(reserva.getPublicId(), false));
@@ -243,7 +250,111 @@ class ReservaServicioTransicionesTest {
         verifyNoInteractions(auditoria, notificador);
     }
 
+    @Test
+    void elPersonalCancelaLeyendoLaReservaConBloqueo() {
+        ReservaEntity reserva = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(1), null);
+        when(reservaRepository.bloquearPorPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+
+        reservaServicio.cancelarReservaPorPersonal(reserva.getPublicId(), false);
+
+        assertEquals(EReservaEstado.CANCELADA, reserva.getEstadoReserva());
+        verify(reservaRepository).bloquearPorPublicId(reserva.getPublicId());
+        verify(reservaRepository, never()).findByPublicId(any());
+    }
+
+    @Test
+    void lasCancelacionesYElVencimientoLeenSiempreElUltimoDatoConfirmado() throws Exception {
+        // Sin READ_COMMITTED, el cobro recién registrado de una cochera sin pago previo no se vería
+        for (var metodo : List.of(
+                ReservaServicio.class.getMethod("cancelarReservaPorPersonal", UUID.class, boolean.class),
+                ReservaServicio.class.getMethod("cancelarReservaConAnticipacion", CancelarReservaDTO.class),
+                ReservaServicio.class.getMethod("cancelarReservaPorExpiracion", UUID.class))) {
+            assertEquals(Isolation.READ_COMMITTED, metodo.getAnnotation(Transactional.class).isolation(), metodo.getName());
+        }
+    }
+
+    // ---- Cocheras que se cancelan junto con su carpa ----
+
+    @Test
+    void lasCocherasAsociadasSeBloqueanEnOrdenDeIdAntesDeCancelarse() {
+        ReservaEntity carpa = carpaReservada();
+        ReservaEntity cochera2 = cocheraReservada(2L, null);
+        ReservaEntity cochera1 = cocheraReservada(1L, null);
+        conCocheras(carpa, cochera2, cochera1); // la consulta las devuelve desordenadas
+
+        reservaServicio.cancelarReservaPorPersonal(carpa.getPublicId(), true);
+
+        InOrder orden = inOrder(reservaRepository, entityManager);
+        orden.verify(reservaRepository).bloquearPorPublicId(carpa.getPublicId());
+        orden.verify(entityManager).refresh(cochera1, LockModeType.PESSIMISTIC_WRITE);
+        orden.verify(entityManager).refresh(cochera2, LockModeType.PESSIMISTIC_WRITE);
+        orden.verify(reservaRepository).save(cochera1);
+        assertEquals(EReservaEstado.CANCELADA, cochera1.getEstadoReserva());
+        assertEquals(EReservaEstado.CANCELADA, cochera2.getEstadoReserva());
+        assertEquals(EReservaEstado.CANCELADA, carpa.getEstadoReserva());
+    }
+
+    @Test
+    void siUnaCocheraApareceCobradaAlReleerlaNoSeCancelaNadaNiSeInvalidaNingunLink() {
+        ReservaEntity carpa = carpaReservada();
+        PagoReservaEntity pagoConLink = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).preferenceIdMp("pref-1").build();
+        PagoReservaEntity pagoCobrado = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).preferenceIdMp("pref-2").build();
+        ReservaEntity cochera1 = cocheraReservada(1L, pagoConLink);
+        ReservaEntity cochera2 = cocheraReservada(2L, pagoCobrado);
+        conCocheras(carpa, cochera1, cochera2);
+        // El cobro de la segunda terminó mientras se esperaba el bloqueo (lenient: refresh también se llama con las demás)
+        lenient().doAnswer(inv -> {
+            pagoCobrado.setEestadoPago(EestadoPago.PAGADO);
+            return null;
+        }).when(entityManager).refresh(pagoCobrado, LockModeType.PESSIMISTIC_WRITE);
+
+        assertThrows(DatosInvalidoException.class,
+                () -> reservaServicio.cancelarReservaPorPersonal(carpa.getPublicId(), true));
+
+        assertEquals(EReservaEstado.CONFIRMADA, carpa.getEstadoReserva());
+        assertEquals(EReservaEstado.CONFIRMADA, cochera1.getEstadoReserva());
+        assertEquals(EReservaEstado.CONFIRMADA, cochera2.getEstadoReserva());
+        verify(reservaRepository, never()).save(any());
+        verifyNoInteractions(mercadoPagoService, auditoria, notificador);
+    }
+
+    @Test
+    void unaCocheraSinPagoQueSeCobroRecienTampocoSeCancela() {
+        // El pago no existía al leer la cochera: lo creó el cobro que tenía el bloqueo
+        ReservaEntity carpa = carpaReservada();
+        ReservaEntity cochera = cocheraReservada(1L, null);
+        conCocheras(carpa, cochera);
+        when(ipagoRepository.findByReservaPublicId(cochera.getPublicId()))
+                .thenReturn(Optional.of(PagoReservaEntity.builder().eestadoPago(EestadoPago.PAGADO).build()));
+
+        assertThrows(DatosInvalidoException.class,
+                () -> reservaServicio.cancelarReservaPorPersonal(carpa.getPublicId(), true));
+
+        assertEquals(EReservaEstado.CONFIRMADA, cochera.getEstadoReserva());
+        verify(reservaRepository, never()).save(any());
+        verifyNoInteractions(auditoria, notificador);
+    }
+
     // ---- Ayudas ----
+
+    private ReservaEntity carpaReservada() {
+        ReservaEntity carpa = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(5), null);
+        carpa.getRecursos().add(CarpaEntity.builder().build());
+        return carpa;
+    }
+
+    private ReservaEntity cocheraReservada(Long id, PagoReservaEntity pago) {
+        ReservaEntity cochera = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(5), pago);
+        cochera.setId(id);
+        cochera.getRecursos().add(CocheraEntity.builder().build());
+        return cochera;
+    }
+
+    private void conCocheras(ReservaEntity carpa, ReservaEntity... cocheras) {
+        when(reservaRepository.bloquearPorPublicId(carpa.getPublicId())).thenReturn(Optional.of(carpa));
+        when(reservaRepository.cocherasDelClienteEnRango(any(), any(), any(), any(), eq(carpa.getPublicId()))).thenReturn(List.of(cocheras));
+        when(reservaRepository.clienteTieneAlojamientoQueCubreExcluyendo(any(), any(), any(), any(), eq(carpa.getPublicId()))).thenReturn(false);
+    }
 
     /** Cliente activo, una carpa libre con tarifa por día de $1000 y los guardados devuelven la misma entidad. */
     private void prepararCreacion(boolean clienteActivo) {

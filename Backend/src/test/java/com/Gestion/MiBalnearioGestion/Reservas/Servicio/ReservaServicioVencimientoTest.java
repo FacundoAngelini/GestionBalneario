@@ -241,6 +241,25 @@ class ReservaServicioVencimientoTest {
     }
 
     @Test
+    void unaCocheraSinPagoQueSeCobroMientrasVenceLaCarpaNoSeCancela() {
+        // El pago no existía al leer la cochera: lo creó el cobro que tenía el bloqueo
+        UUID id = UUID.randomUUID();
+        ReservaEntity carpa = conRecurso(reserva(id, EReservaEstado.PENDIENTE, null), CarpaEntity.builder().build());
+        ReservaEntity cochera = conRecurso(reserva(UUID.randomUUID(), EReservaEstado.CONFIRMADA, null), CocheraEntity.builder().build());
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(carpa));
+        when(reservaRepository.cocherasDelClienteEnRango(any(), any(), any(), any(), eq(id))).thenReturn(List.of(cochera));
+        when(reservaRepository.clienteTieneAlojamientoQueCubreExcluyendo(any(), any(), any(), any(), eq(id))).thenReturn(false);
+        when(ipagoRepository.findByReservaPublicId(cochera.getPublicId()))
+                .thenReturn(Optional.of(PagoReservaEntity.builder().eestadoPago(EestadoPago.PAGADO).build()));
+
+        reservaServicio.cancelarReservaPorExpiracion(id);
+
+        assertEquals(EReservaEstado.VENCIDA, carpa.getEstadoReserva());
+        assertEquals(EReservaEstado.CONFIRMADA, cochera.getEstadoReserva());
+        verify(auditoria).marcarParaRevisar(eq(cochera), contains("revisarla"));
+    }
+
+    @Test
     void unaCocheraQueYaNoEstaActivaAlReleerlaNoSeToca() {
         UUID id = UUID.randomUUID();
         ReservaEntity carpa = conRecurso(reserva(id, EReservaEstado.PENDIENTE, null), CarpaEntity.builder().build());
@@ -343,7 +362,7 @@ class ReservaServicioVencimientoTest {
         UUID id = UUID.randomUUID();
         PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PENDIENTE).preferenceIdMp("pref-3").build();
         ReservaEntity reserva = reserva(id, EReservaEstado.PENDIENTE, pago);
-        when(reservaRepository.findByPublicId(id)).thenReturn(Optional.of(reserva));
+        when(reservaRepository.bloquearPorPublicId(id)).thenReturn(Optional.of(reserva));
         doThrow(new RuntimeException("Mercado Pago no responde")).when(mercadoPagoService).invalidarPreferenciaPago(any(), any());
 
         reservaServicio.cancelarReservaPorPersonal(id, false);

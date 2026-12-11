@@ -7,7 +7,6 @@ import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.DetallePedidoRequest;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.DetallePedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoEntity;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.PedidoLugarEntity;
-import org.hibernate.Hibernate;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
@@ -16,9 +15,10 @@ import com.Gestion.MiBalnearioGestion.Pedidos.Repository.IPedidoRepository;
 import com.Gestion.MiBalnearioGestion.Pedidos.Servicios.Interfaces.IDetallePedidoService;
 import com.Gestion.MiBalnearioGestion.Productos.Entity.ProductoEntity;
 import com.Gestion.MiBalnearioGestion.Productos.Repository.ProductoRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -57,16 +57,17 @@ public class DetallePedidoService implements IDetallePedidoService {
         return detallePedidoRepository.save(detalle);
     }
 
-    @Transactional
+    /**
+     * Primero se bloquea el pedido y recién después se lee, igual que al cobrar: no se quita un producto de una
+     * cuenta que se está cobrando. READ_COMMITTED para que las líneas se lean como quedaron después del bloqueo
+     * y no como estaban al buscar el id del pedido.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     @Override
     public void eliminarDetalle(UUID detallePublicId) {
-        DetallePedidoEntity detalle = detallePedidoRepository.findByPublicId(detallePublicId)
-                .orElseThrow(() -> new EntidadNoEncontradaException("Línea de pedido no encontrada" + detallePublicId.toString(), "DetallePedidoEntity"));
-
-        // La relación puede venir como proxy: se desenvuelve para poder preguntar el tipo real
-        PedidoEntity pedido = (PedidoEntity) Hibernate.unproxy(detalle.getPedido());
-        UUID pedidoPublicId = pedido.getPublicId();
-        pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
+        UUID pedidoPublicId = detallePedidoRepository.buscarPedidoDeLaLinea(detallePublicId)
+                .orElseThrow(() -> lineaNoEncontrada(detallePublicId));
+        PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(pedidoPublicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException(
                         "Pedido no encontrado", pedidoPublicId.toString()));
         alcancePedidos.verificar(pedido);
@@ -84,10 +85,20 @@ public class DetallePedidoService implements IDetallePedidoService {
             throw new ConflictoEstadoException("La mesa ya fue cobrada o cancelada. No se pueden quitar productos.");
         }
 
+        // Otra persona pudo quitarla mientras se esperaba el bloqueo
+        DetallePedidoEntity detalle = pedido.getDetallePedidos().stream()
+                .filter(d -> detallePublicId.equals(d.getPublicId()))
+                .findFirst()
+                .orElseThrow(() -> lineaNoEncontrada(detallePublicId));
+
         pedido.fijarEstadoDeLineasViejas();
         pedido.getDetallePedidos().remove(detalle);
         detallePedidoRepository.delete(detalle);
         // Si se quita el producto que faltaba preparar, el pedido no queda trabado en cocina
         pedido.recalcularEstadoCocina();
+    }
+
+    private static EntidadNoEncontradaException lineaNoEncontrada(UUID detallePublicId) {
+        return new EntidadNoEncontradaException("Línea de pedido no encontrada" + detallePublicId, "DetallePedidoEntity");
     }
 }

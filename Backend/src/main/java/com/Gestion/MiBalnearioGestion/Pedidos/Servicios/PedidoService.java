@@ -46,6 +46,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.Gestion.MiBalnearioGestion.Usuarios.Exception.CuentaNoEncontradaException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.jpa.domain.PredicateSpecification;
@@ -88,6 +90,7 @@ public class PedidoService implements IPedidoService {
     private final IPagoADevolverRepository pagoADevolverRepository; // C.6
     private final ActorActual actorActual;
     private final ReservaRepository reservaRepository; // F.6-B: el pedido online exige la reserva del lugar
+    private final EntityManager entityManager;
 
     // Medios con los que se cobra una mesa: efectivo o el posnet de Mercado Pago
     private static final Set<MetodoPago> MEDIOS_COBRO_MESA = Set.of(MetodoPago.EFECTIVO, MetodoPago.MERCADO_PAGO);
@@ -265,6 +268,9 @@ public class PedidoService implements IPedidoService {
         // Bloqueado para no cancelar un pedido que se está cobrando al mismo tiempo
         PedidoEntity pedido = pedidoRepository.bloquearPorPublicId(publicId)
                 .orElseThrow(() -> new EntidadNoEncontradaException("Pedido no encontrado", publicId.toString()));
+        // Si cancela el cliente, el control de permisos (esDuenioDelPedido) ya lo había cargado en este mismo
+        // request y el bloqueo devuelve esa copia: se relee para ver un pago que haya entrado mientras tanto
+        entityManager.refresh(pedido, LockModeType.PESSIMISTIC_WRITE);
         alcancePedidos.verificar(pedido);
 
         if (pedido.getEstadoPedido() == EEstadoPedido.CONFIRMADO) {
