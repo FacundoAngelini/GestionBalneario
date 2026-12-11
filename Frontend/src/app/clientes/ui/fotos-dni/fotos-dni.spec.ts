@@ -12,7 +12,7 @@ const solicitud: SolicitudCliente = {
   publicId: 's1', tipo: 'CAMBIO_DNI', estado: 'PENDIENTE', fechaSolicitud: '2026-12-09T10:00:00', comentario: null,
   clientePublicId: 'c1', clienteNombre: 'María', clienteApellido: 'Gómez', dni: 30111222, email: 'm@example.com',
   nombreUsuario: 'mgomez', clienteActivo: true, fechaResolucion: null, revisor: null, motivoRechazo: null,
-  dniSolicitado: 30999888, tieneFotos: true,
+  dniSolicitado: 30999888, tieneFotos: true, reserva: null,
 };
 
 interface Prueba {

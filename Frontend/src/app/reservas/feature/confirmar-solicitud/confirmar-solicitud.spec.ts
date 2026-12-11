@@ -8,7 +8,7 @@ import { environment } from '../../../core/environments/environment';
 import { aIso } from '../../../core/utils/fechas';
 import { RecursoCatalogo } from '../../../recursos/data-access/recurso-model';
 import { SeleccionReserva } from '../../data-access/seleccion-reserva';
-import { ConfirmarSolicitud, irAMercadoPago, limitePagoEnBalneario } from './confirmar-solicitud';
+import { ConfirmarSolicitud, irAMercadoPago } from './confirmar-solicitud';
 
 const URL_RESERVAS = `${environment.apiUrl}/reservas`;
 
@@ -42,7 +42,12 @@ describe('ConfirmarSolicitud', () => {
     raiz.querySelector('form')!.dispatchEvent(new Event('submit'));
   }
 
+  const condiciones = (raiz: HTMLElement) =>
+    Array.from(raiz.querySelectorAll('form .seccion')).at(-1)!.textContent!.replace(/\s+/g, ' ');
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-11T10:00:00-03:00'));
     TestBed.configureTestingModule({
       imports: [ConfirmarSolicitud],
       providers: [
@@ -56,12 +61,9 @@ describe('ConfirmarSolicitud', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     http.verify();
     vi.restoreAllMocks();
-  });
-
-  it('el límite para pagar en el balneario es hoy más 2 días', () => {
-    expect(limitePagoEnBalneario(new Date(2026, 11, 30))).toBe('2027-01-01');
   });
 
   it('por defecto se paga online y redirige a Mercado Pago', async () => {
@@ -124,12 +126,36 @@ describe('ConfirmarSolicitud', () => {
 
   it('el vencimiento por no presentarse solo se avisa al pagar en el balneario', async () => {
     const raiz = await abrir(enDias(1));
-    const condiciones = () => raiz.querySelector('.condiciones')!.textContent;
-    expect(condiciones()).toContain('48 horas antes');
-    expect(condiciones()).not.toContain('Si no te presentás');
+    expect(condiciones(raiz)).not.toContain('Si no te presentás');
 
     radio(raiz, 'BALNEARIO')!.click();
     fixture.detectChanges();
-    expect(condiciones()).toContain('Si no te presentás a pagar el día de inicio');
+    expect(condiciones(raiz)).toContain('Si no te presentás a pagar el día de inicio');
+  });
+
+  const AVISO =
+    'Esta reserva empieza en menos de 48 horas, por lo que no podrá cancelarse desde tu cuenta. Si necesitás cambiarla, consultá en administración.';
+  const PROMESA =
+    'Podés cancelarla hasta 48 horas antes de la entrada. Si ya la pagaste, se solicita desde Mis reservas y la revisa administración.';
+
+  it.each([
+    ['con más anticipación', '2026-12-11T23:59:59-03:00', true],
+    ['justo en el límite', '2026-12-12T00:00:00-03:00', true],
+    ['con menos de 48 horas', '2026-12-12T00:00:01-03:00', false],
+  ])('cancelación %s', async (_caso, ahora, cancelable) => {
+    vi.setSystemTime(new Date(ahora));
+    const raiz = await abrir('2026-12-14');
+    expect(condiciones(raiz)).toContain(cancelable ? PROMESA : AVISO);
+    expect(condiciones(raiz)).not.toContain(cancelable ? AVISO : PROMESA);
+    expect(raiz.querySelector('.aviso') === null).toBe(cancelable);
+  });
+
+  it('al pagar en el balneario sin plazo para cancelar, el aviso acompaña al del vencimiento', async () => {
+    const raiz = await abrir(enDias(2));
+    radio(raiz, 'BALNEARIO')!.click();
+    fixture.detectChanges();
+    expect(condiciones(raiz)).toContain(AVISO);
+    expect(condiciones(raiz)).toContain('Si no te presentás a pagar');
+    expect(condiciones(raiz)).not.toContain(PROMESA);
   });
 });

@@ -2,9 +2,11 @@ package com.Gestion.MiBalnearioGestion.Clientes.Controller;
 
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ELadoDni;
 import com.Gestion.MiBalnearioGestion.Clientes.Service.SolicitudCambioDniService;
+import com.Gestion.MiBalnearioGestion.Clientes.Service.SolicitudCancelacionService;
 import com.Gestion.MiBalnearioGestion.Clientes.Service.SolicitudClienteService;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.FotoDniDTO;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.MensajeDTO;
+import com.Gestion.MiBalnearioGestion.Clientes.dto.PedidoCancelacionDTO;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.RechazoSolicitudDTO;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.SolicitudReactivacionDTO;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DemasiadasSolicitudesException;
@@ -42,7 +44,7 @@ import static org.mockito.Mockito.*;
 /**
  * @PreAuthorize de las solicitudes (G.2 y G.3): la revisión y las fotos del DNI son de ADMIN, GERENTE y
  * ADMINISTRACION; el pedido de reactivación es público y pasa por el límite antes de llegar al servicio;
- * el cambio de DNI lo pide solo un CLIENTE.
+ * el cambio de DNI y la cancelación de una reserva pagada (ADR 0017) los pide solo un CLIENTE.
  * Contexto de Spring mínimo, sin base de datos ni filtro JWT.
  */
 @SpringJUnitConfig(SolicitudClienteControllerSeguridadTest.Config.class)
@@ -54,6 +56,10 @@ class SolicitudClienteControllerSeguridadTest {
     static class Config {
         @Bean SolicitudClienteService servicio() { return mock(SolicitudClienteService.class); }
         @Bean SolicitudCambioDniService cambioDni() { return mock(SolicitudCambioDniService.class); }
+        @Bean SolicitudCancelacionService cancelacion() { return mock(SolicitudCancelacionService.class); }
+        @Bean SolicitudCancelacionController cancelacionController(SolicitudCancelacionService s) {
+            return new SolicitudCancelacionController(s);
+        }
         @Bean LimitadorSolicitudes limitador() { return new LimitadorSolicitudes(5, 15, 3, 60); }
         @Bean SolicitudClienteController gestion(SolicitudClienteService s, SolicitudCambioDniService c) {
             return new SolicitudClienteController(s, c);
@@ -71,6 +77,8 @@ class SolicitudClienteControllerSeguridadTest {
     @Autowired private SolicitudClienteService servicio;
     @Autowired private SolicitudCambioDniService cambioDni;
     @Autowired private SolicitudCambioDniController cambioDniController;
+    @Autowired private SolicitudCancelacionService cancelacion;
+    @Autowired private SolicitudCancelacionController cancelacionController;
 
     @BeforeEach
     void limpiar() {
@@ -157,6 +165,23 @@ class SolicitudClienteControllerSeguridadTest {
         assertThrows(RuntimeException.class, () -> cambioDniController.ultima(yo));
         verify(cambioDni, times(1)).solicitar(any(), any(), any(), any(), any());
         verify(cambioDni, times(1)).ultima(any());
+    }
+
+    @Test
+    void soloUnClientePideLaCancelacionYElUsuarioSaleDelToken() {
+        UUID reserva = UUID.randomUUID();
+        Principal yo = () -> "mgomez";
+        PedidoCancelacionDTO pedido = new PedidoCancelacionDTO("Cambio de planes", true);
+        loguearComo("ROLE_CLIENTE");
+        assertEquals(HttpStatus.CREATED, cancelacionController.solicitar(yo, reserva, pedido).getStatusCode());
+
+        for (String rol : List.of("ROLE_ADMIN", "ROLE_GERENTE", "ROLE_ADMINISTRACION", "ROLE_CAJERO", "ROLE_MOZO")) {
+            loguearComo(rol);
+            assertThrows(AccessDeniedException.class, () -> cancelacionController.solicitar(yo, reserva, pedido), rol);
+        }
+        SecurityContextHolder.clearContext();
+        assertThrows(RuntimeException.class, () -> cancelacionController.solicitar(yo, reserva, pedido));
+        verify(cancelacion, times(1)).solicitar("mgomez", reserva, pedido);
     }
 
     @Test

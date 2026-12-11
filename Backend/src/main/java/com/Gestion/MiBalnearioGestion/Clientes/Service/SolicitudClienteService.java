@@ -8,6 +8,7 @@ import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.FotoDniSolicitudRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Clientes.dto.SolicitudClienteDTO;
+import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosReservaEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosSolicitudEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.AccionInvalidaException;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -28,12 +30,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Solicitudes de los clientes: reactivación de una cuenta dada de baja (G.2) y cambio de DNI (G.3).
+ * Solicitudes de los clientes: reactivación de una cuenta dada de baja (G.2), cambio de DNI (G.3) y
+ * cancelación de una reserva pagada (ADR 0017).
  *
  * Pedir la reactivación exige usuario y contraseña. Usuario inexistente y contraseña incorrecta responden
  * exactamente lo mismo que el login, así nadie sin las credenciales sabe si la cuenta existe.
  * Aprobar una reactivación usa la de la ficha ({@link ClienteGestionService#reactivar}); aprobar un cambio
- * de DNI, {@link SolicitudCambioDniService#aprobar}. Rechazar es común: con motivo, mail y, en un cambio
+ * de DNI, {@link SolicitudCambioDniService#aprobar}; aprobar una cancelación,
+ * {@link SolicitudCancelacionService#aprobar}. Rechazar es común: con motivo, mail y, en un cambio
  * de DNI, borrado de las fotos en la misma transacción.
  */
 @Service
@@ -58,6 +62,7 @@ public class SolicitudClienteService {
     private final Notificador notificador;
     private final EmailService emailService;
     private final SolicitudCambioDniService cambioDniService;
+    private final SolicitudCancelacionService cancelacionService;
     private final FotoDniSolicitudRepository fotoRepository;
 
     // ---- Pedido del cliente (público) ----
@@ -131,12 +136,17 @@ public class SolicitudClienteService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // la cancelación bloquea y relee la reserva y sus cocheras
     public SolicitudClienteDTO aprobar(UUID id) {
         SolicitudClienteEntity solicitud = bloquearPendiente(id);
         if (solicitud.getTipo() == ETipoSolicitud.CAMBIO_DNI) {
             // Cambia el DNI, deja aprobada la solicitud, borra las fotos, audita y programa el mail
             cambioDniService.aprobar(solicitud);
+            return aDto(solicitud);
+        }
+        if (solicitud.getTipo() == ETipoSolicitud.CANCELACION_RESERVA) {
+            // Anula el cobro (queda para devolver), cancela la reserva, audita y programa los mails
+            cancelacionService.aprobar(solicitud);
             return aDto(solicitud);
         }
         ClienteEntity cliente = solicitud.getCliente();
@@ -166,6 +176,13 @@ public class SolicitudClienteService {
             auditoria.registrar(cliente, EAccionCliente.SOLICITUD_RECHAZADA, texto, "Solicitud de cambio de DNI rechazada");
             notificador.despuesDelCommit("solicitud de cambio de DNI rechazada",
                     () -> emailService.solicitudCambioDniRechazada(datos));
+        } else if (solicitud.getTipo() == ETipoSolicitud.CANCELACION_RESERVA) {
+            // La reserva no se toca: sigue como estaba
+            DatosReservaEmail datosReserva = DatosReservaEmail.de(solicitud.getReserva());
+            auditoria.registrar(cliente, EAccionCliente.SOLICITUD_RECHAZADA, texto, "Solicitud de cancelación de la reserva "
+                    + datosReserva.codigo().toString().substring(0, 8) + " rechazada");
+            notificador.despuesDelCommit("solicitud de cancelación rechazada",
+                    () -> emailService.solicitudCancelacionRechazada(datosReserva, texto));
         } else {
             auditoria.registrar(cliente, EAccionCliente.SOLICITUD_RECHAZADA, texto, "Solicitud de reactivación rechazada");
             notificador.despuesDelCommit("solicitud de reactivación rechazada",
@@ -193,7 +210,8 @@ public class SolicitudClienteService {
                 c.getPublicId(), c.getNombre(), c.getApellido(), c.getDni(), c.getEmail(), nombreUsuario(c),
                 c.isEstado(), s.getFechaResolucion(), revisor, s.getMotivoRechazo(), s.getDniSolicitado(),
                 // Las fotos existen solo mientras el cambio de DNI está pendiente: al resolverlo se borran
-                s.getTipo() == ETipoSolicitud.CAMBIO_DNI && s.estaPendiente());
+                s.getTipo() == ETipoSolicitud.CAMBIO_DNI && s.estaPendiente(),
+                s.getTipo() == ETipoSolicitud.CANCELACION_RESERVA ? cancelacionService.detalle(s) : null);
     }
 
     private static String nombreUsuario(ClienteEntity cliente) {

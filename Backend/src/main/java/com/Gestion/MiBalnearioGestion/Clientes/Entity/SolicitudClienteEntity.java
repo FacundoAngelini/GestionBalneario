@@ -1,6 +1,7 @@
 package com.Gestion.MiBalnearioGestion.Clientes.Entity;
 
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EmpleadoEntity;
+import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -12,10 +13,11 @@ import java.util.UUID;
 
 /**
  * Solicitud de un cliente que revisa el personal (ADMIN, GERENTE o ADMINISTRACION).
- * Tipos: reactivación de la cuenta (G.2) y cambio de DNI (G.3). Los datos propios de un tipo van en
- * columnas que admiten null (el DNI pedido y el anterior). Las fotos del DNI están en
+ * Tipos: reactivación de la cuenta (G.2), cambio de DNI (G.3) y cancelación de una reserva pagada (ADR 0017).
+ * Los datos propios de un tipo van en columnas que admiten null (el DNI pedido y el anterior, la reserva). Las fotos del DNI están en
  * {@link FotoDniSolicitudEntity} y se borran al resolver.
- * Una sola pendiente por cliente y tipo: lo garantiza el servicio bloqueando la fila del cliente.
+ * Una sola pendiente por cliente y tipo (en la cancelación, por reserva): lo garantiza el servicio bloqueando
+ * la fila del cliente o la de la reserva.
  */
 @Entity
 @Table(name = "solicitudes_cliente", indexes = {
@@ -81,6 +83,11 @@ public class SolicitudClienteEntity {
     /** Cambio de DNI aprobado: el número que tenía el cliente antes del cambio. */
     @Column(name = "dni_anterior")
     private Integer dniAnterior;
+
+    /** Cancelación: la reserva pagada que el cliente quiere cancelar. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reserva_id")
+    private ReservaEntity reserva;
 
     public boolean estaPendiente() {
         return estado == EEstadoSolicitud.PENDIENTE;

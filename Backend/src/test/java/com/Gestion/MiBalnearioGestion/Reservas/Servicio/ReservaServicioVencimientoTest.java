@@ -2,6 +2,7 @@ package com.Gestion.MiBalnearioGestion.Reservas.Servicio;
 
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
@@ -61,6 +62,8 @@ class ReservaServicioVencimientoTest {
     @Mock private ReservaAuditoriaServicio auditoria;
     @Mock private Notificador notificador;
     @Mock private EntityManager entityManager;
+
+    @Mock private SolicitudClienteRepository solicitudRepository;
 
     @InjectMocks private ReservaServicio reservaServicio;
 

@@ -101,7 +101,35 @@
             }
 
             @if (esActiva(r)) {
-              @if (puedeCancelar(r)) {
+              @if (r.solicitudCancelacion?.estado === 'PENDIENTE') {
+                <div class="devolucion" role="status">
+                  <mat-icon aria-hidden="true">hourglass_top</mat-icon>
+                  <p>
+                    <strong>Cancelación solicitada, en revisión.</strong>
+                    La reserva sigue vigente. Te avisamos por mail cuando la revisen.
+                  </p>
+                </div>
+              } @else if (r.solicitudCancelacion?.estado === 'RECHAZADA') {
+                <p class="field__hint">
+                  Administración no aceptó la cancelación: {{ r.solicitudCancelacion?.motivoRechazo }}
+                </p>
+              } @else if (puedeSolicitarCancelacion(r)) {
+                @if (solicitando(); as s) {
+                  @if (s.reservaId === r.publicId) {
+                    <app-formulario-cancelacion [reserva]="r" [cocheras]="s.cocheras" (enviada)="alTerminarSolicitud()"
+                                                (fallida)="alTerminarSolicitud()" (descartada)="solicitando.set(null)" />
+                  }
+                }
+                @if (solicitando()?.reservaId !== r.publicId) {
+                  <div class="acciones-reserva">
+                    <button type="button" class="btn btn--secundario"
+                            [disabled]="procesando() !== null"
+                            (click)="abrirSolicitud(r)">
+                      @if (procesando() === r.publicId) { Procesando… } @else { Solicitar cancelación }
+                    </button>
+                  </div>
+                }
+              } @else if (puedeCancelar(r)) {
                 <div class="acciones-reserva">
                   <button type="button" class="btn btn--secundario"
                           [disabled]="procesando() !== null"
@@ -109,10 +137,15 @@
                     @if (procesando() === r.publicId) { Procesando… } @else { Cancelar reserva }
                   </button>
                 </div>
+              } @else if (r.cobro) {
+                <p class="field__hint">
+                  Esta reserva está pagada y empieza en menos de {{ horasCancelar }} horas. Para cancelarla, consultá en
+                  administración.
+                </p>
               } @else {
                 <p class="field__hint">
-                  Ya no se puede cancelar desde acá (el plazo es hasta {{ horasCancelar }} horas antes
-                  de la entrada). Consultá en administración.
+                  Esta reserva no se puede cancelar desde tu cuenta: el plazo es hasta {{ horasCancelar }} horas
+                  antes de la entrada. Si necesitás cambiarla, consultá en administración.
                 </p>
               }
             } @else {

@@ -12,6 +12,8 @@ import {
   ReservaPresencialRequest,
   ReservaPresencialResponse,
   ReservaRequest,
+  SolicitudCancelacion,
+  SolicitudCancelacionRequest,
 } from './reserva-model';
 
 @Service()
@@ -40,6 +42,11 @@ export class ReservaService {
 
   cancelar(pedido: CancelarReservaRequest) {
     return this.http.put<void>(`${this.apiUrl}/cancelar`, pedido);
+  }
+
+  /** Pide cancelar una reserva pagada: sigue vigente hasta que el personal la apruebe (ADR 0017). */
+  solicitarCancelacion(publicId: string, pedido: SolicitudCancelacionRequest) {
+    return this.http.post<SolicitudCancelacion>(`${this.apiUrl}/${publicId}/solicitud-cancelacion`, pedido);
   }
 
   // ---- Cliente y personal ----

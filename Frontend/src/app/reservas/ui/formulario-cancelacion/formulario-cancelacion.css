@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+.cancelacion p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.cancelacion .field {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.cancelacion .field__control {
+  width: 100%;
+  background-color: var(--color-superficie);
+}
+
+/* Alto fijo de 3 renglones, con barra si el texto es largo (como el motivo de rechazo) */
+.comentario {
+  min-height: 0;
+  resize: none;
+  line-height: 1.5;
+}
+
+@media (max-width: 39.999rem) {
+  .cancelacion {
+    padding: var(--espacio-3);
+  }
+}

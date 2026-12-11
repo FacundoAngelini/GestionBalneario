@@ -26,4 +26,23 @@
       }
     </dd>
   }
+  @case ('CANCELACION_RESERVA') {
+    @if (s.reserva; as r) {
+      <dt>Reserva</dt>
+      <dd>{{ r.recursos.join(', ') }} · {{ r.publicId.slice(0, 8) }} · {{ etiquetaEstado[r.estado] }}</dd>
+      <dt>Período</dt>
+      <dd><strong>{{ formatoRango(r.fechaInicio, r.fechaFin) }}</strong></dd>
+      @if (r.cocherasAsociadas.length > 0) {
+        <dt>Se cancela también</dt>
+        <dd>{{ r.cocherasAsociadas.join(', ') }} (queda sin carpa ni sombrilla)</dd>
+      }
+      <dt>{{ s.estado === 'PENDIENTE' ? 'A devolver' : 'Pagado' }}</dt>
+      <dd>
+        {{ formatoPrecio(r.monto) }}
+        @if (r.metodoPago) { · {{ etiquetaMetodo[r.metodoPago] }} }
+      </dd>
+    }
+    <dt>Comentario del cliente</dt>
+    <dd>{{ s.comentario || 'Sin comentario' }}</dd>
+  }
 }

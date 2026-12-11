@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import { formatoPrecio } from '../../../core/utils/moneda';
@@ -12,6 +13,7 @@ import { SelectorProductos, LineaSeleccion } from '../../ui/selector-productos/s
 import { TarjetaPedido } from '../../ui/tarjeta-pedido/tarjeta-pedido';
 import { TicketPedidoVista } from '../../ui/ticket-pedido/ticket-pedido';
 import { CuentaMesaService } from '../../data-access/cuenta-mesa-service';
+import { CobroPedidoService } from '../../data-access/cobro-pedido-service';
 import { CobroPosnet } from '../../data-access/cobro-posnet';
 import { ErroresPedido, AccionPedido } from '../../data-access/errores-pedido';
 import {
@@ -37,6 +39,7 @@ export class Mesas {
   private readonly productosApi = inject(ProductoService);
   private readonly errores = inject(ErroresPedido);
   private readonly dialogos = inject(Dialogos);
+  private readonly cobrosApi = inject(CobroPedidoService);
   private readonly cobroEfectivo = inject(CobroEfectivo);
   private readonly cobroPosnet = inject(CobroPosnet);
 
@@ -81,6 +84,20 @@ export class Mesas {
   protected readonly lineasCuenta = computed(() => {
     const cuenta = this.cuentaActual();
     return cuenta ? lineasDePedido(cuenta) : [];
+  });
+  // Solo informa: con la cuenta abierta no se pide, y al cobrar en efectivo se vuelve a cotizar
+  private readonly cuentaPorCobrar = computed(() => {
+    const cuenta = this.cuentaActual();
+    return cuenta?.cuentaCerrada ? cuenta.publicId : undefined;
+  });
+  private readonly cotizacion = rxResource({
+    params: () => this.cuentaPorCobrar(),
+    stream: ({ params }) => this.cobrosApi.cotizarEfectivo(params),
+  });
+  /** null sin descuento, mientras carga o si falló: la línea no se muestra y se puede cobrar igual. */
+  protected readonly precioEfectivo = computed(() => {
+    const cotizacion = this.cotizacion.hasValue() ? this.cotizacion.value() : null;
+    return cotizacion && cotizacion.descuentoPorcentaje > 0 ? cotizacion : null;
   });
   protected readonly cantidadSeleccionada = computed(() =>
     this.seleccion().reduce((total, linea) => total + linea.cantidad, 0),

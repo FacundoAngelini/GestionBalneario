@@ -21,6 +21,13 @@ public interface IReservaServicio {
                                               UUID clientePublicId);
     void cancelarReservaPorPersonal(UUID reservaPublicId, boolean cancelarCocherasAsociadas);
     List<ReservaDTO> listarCocherasDependientes(UUID reservaPublicId);
+    /**
+     * La reserva y, detrás, las cocheras activas que quedarían sin alojamiento si se cancela: todas bloqueadas y
+     * releídas con su pago. Quien la llama tiene que abrir la transacción en READ_COMMITTED.
+     */
+    List<ReservaEntity> bloquearConCocheras(UUID reservaPublicId);
+    /** Cancela reservas ya bloqueadas y validadas, con su auditoría. No manda mails. */
+    void marcarCanceladas(List<ReservaEntity> reservas, String detalle);
     void cancelarReservaPorExpiracion(UUID publicId);
     ReservaDTO reservarSinPago(ReservaDTO dto);
     void validarAnticipacionPagoEnBalneario(LocalDate fechaInicio);

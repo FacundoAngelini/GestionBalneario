@@ -198,6 +198,12 @@
 
   @if (puedeElegir() && seleccion.elegidos().length > 0) {
     <div class="seleccion" role="region" aria-label="Recursos elegidos">
+      @if (seleccion.cocheraSinAlojamiento()) {
+        <p class="aviso seleccion__aviso" role="alert">
+          Para reservar una cochera elegí también una carpa o una sombrilla.
+        </p>
+      }
+
       <details>
         <summary>{{ cantidadTexto() }} · {{ formatoPrecio(seleccion.total()) }}</summary>
         <ul class="seleccion__lista">
@@ -214,12 +220,6 @@
           Quitar todos
         </button>
       </details>
-
-      @if (seleccion.cocheraSinAlojamiento()) {
-        <p class="field__error" role="alert">
-          Para reservar una cochera elegí también una carpa o una sombrilla.
-        </p>
-      }
 
       <button type="button" class="btn btn--primary"
               [disabled]="!seleccion.puedeContinuar()" (click)="continuar()">

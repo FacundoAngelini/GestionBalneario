@@ -34,9 +34,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -275,6 +277,79 @@ class ReservaCobroServicioTest {
 
         assertThrows(DatosInvalidoException.class, () -> cobroServicio.anularCobro(id, "Sin cobro", true));
         verifyNoInteractions(pagoADevolverRepository, notificador);
+    }
+
+    // ---- Cancelar una reserva pagada (ADR 0017) ----
+
+    @Test
+    void cancelarConDevolucionAnulaElCobroYMandaUnSoloMail() {
+        UUID id = UUID.randomUUID();
+        ReservaEntity reserva = reservaFutura(id, MetodoPago.MERCADO_PAGO, "MP-777");
+        when(reservaServicio.bloquearConCocheras(id)).thenReturn(List.of(reserva));
+        when(actorActual.obtener()).thenReturn(new ActorActual.Actor("gerente1", null));
+
+        assertEquals(List.of(reserva), cobroServicio.cancelarConDevolucion(id, "Solicitud aprobada"));
+
+        PagoADevolverEntity fila = filaGuardada();
+        assertEquals(EMotivoDevolucion.COBRO_RESERVA_ANULADO, fila.getMotivo());
+        assertEquals("MP-777", fila.getPaymentIdMp());
+        assertEquals(0, new java.math.BigDecimal("18000").compareTo(fila.getMonto()));
+        assertEquals(EestadoPago.ANULADO, reserva.getPagosReservaaa().getEestadoPago());
+        verify(reservaServicio).marcarCanceladas(eq(List.of(reserva)), contains("Solicitud aprobada"));
+        ArgumentCaptor<Runnable> accion = ArgumentCaptor.forClass(Runnable.class);
+        verify(notificador).despuesDelCommit(anyString(), accion.capture());
+        accion.getValue().run();
+        verify(emailService).cancelacionConDevolucion(any(), eq(18000.0), eq("por Mercado Pago"));
+        verifyNoMoreInteractions(emailService);
+    }
+
+    @Test
+    void laCocheraPagadaTambienQuedaParaDevolverYLaSinPagarSoloSeCancela() {
+        UUID id = UUID.randomUUID();
+        ReservaEntity carpa = reservaFutura(id, MetodoPago.MERCADO_PAGO, "MP-777");
+        ReservaEntity pagada = reservaFutura(UUID.randomUUID(), MetodoPago.EFECTIVO, null);
+        ReservaEntity sinPagar = reservaFutura(UUID.randomUUID(), MetodoPago.EFECTIVO, null);
+        sinPagar.setPagosReservaaa(null);
+        when(reservaServicio.bloquearConCocheras(id)).thenReturn(List.of(carpa, pagada, sinPagar));
+        when(actorActual.obtener()).thenReturn(new ActorActual.Actor("gerente1", null));
+
+        cobroServicio.cancelarConDevolucion(id, "Solicitud aprobada");
+
+        verify(pagoADevolverRepository, times(2)).save(any());
+        ArgumentCaptor<Runnable> accion = ArgumentCaptor.forClass(Runnable.class);
+        verify(notificador, times(3)).despuesDelCommit(anyString(), accion.capture());
+        accion.getAllValues().forEach(Runnable::run);
+        verify(emailService).cancelacionConDevolucion(any(), eq(18000.0), eq("por Mercado Pago"));
+        verify(emailService).cancelacionConDevolucion(any(), eq(18000.0), eq("en el balneario"));
+        verify(emailService).cancelacionReserva(any());
+    }
+
+    @Test
+    void siYaEmpezoOCambioDeEstadoNoSeCancelaNada() {
+        UUID id = UUID.randomUUID();
+        ReservaEntity reserva = reservaFutura(id, MetodoPago.MERCADO_PAGO, "MP-777");
+        when(reservaServicio.bloquearConCocheras(id)).thenReturn(List.of(reserva));
+
+        reserva.setFechaInicio(LocalDate.now());
+        assertThrows(ConflictoException.class, () -> cobroServicio.cancelarConDevolucion(id, "x"));
+        reserva.setFechaInicio(LocalDate.now().plusDays(5));
+        reserva.setEstadoReserva(EReservaEstado.CANCELADA);
+        assertThrows(ConflictoException.class, () -> cobroServicio.cancelarConDevolucion(id, "x"));
+        reserva.setEstadoReserva(EReservaEstado.CONFIRMADA);
+        reserva.getPagosReservaaa().setEestadoPago(EestadoPago.ANULADO);
+        assertThrows(ConflictoException.class, () -> cobroServicio.cancelarConDevolucion(id, "x"));
+
+        verifyNoInteractions(pagoADevolverRepository, notificador, auditoria);
+        verify(reservaServicio, never()).marcarCanceladas(any(), any());
+    }
+
+    private ReservaEntity reservaFutura(UUID id, MetodoPago metodo, String paymentIdMp) {
+        ReservaEntity reserva = reserva(id, EReservaEstado.CONFIRMADA);
+        reserva.setFechaInicio(LocalDate.now().plusDays(5));
+        reserva.setFechaFin(LocalDate.now().plusDays(6));
+        reserva.setPagosReservaaa(PagoReservaEntity.builder().eestadoPago(EestadoPago.PAGADO).metodoPago(metodo)
+                .monto(18000.0).paymentIdMp(paymentIdMp).reserva(reserva).build());
+        return reserva;
     }
 
     private ReservaEntity reservaCobrada(UUID id, MetodoPago metodo, String paymentIdMp) {

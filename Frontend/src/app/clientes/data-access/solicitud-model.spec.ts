@@ -8,7 +8,7 @@ import {
 } from './solicitud-model';
 
 // Copias a mano de los enums del backend (ETipoSolicitud, EEstadoSolicitud y EAccionCliente)
-const TIPOS_BACKEND = ['REACTIVACION', 'CAMBIO_DNI'];
+const TIPOS_BACKEND = ['REACTIVACION', 'CAMBIO_DNI', 'CANCELACION_RESERVA'];
 const LADOS_BACKEND = ['FRENTE', 'DORSO'];
 const ESTADOS_BACKEND = ['PENDIENTE', 'APROBADA', 'RECHAZADA'];
 const ACCIONES_CLIENTE_BACKEND = [

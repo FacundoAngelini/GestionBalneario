@@ -9,6 +9,13 @@
   margin-bottom: var(--espacio-2);
 }
 
+/* En pantallas anchas, los botones de la tarjeta miden lo mismo (en celular ya ocupan todo el ancho) */
+@media (min-width: 40rem) {
+  .acciones-reserva .btn {
+    min-width: 13.5rem;
+  }
+}
+
 /* Devolución de un pago de la reserva (C.6c) */
 .devolucion {
   display: flex;

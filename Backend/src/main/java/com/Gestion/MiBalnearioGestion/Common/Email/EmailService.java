@@ -764,6 +764,81 @@ public class EmailService {
                 )
         );
     }
+
+    /** Se aprobó la solicitud del cliente (ADR 0017): la reserva queda cancelada y lo pagado, para devolver. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> cancelacionConDevolucion(DatosReservaEmail r, double monto, String medioDevolucion) {
+        String introduccion = "Aceptamos la cancelación de tu reserva. Te vamos a devolver $" + monto + " "
+                + medioDevolucion + " y te avisamos por mail cuando esté hecho.";
+        String advertencia = "Podés seguir la devolución en \"Mis reservas\".";
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de cancelación con devolución",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "Cancelamos tu reserva",
+                        "Aceptamos tu solicitud de cancelación.",
+                        "Tu reserva fue cancelada",
+                        "Vamos a devolverte el dinero.",
+                        "Hola, " + r.clienteNombre() + ".",
+                        introduccion,
+                        List.of(
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Período", r.desde() + " al " + r.hasta()),
+                                new EmailHtml.Dato("Recursos", r.recursos()),
+                                new EmailHtml.Dato("Monto a devolver", "$" + monto)
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + r.clienteNombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + "Reserva: " + r.codigo() + "\n"
+                                + "Período: " + r.desde() + " al " + r.hasta() + "\n"
+                                + "Recursos: " + r.recursos() + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
+    /** El motivo lo escribió el personal para el cliente. La reserva no cambió. */
+    @Async("emailExecutor")
+    public CompletableFuture<Void> solicitudCancelacionRechazada(DatosReservaEmail r, String motivo) {
+        String introduccion = "Revisamos tu pedido para cancelar la reserva y no pudimos aceptarlo.";
+        String advertencia = "Si tenés dudas, consultá en administración.";
+
+        return ejecutarEmail(
+                r.clienteEmail(),
+                "de cancelación no aceptada",
+                () -> enviarPlantilla(
+                        r.clienteEmail(),
+                        "Tu solicitud de cancelación no fue aceptada",
+                        "Revisamos tu pedido para cancelar la reserva.",
+                        "Solicitud no aceptada",
+                        "Tu reserva no tuvo cambios.",
+                        "Hola, " + r.clienteNombre() + ".",
+                        introduccion,
+                        List.of(
+                                new EmailHtml.Dato("Código de reserva", String.valueOf(r.codigo())),
+                                new EmailHtml.Dato("Estado de la reserva", r.estado()),
+                                new EmailHtml.Dato("Período", r.desde() + " al " + r.hasta()),
+                                new EmailHtml.Dato("Recursos", r.recursos()),
+                                new EmailHtml.Dato("Motivo", motivo)
+                        ),
+                        null,
+                        null,
+                        advertencia,
+                        "Hola, " + r.clienteNombre() + ".\n\n"
+                                + introduccion + "\n\n"
+                                + "Reserva: " + r.codigo() + "\n"
+                                + "Estado: " + r.estado() + "\n"
+                                + "Motivo: " + motivo + "\n\n"
+                                + advertencia
+                )
+        );
+    }
+
     // =========================================================
     // PEDIDOS
     // =========================================================

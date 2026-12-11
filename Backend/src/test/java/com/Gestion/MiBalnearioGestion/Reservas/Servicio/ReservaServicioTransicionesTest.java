@@ -1,7 +1,10 @@
 package com.Gestion.MiBalnearioGestion.Reservas.Servicio;
 
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.EEstadoSolicitud;
+import com.Gestion.MiBalnearioGestion.Clientes.Entity.SolicitudClienteEntity;
 import com.Gestion.MiBalnearioGestion.Clientes.Repository.ClientesRepository;
+import com.Gestion.MiBalnearioGestion.Clientes.Repository.SolicitudClienteRepository;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
@@ -68,6 +71,7 @@ class ReservaServicioTransicionesTest {
     @Mock private ReservaAuditoriaServicio auditoria;
     @Mock private Notificador notificador;
     @Mock private EntityManager entityManager;
+    @Mock private SolicitudClienteRepository solicitudRepository;
 
     @InjectMocks private ReservaServicio reservaServicio;
 
@@ -341,6 +345,44 @@ class ReservaServicioTransicionesTest {
         ReservaEntity carpa = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(5), null);
         carpa.getRecursos().add(CarpaEntity.builder().build());
         return carpa;
+    }
+
+    @Test
+    void paraLaSolicitudDeCancelacionBloqueaLaCarpaYDespuesLasCocherasActivas() {
+        ReservaEntity carpa = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(5), null);
+        carpa.getRecursos().add(CarpaEntity.builder().build());
+        ReservaEntity cerrada = cocheraReservada(1L, null);
+        ReservaEntity pagada = cocheraReservada(2L, null);
+        when(reservaRepository.cocherasDelClienteEnRango(any(), any(), any(), any(), eq(carpa.getPublicId()))).thenReturn(List.of(pagada, cerrada));
+        when(reservaRepository.clienteTieneAlojamientoQueCubreExcluyendo(any(), any(), any(), any(), eq(carpa.getPublicId()))).thenReturn(false);
+        when(reservaRepository.findByPublicId(carpa.getPublicId())).thenReturn(Optional.of(carpa));
+        PagoReservaEntity pago = PagoReservaEntity.builder().eestadoPago(EestadoPago.PAGADO).build();
+        when(ipagoRepository.findByReservaPublicId(any())).thenReturn(Optional.empty());
+        when(ipagoRepository.findByReservaPublicId(pagada.getPublicId())).thenReturn(Optional.of(pago));
+        cerrada.setEstadoReserva(EReservaEstado.CANCELADA);
+
+        assertEquals(List.of(carpa, pagada), reservaServicio.bloquearConCocheras(carpa.getPublicId()));
+
+        InOrder orden = inOrder(entityManager);
+        orden.verify(entityManager).refresh(carpa, LockModeType.PESSIMISTIC_WRITE);
+        orden.verify(entityManager).refresh(cerrada, LockModeType.PESSIMISTIC_WRITE);
+        orden.verify(entityManager).refresh(pagada, LockModeType.PESSIMISTIC_WRITE);
+        assertSame(pago, pagada.getPagosReservaaa(), "el cobro recién creado no se pierde");
+    }
+
+    @Test
+    void elClienteVeLaUltimaSolicitudDeCancelacionDeSuReserva() {
+        ReservaEntity reserva = reserva(EReservaEstado.CONFIRMADA, LocalDate.now().plusDays(5), null);
+        reserva.setId(9L);
+        when(reservaRepository.findByPublicId(reserva.getPublicId())).thenReturn(Optional.of(reserva));
+        when(reservaMapper.convertToDTO(any())).thenReturn(new ReservaDTO());
+        when(solicitudRepository.findByReserva_IdInOrderByIdAsc(List.of(9L))).thenReturn(List.of(
+                SolicitudClienteEntity.builder().reserva(reserva).estado(EEstadoSolicitud.RECHAZADA).motivoRechazo("No se puede").build()));
+
+        ReservaDTO dto = reservaServicio.buscarPorPublicId(reserva.getPublicId());
+
+        assertEquals(EEstadoSolicitud.RECHAZADA, dto.getSolicitudCancelacion().estado());
+        assertEquals("No se puede", dto.getSolicitudCancelacion().motivoRechazo());
     }
 
     private ReservaEntity cocheraReservada(Long id, PagoReservaEntity pago) {
