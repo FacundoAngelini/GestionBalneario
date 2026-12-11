@@ -3,23 +3,25 @@ services:
     image: mysql:8.0
     container_name: balneario_db
     restart: always
-    env_file:
-      - .env
+    # Sin env_file: la base recibe solo sus variables, no los secretos del backend
     environment:
       MYSQL_DATABASE: ${DB_NAME}
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
       TZ: America/Argentina/Buenos_Aires
     command: --default-time-zone=-03:00
     ports:
-      - "3307:3306"
+      # Solo desde esta máquina (desarrollo con el backend en IntelliJ)
+      - "127.0.0.1:3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD}"]
+      # Consulta real por TCP: ping da OK con la clave incorrecta y durante la inicialización
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysql -h 127.0.0.1 -u root -e 'SELECT 1' \"$$MYSQL_DATABASE\""]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 10
+      start_period: 120s
+    mem_limit: 768m
 
   backend:
     build:
@@ -50,8 +52,19 @@ services:
       MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN}
       MP_REDIRECT_URL: ${MP_REDIRECT_URL}
       MP_WEBHOOK_URL: ${MP_WEBHOOK_URL}
-    ports:
-      - "8080:8080"
+    # Sin ports: al backend se llega solo por nginx
+    expose:
+      - "8080"
+    healthcheck:
+      # Ruta pública que consulta la base
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/api/v1/temporada"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 240s
+    mem_limit: 768m
+    # Spring espera hasta 60 s para terminar los mails pendientes; Docker corta a los 10 s por defecto
+    stop_grace_period: 70s
     depends_on:
       db:
         condition: service_healthy
@@ -64,8 +77,16 @@ services:
     restart: always
     ports:
       - "4200:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 128m
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   mysql_data:

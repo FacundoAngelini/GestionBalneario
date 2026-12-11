@@ -69,7 +69,7 @@ class ValidacionDatosIncompletosTest {
     }
 
     @RestController
-    static class Controlador {
+    class Controlador {
         @PostMapping("/cancelar")
         void cancelar(@Valid @RequestBody CancelarReservaDTO dto) {
         }

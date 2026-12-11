@@ -22,7 +22,7 @@ Reunir en un solo lugar la operación diaria del personal y la experiencia de lo
 | **Reservas** | Reserva web con pago online o en el balneario, carga en el mostrador, confirmación, rechazo, cancelación, vencimiento automático y finalización. |
 | **Cobros** | Cobro en el mostrador en efectivo (con descuento configurable), con tarjeta o con Mercado Pago (posnet); anulación con motivo y comprobante interno. |
 | **Pagos Online** | Mercado Pago para reservas y pedidos, con avisos de pago firmados, pantalla de pagos y registro de las devoluciones, que se hacen a mano. |
-| **Pedidos Gastronómicos** | Pedido online desde la carpa o sombrilla, cuenta de mesa, pedido para llevar, cocina, reparto y cobro. La pantalla del cliente está terminada; las de mozo, cocinero, repartidor y cajero están en integración. |
+| **Pedidos Gastronómicos** | Pedido online desde la carpa o sombrilla, cuenta de mesa, pedido para llevar, cocina, reparto y cobro. Cada rol tiene su pantalla: cliente, mozo, cocinero, repartidor y cajero. |
 | **Productos** | Menú con foto, categoría y precio; cada producto está disponible o agotado. |
 | **Galería y Mapa** | Fotos del balneario en el inicio y mapa con zoom para ubicar las carpas al reservar. |
 | **Clientes** | Listado, búsqueda por DNI, ficha e historial, alta, modificación, baja lógica y reactivación. |
@@ -165,7 +165,7 @@ El backend expone sus endpoints bajo el prefijo `/api/v1`. Con el servidor activ
 ### Configuración Inicial
 1. Copiar `.envExample` como `.env` en la raíz y completar los valores. Docker Compose lo lee; **Spring Boot no**: al ejecutar el backend por separado, las mismas variables van en la configuración de ejecución o en el entorno. El `.env` nunca se sube al repositorio.
 2. `JWT_SECRET` tiene que ser aleatorio y de al menos 32 bytes (`openssl rand -base64 48`): con uno vacío, corto o de ejemplo el backend no arranca. Tampoco arranca sin las variables de Cloudinary.
-3. En el primer arranque, el `DataLoader` crea roles, permisos, sectores, temporada, las mesas y la cuenta de administrador (`admin_supremo`), con la contraseña de `SEED_ADMIN_PASSWORD`, que es obligatoria. `SEED_GERENTE_PASSWORD` es opcional: solo si tiene valor se crea también la cuenta de desarrollo `gerente_prueba`; en producción se deja vacía. No hay credenciales por defecto.
+3. En el primer arranque, el `DataLoader` crea roles, permisos, sectores, temporada, las mesas y la cuenta de administrador (`admin_supremo`), con la contraseña de `SEED_ADMIN_PASSWORD`, que es obligatoria: vacía o sin definir, el backend no arranca. `SEED_GERENTE_PASSWORD` es opcional: solo si tiene valor se crea también la cuenta de desarrollo `gerente_prueba`; en producción se deja vacía. No hay credenciales por defecto.
 
 ### Opción 1: Desarrollo (base en Docker, backend y frontend por separado)
 
@@ -193,14 +193,81 @@ npm start
 ```
 
 ### Opción 2: Todo con Docker Compose
-Desde la raíz del repositorio (`GestionBalneario/`):
+
+Levanta la base, el backend y el frontend con nginx. La única entrada es nginx, en `http://localhost:4200`: el backend no publica ningún puerto y la base solo responde en `127.0.0.1:3307`. No mezclar esta opción con un backend ejecutado por separado.
+
+**Requisitos**
+* Docker Desktop, o Docker Engine con Docker Compose v2. No hacen falta Java ni Node.
+* Conexión a internet para compilar: se bajan dependencias y tipografías.
+* Memoria: los contenedores pueden usar hasta 1,7 GB, y compilar necesita más. Con poca RAM, cerrar el IDE y `ng serve`, y compilar una imagen por vez.
+
+**Variables**
+
+Se cargan en el `.env` de la raíz (ver *Configuración Inicial*). Para Docker, además:
+
+| Variable | Valor |
+| :--- | :--- |
+| `DB_USERNAME` | `root`: el compose no crea otro usuario. |
+| `DB_PASSWORD` | Contraseña de ese usuario. MySQL la toma solo al crear la base. |
+| `DB_URL` | No se usa: la URL la arma `docker-compose.yml`. |
+| `FRONTEND_URL` | `http://localhost:4200`, o la URL pública. Es la base de los links de los mails. |
+| `SEED_ADMIN_PASSWORD` | Obligatoria: vacía o sin definir, el backend no arranca. |
+| `SWAGGER_ENABLED` | `false`. No dejarla vacía. |
+
+Si un valor lleva el signo `$`, escribirlo entre comillas simples.
+
+**Comandos**, desde la raíz del repositorio:
 
 ```bash
-docker compose up --build
-```
-*(Para detener los servicios: `docker compose down`)*
+# Revisar la configuración. Siempre con --quiet: sin eso, muestra los secretos en pantalla
+docker compose config --quiet
 
-Esta opción está pendiente de validar de punta a punta. No mezclarla con un backend ejecutado por separado.
+# Compilar, una imagen por vez
+docker compose build backend
+docker compose build frontend
+
+# Levantar (la base, después el backend y al final nginx) y ver el estado
+docker compose up -d
+docker compose ps
+
+# Ver los logs
+docker compose logs -f backend
+
+# Aplicar un cambio del .env en el backend
+docker compose up -d backend
+
+# Detener, sin borrar los datos
+docker compose down
+```
+
+No usar `docker compose down -v`: borra la base de datos.
+
+**Primer arranque**
+1. Esperar a que los tres servicios figuren como `healthy`; puede tardar varios minutos. Si el backend se reinicia una y otra vez, el motivo está en su log.
+2. Entrar a `http://localhost:4200` con el usuario `admin_supremo` y la contraseña de `SEED_ADMIN_PASSWORD`.
+3. **Configurar la temporada** en *Configuración*. Una base nueva trae la temporada del 1/12/2027 al 15/4/2028, y solo se reserva dentro de la temporada vigente.
+4. Cargar los recursos y sus tarifas, y crear los empleados.
+
+Los datos quedan en el volumen `mysql_data`. La opción 1 usa el mismo volumen: las dos comparten la base.
+
+**Webhook de Mercado Pago con un túnel**
+1. Abrir el túnel hacia nginx: `ngrok http 127.0.0.1:4200`.
+2. En el `.env`, poner la URL `https` del túnel, sin `/` final, en `MP_REDIRECT_URL` y `MP_WEBHOOK_URL`. Cargar `MP_WEBHOOK_SECRET` con la clave secreta de la aplicación de Mercado Pago.
+3. Recrear el backend: `docker compose up -d backend`.
+4. Probar el camino con un aviso sin firma:
+   ```bash
+   curl -i -X POST "https://<tu-tunel>/api/v1/public/webhooks/mercadopago?type=payment&data.id=1" -H "Content-Type: application/json" -d "{}"
+   ```
+   Tiene que responder `401`, y el log del backend tiene que mostrar `Webhook MP recibido` y `Webhook MP rechazado`.
+5. Para un pago de prueba, entrar por la URL del túnel, no por `localhost`. Cerrar el túnel al terminar.
+
+**Swagger**
+
+En esta opción no se puede ver, aunque `SWAGGER_ENABLED` esté en `true`: nginx solo pasa `/api/` y el backend no publica puertos. Para usarlo, ejecutar el backend con la opción 1 y `SWAGGER_ENABLED=true` en su configuración de ejecución.
+
+**HTTPS**
+
+nginx sirve HTTP. En un servidor público hace falta un proxy con HTTPS adelante; en ese caso hay que indicarle a nginx que confíe en la IP que informa ese proxy (`set_real_ip_from`), porque si no todos los clientes comparten el límite de intentos por IP.
 
 ---
 

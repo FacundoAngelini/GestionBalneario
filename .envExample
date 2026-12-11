@@ -1,10 +1,12 @@
 # Base de datos
 DB_NAME=nombre_de_base_de_datos
-DB_USERNAME=db_username
-DB_PASSWORD=db_password
+# Con Docker Compose, DB_USERNAME tiene que ser root: no se crea otro usuario, y DB_PASSWORD es su contraseña.
+# MySQL la toma solo al crear la base: cambiarla acá después no la cambia en una base que ya existe.
+DB_USERNAME=root
+DB_PASSWORD=
 
-# Spring datasource (apunta al servicio "db" de docker-compose)
-DB_URL=db_URL
+# Solo para el backend fuera de Docker. Con Docker Compose no se usa: la URL la arma docker-compose.yml.
+DB_URL=jdbc:mysql://localhost:3307/nombre_de_base_de_datos
 
 # JWT
 # JWT_SECRET: al menos 32 bytes y aleatorio; con uno vacío, corto o de ejemplo el backend no arranca.
@@ -50,7 +52,7 @@ CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 
-# Contraseña de admin_supremo: obligatoria
+# Contraseña de admin_supremo: obligatoria. Vacía o sin definir, el backend no arranca.
 SEED_ADMIN_PASSWORD=
 # Contraseña de gerente_prueba, solo para desarrollo: vacía, no se crea la cuenta. En producción, dejarla vacía.
 SEED_GERENTE_PASSWORD=
