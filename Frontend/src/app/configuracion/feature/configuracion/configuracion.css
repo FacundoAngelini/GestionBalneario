@@ -21,12 +21,6 @@
   color: var(--color-primario);
 }
 
-.configuracion__cargando {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
 .configuracion__vigente,
 .configuracion__ejemplo {
   margin: 0;

@@ -18,12 +18,6 @@
   margin: 0;
 }
 
-.mapa__cargando {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
 .mapa__descripcion-campo {
   width: 100%;
 }

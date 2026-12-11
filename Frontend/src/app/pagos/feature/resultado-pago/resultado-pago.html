@@ -2,7 +2,7 @@
   <article class="card resultado" [class]="'resultado--' + fase()" aria-live="polite">
     @switch (fase()) {
       @case ('consultando') {
-        <mat-spinner class="resultado__espera" diameter="48" aria-hidden="true" />
+        <mat-spinner diameter="48" aria-hidden="true" />
         @if (retorno === 'fallido') {
           <h1 class="titulo-editorial">Estamos verificando tu pago</h1>
           <p role="status">Consultamos con el balneario si el pago se registró.</p>

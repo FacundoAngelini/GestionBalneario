@@ -64,10 +64,6 @@
   width: 100%;
 }
 
-.subir-imagen__acciones [matButton='filled'] mat-spinner {
-  --mat-progress-spinner-active-indicator-color: var(--color-texto-sobre-primario);
-}
-
 .subir-imagen__nombre {
   min-width: 0;
   color: var(--color-texto-suave);
