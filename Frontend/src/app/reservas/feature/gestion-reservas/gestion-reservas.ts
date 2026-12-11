@@ -382,6 +382,7 @@ export class GestionReservas {
       `¿Cancelar la reserva confirmada de ${reserva.clienteNombre}?\n${this.titulo(reserva)} · ${formatoRango(reserva.fechaInicio, reserva.fechaFin)}\n\n` +
         `Los recursos se liberan.${aviso}\n\nEsta acción no se puede deshacer.`,
       'Sí, cancelar',
+      'Volver',
     );
     if (!confirmado) return;
 

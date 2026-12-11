@@ -110,6 +110,31 @@ describe('MisPedidos', () => {
     expect(raiz.textContent).not.toContain('necesitás una reserva');
   });
 
+  it('mientras consulta las reservas, o si fallan, no dice que falta una reserva', () => {
+    fixture = TestBed.createComponent(MisPedidos);
+    raiz = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    http.expectOne(URL_PRODUCTOS).flush([]);
+    http.expectOne(URL_DEVOLUCIONES).flush([]);
+    http.expectOne(URL_MIOS).flush([]);
+    fixture.detectChanges();
+    expect(raiz.textContent).toContain('Consultando tus reservas…');
+    expect(raiz.textContent).not.toContain('necesitás una reserva');
+
+    http.expectOne((r) => r.url === URL_RESERVAS).flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(raiz.textContent).toContain('No pudimos consultar tus reservas');
+    expect(raiz.textContent).not.toContain('necesitás una reserva');
+
+    botonCon('Reintentar')!.click();
+    fixture.detectChanges();
+    expect(raiz.textContent).toContain('Consultando tus reservas…');
+    http.expectOne((r) => r.url === URL_RESERVAS).flush([reservaConfirmadaDeHoy]);
+    fixture.detectChanges();
+    expect(raiz.textContent).not.toContain('Consultando tus reservas');
+    expect(botonCon('Reintentar')).toBeUndefined();
+  });
+
   it('con un pedido sin pagar abre "Mis pedidos" con la cuenta regresiva, que avanza cada segundo', () => {
     abrir([pedidoDePrueba()]);
     expect(raiz.textContent).toContain('En curso');

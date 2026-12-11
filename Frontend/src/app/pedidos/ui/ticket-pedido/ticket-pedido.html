@@ -12,17 +12,21 @@
     <thead>
       <tr>
         <th scope="col">Producto</th>
-        <th scope="col" class="ticket__numero">Cant.</th>
-        <th scope="col" class="ticket__numero">Precio</th>
+        <th scope="col" class="ticket__numero ticket__columna">Cant.</th>
+        <th scope="col" class="ticket__numero ticket__columna">Precio</th>
         <th scope="col" class="ticket__numero">Subtotal</th>
       </tr>
     </thead>
     <tbody>
       @for (l of ticket().lineas; track $index) {
         <tr>
-          <td>{{ l.producto }}</td>
-          <td class="ticket__numero">{{ l.cantidad }}</td>
-          <td class="ticket__numero">{{ formatoPrecio(l.precioUnitario) }}</td>
+          <td class="ticket__producto">
+            {{ l.producto }}
+            <!-- En pantallas chicas reemplaza a las columnas Cant. y Precio -->
+            <span class="ticket__unitario">{{ l.cantidad }} × {{ formatoPrecio(l.precioUnitario) }}</span>
+          </td>
+          <td class="ticket__numero ticket__columna">{{ l.cantidad }}</td>
+          <td class="ticket__numero ticket__columna">{{ formatoPrecio(l.precioUnitario) }}</td>
           <td class="ticket__numero">{{ formatoPrecio(l.subtotal) }}</td>
         </tr>
       }
@@ -32,17 +36,17 @@
   <dl class="ticket__totales">
     <div>
       <dt>Subtotal</dt>
-      <dd>{{ formatoPrecio(ticket().subtotal) }}</dd>
+      <dd class="ticket__importe">{{ formatoPrecio(ticket().subtotal) }}</dd>
     </div>
     @if (hayDescuento()) {
       <div>
         <dt>Descuento por efectivo ({{ ticket().descuentoPorcentaje }} %)</dt>
-        <dd>−{{ formatoPrecio(ticket().descuentoMonto) }}</dd>
+        <dd class="ticket__importe">−{{ formatoPrecio(ticket().descuentoMonto) }}</dd>
       </div>
     }
     <div class="ticket__total">
       <dt>Total</dt>
-      <dd>{{ formatoPrecio(ticket().total) }}</dd>
+      <dd class="ticket__importe">{{ formatoPrecio(ticket().total) }}</dd>
     </div>
     <div>
       <dt>Medio de pago</dt>

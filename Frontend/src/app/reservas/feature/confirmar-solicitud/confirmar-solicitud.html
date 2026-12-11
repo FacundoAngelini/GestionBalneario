@@ -28,7 +28,7 @@
           <dt>Estado</dt>
           <dd>{{ etiquetaEstado[item.reserva.estadoReserva] }}</dd>
           <dt>Código</dt>
-          <dd class="codigo">{{ item.reserva.publicId }}</dd>
+          <dd class="codigo">{{ codigo(item.reserva) }}</dd>
         </dl>
       </article>
     }
@@ -52,25 +52,31 @@
   </a>
 </div>
   } @else {
-    <form class="solicitud__form" (submit)="confirmar($event)" novalidate>
+    <form class="solicitud__form" (submit)="confirmar($event)" novalidate [attr.aria-busy]="enviando()">
       <section class="card seccion">
-        <h2>Tu estadía</h2>
-        <dl class="datos">
-          <dt>Modalidad</dt>
-          <dd>{{ modalidadTexto() }}</dd>
-          <dt>Período</dt>
-          <dd>{{ periodoTexto() }}</dd>
-        </dl>
+        <h2>Tu reserva</h2>
+        @if (estadia(); as e) {
+          <dl class="datos">
+            <dt>Entrada</dt>
+            <dd>{{ e.entrada }}</dd>
+            <dt>Salida</dt>
+            <dd>{{ e.salida }}</dd>
+            <dt>Duración</dt>
+            <dd>{{ e.duracion }}</dd>
+            <dt>Modalidad</dt>
+            <dd>{{ e.modalidad }}</dd>
+          </dl>
+        }
       </section>
 
       <section class="card seccion">
-        <h2>Recursos elegidos</h2>
+        <h2>Recursos</h2>
         <ul class="lista-recursos">
           @for (l of lineas(); track l.recurso.publicId) {
             <li>
-              <span>
-                {{ l.recurso.nombre }}
-                <span class="field__hint">· {{ etiquetaTipo[l.recurso.tipo] }} · {{ l.recurso.sectorNombre }}</span>
+              <span class="lista-recursos__datos">
+                <span class="lista-recursos__nombre">{{ l.recurso.nombre }}</span>
+                <span class="field__hint">{{ etiquetaTipo[l.recurso.tipo] }} · {{ l.recurso.sectorNombre }}</span>
               </span>
               <strong>{{ formatoPrecio(l.total) }}</strong>
             </li>
@@ -78,7 +84,7 @@
         </ul>
         <p class="total">
           <span>Total</span>
-          <strong>{{ formatoPrecio(seleccion.total()) }}</strong>
+          <strong>{{ formatoPrecio(total()) }}</strong>
         </p>
       </section>
 
@@ -91,8 +97,7 @@
             <span>
               <strong>Online con Mercado Pago</strong>
               <span class="field__hint">
-                Te llevamos a Mercado Pago. Tenés {{ minutosOnline }} minutos para pagar; si no, la reserva
-                se cancela y los recursos se liberan.
+                Vas a Mercado Pago. Tenés {{ minutosOnline }} minutos para pagar; después, la reserva se cancela.
               </span>
             </span>
           </label>
@@ -102,7 +107,7 @@
               <input type="radio" value="BALNEARIO" [formField]="f.formaPago">
               <span>
                 <strong>En el balneario, al llegar</strong>
-                <span class="field__hint">{{ textoPago }}</span>
+                <span class="field__hint">Pagás al llegar, en efectivo, con tarjeta o con Mercado Pago.</span>
               </span>
             </label>
           } @else {
@@ -117,7 +122,16 @@
             </div>
           }
         </fieldset>
-        <p class="field__hint">Podés cancelarla hasta {{ horasCancelar }} horas antes de la entrada.</p>
+      </section>
+
+      <section class="card seccion">
+        <h2>Condiciones</h2>
+        <ul class="condiciones">
+          @if (!esOnline()) {
+            <li>Si no te presentás a pagar el día de inicio, la reserva vence al terminar ese día.</li>
+          }
+          <li>Podés cancelarla hasta {{ horasCancelar }} horas antes de la entrada.</li>
+        </ul>
       </section>
 
       @if (sinIdCliente()) {

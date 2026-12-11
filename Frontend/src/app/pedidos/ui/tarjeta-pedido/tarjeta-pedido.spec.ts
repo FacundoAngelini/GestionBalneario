@@ -39,6 +39,16 @@ describe('TarjetaPedido', () => {
     expect(texto(pedido({ cobro: { ...cobro, online: true } }))).toContain('Mercado Pago online');
   });
 
+  it('mientras se procesa lo dice en lugar del estado', () => {
+    const fixture = TestBed.createComponent(TarjetaPedido);
+    fixture.componentRef.setInput('pedido', pedido());
+    fixture.componentRef.setInput('procesando', true);
+    fixture.detectChanges();
+    const estado = (fixture.nativeElement as HTMLElement).querySelector('.tarjeta__estado')!;
+    expect(estado.textContent).toBe('Procesando…');
+    expect(estado.getAttribute('role')).toBe('status');
+  });
+
   it('sin cobro no muestra "Cobrado" y dice cómo está la cuenta', () => {
     const t = texto(pedido({ estadoPedido: 'PENDIENTE_PAGO', pagaAlEntregar: true }));
     expect(t).toContain('Paga al entregar');

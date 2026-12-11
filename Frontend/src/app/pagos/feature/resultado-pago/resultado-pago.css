@@ -28,11 +28,7 @@
   text-align: left;
 }
 
-/* Espera (mat-spinner) e ícono del estado (mat-icon) */
-.resultado__espera {
-  --mat-progress-spinner-active-indicator-color: var(--color-turquesa);
-}
-
+/* Ícono del estado (mat-icon) */
 .resultado__icono {
   display: grid;
   place-items: center;
@@ -85,14 +81,6 @@
 
 .resultado__acciones .btn {
   width: 100%;
-}
-
-/* Sin animaciones si el sistema pide reducir movimiento: el spinner queda quieto */
-@media (prefers-reduced-motion: reduce) {
-  .resultado__espera,
-  .resultado__espera * {
-    animation: none !important;
-  }
 }
 
 @media (min-width: 40rem) {

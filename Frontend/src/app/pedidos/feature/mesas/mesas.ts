@@ -87,6 +87,12 @@ export class Mesas {
   );
 
   constructor() {
+    this.cargarProductos();
+  }
+
+  protected cargarProductos(): void {
+    this.cargandoProductos.set(true);
+    this.errorProductos.set(false);
     this.productosApi.listar({ disponible: true }).subscribe({
       next: (productos) => {
         this.productos.set(productos);

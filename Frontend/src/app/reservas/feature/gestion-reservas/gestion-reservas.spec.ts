@@ -71,6 +71,16 @@ describe('GestionReservas', () => {
     expect(component).toBeTruthy();
   });
 
+  it('si fallan las reservas ofrece reintentar junto al error', () => {
+    http.expectOne(URL_RESERVAS).flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    const alerta = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!;
+    (alerta.querySelector('button') as HTMLButtonElement).click();
+    http.expectOne(URL_RESERVAS).flush([]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('el descuento se aplica solo al cobrar en efectivo', () => {
     prueba.descuento.set(10);
     expect(prueba.montoACobrar(reserva())).toBe(18000);

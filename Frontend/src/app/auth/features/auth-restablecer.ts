@@ -3,7 +3,6 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { disabled, form, FormField, FormRoot, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -23,7 +22,7 @@ interface RestablecerForm {
  */
 @Component({
   selector: 'app-restablecer',
-  imports: [FormRoot, FormField, RouterLink, MatInputModule, MatButtonModule, MatProgressSpinnerModule, OjoContrasenia],
+  imports: [FormRoot, FormField, RouterLink, MatInputModule, MatButtonModule, OjoContrasenia],
   templateUrl: './auth-restablecer.html',
   styleUrl: './auth-form.css',
 })

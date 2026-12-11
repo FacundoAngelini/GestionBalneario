@@ -16,14 +16,13 @@ import {
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { AuthClient } from '../../../auth/data-access/auth-client';
 import { buscarPais, PAISES, separarTelefono } from '../../../core/constants/paises.constants';
-import { mensajeAmigable } from '../../../core/utils/errores';
+import { mensajeAmigable, sePuedeReintentar } from '../../../core/utils/errores';
 import { errorContrasenia, errorCuit, errorEmail } from '../../../core/utils/validaciones';
 import { noBlanco, regla, telefonoSegunPais, tope } from '../../../core/validators/validadores';
 import { Sector } from '../../../recursos/data-access/recurso-model';
@@ -81,7 +80,6 @@ const MODELO_INICIAL: EmpleadoFormModelo = {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
-    MatProgressSpinnerModule,
     OjoContrasenia,
   ],
   templateUrl: './empleados-form.html',
@@ -112,6 +110,7 @@ export class EmpleadoForm {
 
   protected readonly cargando = signal(!this.esAlta);
   protected readonly errorCarga = signal('');
+  protected readonly reintentable = signal(false);
   protected readonly errorEnvio = signal('');
 
   private readonly modelo = signal<EmpleadoFormModelo>({ ...MODELO_INICIAL });
@@ -257,10 +256,15 @@ export class EmpleadoForm {
 
   
   constructor() {
-    if (this.id) this.cargarFicha(this.id);
+    this.cargarFicha();
   }
 
-  private cargarFicha(id: string): void {
+  protected cargarFicha(): void {
+    const id = this.id;
+    if (!id) return;
+    this.cargando.set(true);
+    this.errorCarga.set('');
+    this.reintentable.set(false);
     this.empleadoService.buscar(id).subscribe({
       next: (e) => {
         if (!e.editable) {
@@ -289,6 +293,7 @@ export class EmpleadoForm {
       },
       error: (e: HttpErrorResponse) => {
         this.cargando.set(false);
+        this.reintentable.set(sePuedeReintentar(e));
         this.errorCarga.set(
           e.status === 404 ? 'No se encontró al empleado.' : mensajeAmigable(e, 'No se pudo cargar la ficha.'),
         );

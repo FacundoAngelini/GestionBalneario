@@ -9,8 +9,13 @@ export type Eleccion = 'principal' | 'secundaria' | 'cerrado';
 export class Dialogos {
   private readonly dialog = inject(MatDialog);
 
-  async confirmar(titulo: string, mensaje: string, textoAceptar = 'Confirmar'): Promise<boolean> {
-    const resultado = await this.abrir({ tipo: 'confirmacion', titulo, mensaje, textoAceptar, textoCancelar: 'Cancelar' });
+  async confirmar(
+    titulo: string,
+    mensaje: string,
+    textoAceptar = 'Confirmar',
+    textoCancelar = 'Cancelar',
+  ): Promise<boolean> {
+    const resultado = await this.abrir({ tipo: 'confirmacion', titulo, mensaje, textoAceptar, textoCancelar });
     return resultado === true;
   }
 

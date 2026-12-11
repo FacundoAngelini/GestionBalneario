@@ -6,7 +6,12 @@
     <p role="status">Cargando…</p>
   }
   @if (errorCarga()) {
-    <p class="field__error" role="alert">{{ errorCarga() }}</p>
+    <div class="card vacio" role="alert">
+      <p class="field__error">{{ errorCarga() }}</p>
+      @if (reintentable()) {
+        <button type="button" class="btn btn--secundario" (click)="cargarFicha()">Reintentar</button>
+      }
+    </div>
   }
 
   @if (!cargando() && !errorCarga()) {
@@ -210,12 +215,11 @@
 
       <div class="acciones-form">
         <a matButton="outlined" [routerLink]="id ? ['/empleados', id] : ['/empleados']">Cancelar</a>
-        <button matButton="filled" type="submit" [disabled]="formulario().invalid()">
-          @if (formulario().submitting()) {
-            <mat-spinner diameter="22" aria-label="Guardando" />
-          } @else {
-            {{ esAlta ? 'Crear empleado' : 'Guardar cambios' }}
-          }
+        <!-- Mientras guarda queda deshabilitado sin perder el foco -->
+        <button matButton="filled" type="submit"
+                [disabled]="formulario().invalid() || formulario().submitting()"
+                [disabledInteractive]="formulario().submitting()">
+          {{ formulario().submitting() ? 'Guardando…' : esAlta ? 'Crear empleado' : 'Guardar cambios' }}
         </button>
       </div>
     </form>

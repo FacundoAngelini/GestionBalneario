@@ -12,7 +12,6 @@ import {
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthClient } from '../../../auth/data-access/auth-client';
@@ -28,7 +27,7 @@ interface CambiarUsuarioForm {
 
 @Component({
   selector: 'app-cambiar-usuario',
-  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [FormRoot, FormField, MatInputModule, MatButtonModule],
   templateUrl: './cambiar-usuario.html',
   styleUrl: './perfil-form.css',
 })

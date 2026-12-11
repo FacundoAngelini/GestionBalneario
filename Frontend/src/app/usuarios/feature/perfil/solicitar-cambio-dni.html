@@ -1,8 +1,18 @@
 <form [formRoot]="formulario" class="perfil-form" [attr.aria-busy]="formulario().submitting()">
-  <p class="nota">
-    Para cambiar tu DNI necesitamos una foto del frente y otra del dorso del documento. Solo las ve el personal de
-    administración para revisar tu pedido, y se borran apenas lo resuelven.
-  </p>
+  <dl class="aviso-dni">
+    <div>
+      <dt>Qué necesitás</dt>
+      <dd>Una foto del frente y otra del dorso, donde se lean bien el número y los datos.</dd>
+    </div>
+    <div>
+      <dt>Qué pasa después</dt>
+      <dd>El balneario revisa el pedido y te avisa por mail. Hasta entonces, tu DNI no cambia.</dd>
+    </div>
+    <div>
+      <dt>Tus fotos</dt>
+      <dd>Solo las ve el personal autorizado y se borran cuando se resuelve el pedido.</dd>
+    </div>
+  </dl>
 
   <mat-form-field>
     <mat-label>DNI nuevo</mat-label>
@@ -47,12 +57,9 @@
       matButton="filled"
       type="submit"
       [disabled]="formulario().invalid() || !frente() || !dorso() || formulario().submitting()"
+      [disabledInteractive]="formulario().submitting()"
     >
-      @if (formulario().submitting()) {
-        <mat-spinner diameter="22" aria-label="Enviando la solicitud" />
-      } @else {
-        Enviar solicitud
-      }
+      {{ formulario().submitting() ? 'Enviando…' : 'Enviar solicitud' }}
     </button>
   </div>
 </form>

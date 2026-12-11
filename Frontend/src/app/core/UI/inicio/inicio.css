@@ -10,9 +10,9 @@
   min-height: 70vh;            /* fallback */
   min-height: 70dvh;           /* evita saltos con la barra del navegador móvil */
   overflow: hidden;
-  color: #fff;
+  color: var(--color-texto-sobre-primario);
   text-align: center;
-  background: #0b3d5c;         /* color mientras carga la foto */
+  background: var(--color-oceano); /* color mientras carga la foto */
 }
 
 .hero__imagen {
@@ -28,8 +28,8 @@
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgb(10 36 54 / 0.35),
-    rgb(10 36 54 / 0.72)
+    color-mix(in srgb, var(--color-oceano-oscuro) 35%, transparent),
+    color-mix(in srgb, var(--color-oceano-oscuro) 72%, transparent)
   );
 }
 
@@ -49,7 +49,7 @@
   line-height: 1.05;
   letter-spacing: -0.02em;
   text-wrap: balance;
-   color: #e4efae;
+  color: var(--color-arena);
 }
 
 .hero p {
@@ -77,9 +77,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #fff;
+  background: var(--color-superficie);
   border-radius: 1rem;
-  box-shadow: 0 8px 24px rgb(0 0 0 / .12);
+  box-shadow: var(--sombra-elevada);
 }
 
 .card img {
@@ -114,12 +114,17 @@
   text-decoration: none;
 }
 
-.btn--primary { background: #2aa5a0; color: #fff; }
-.btn--primary:hover { background: #23908b; }
+.btn--primary { background: var(--color-turquesa); color: var(--color-texto-sobre-primario); }
+.btn--primary:hover { background: var(--color-turquesa-oscuro); }
 
 .btn:focus-visible {
-  outline: 3px solid #ffd166;
+  outline: 3px solid var(--color-foco);
   outline-offset: 2px;
+}
+
+/* Sobre la foto oscura el foco va en un tono claro */
+.hero .btn:focus-visible {
+  outline-color: var(--color-arena);
 }
 
 /* ---------- TABLET en adelante ---------- */

@@ -3,7 +3,6 @@ import { Component, inject, signal } from '@angular/core';
 import { disabled, form, FormField, FormRoot } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ROUTE_SEGMENTS } from '../../core/constants/route-segments.constants';
@@ -19,7 +18,7 @@ const MENSAJE_GENERICO = 'Si el usuario existe, recibirás un email con las inst
  */
 @Component({
   selector: 'app-olvide-contrasenia',
-  imports: [FormRoot, FormField, RouterLink, MatInputModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [FormRoot, FormField, RouterLink, MatInputModule, MatButtonModule],
   templateUrl: './auth-olvide-contrasenia.html',
   styleUrl: './auth-form.css',
 })

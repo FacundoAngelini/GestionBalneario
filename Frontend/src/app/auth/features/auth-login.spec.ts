@@ -69,6 +69,23 @@ describe('Login', () => {
     await terminar();
   }
 
+  it('mientras ingresa, el botón lo dice, queda deshabilitado y no pierde el foco', async () => {
+    const boton = botonCon('Entrar');
+    boton.focus();
+    const pedido = await ingresar();
+    harness.detectChanges();
+
+    expect(boton.textContent).toContain('Ingresando…');
+    expect(boton.getAttribute('aria-disabled')).toBe('true');
+    boton.focus();
+    expect(document.activeElement).toBe(boton);
+
+    boton.click(); // un segundo click no manda otro pedido
+    pedido.flush({ status: 401, message: 'Usuario o contraseña incorrecta' }, { status: 401, statusText: 'Unauthorized' });
+    await terminar();
+    expect(boton.textContent).toContain('Entrar');
+  });
+
   it('credenciales incorrectas muestran el error de siempre, sin ofrecer la reactivación', async () => {
     (await ingresar()).flush({ status: 401, message: 'Usuario o contraseña incorrecta' }, { status: 401, statusText: 'Unauthorized' });
     await terminar();

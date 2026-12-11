@@ -33,7 +33,7 @@ export class TarjetaPedido {
   readonly tono = input<TonoTarjeta | null>(null);
   readonly mostrarCocina = input(false);
   readonly mostrarImporte = input(true);
-  /** Atenúa la tarjeta mientras se procesa una acción sobre el pedido. */
+  /** Atenúa la tarjeta y muestra "Procesando…" en lugar del estado mientras se procesa una acción sobre el pedido. */
   readonly procesando = input(false);
 
   protected readonly formatoPrecio = formatoPrecio;

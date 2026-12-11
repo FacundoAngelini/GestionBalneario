@@ -113,6 +113,26 @@ describe('Catalogo: mapa y pasillo', () => {
     expect(raiz().querySelector('.seleccion__lista')?.textContent).toContain('Carpa 4 · Pasillo 2');
   });
 
+  it('en una reserva presencial los textos le hablan al personal', () => {
+    iniciar(null);
+    expect(raiz().textContent).toContain('¿Cuándo querés venir?');
+    expect(raiz().textContent).not.toMatch(/paso \d/i); // los pasos son solo del mostrador
+
+    TestBed.inject(SeleccionReserva).clienteMostrador.set({
+      publicId: 'cl1',
+      nombre: 'Ana',
+      apellido: 'Prueba',
+      dni: 30111222,
+    } as never);
+    fixture.detectChanges();
+
+    const aviso = raiz().querySelector('.aviso__cliente')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(aviso).toBe('Estás reservando para Ana Prueba · DNI 30.111.222');
+    expect(raiz().textContent).toContain('Paso 2 de 3: elegí los recursos para el cliente.');
+    expect(raiz().textContent).toContain('¿Para qué fechas es la reserva?');
+    expect(raiz().textContent).not.toContain('¿Cuándo querés venir?');
+  });
+
   it('sin mapa no muestra el botón', () => {
     iniciar(null);
 

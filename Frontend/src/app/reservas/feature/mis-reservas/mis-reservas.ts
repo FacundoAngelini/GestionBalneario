@@ -178,6 +178,7 @@ export class MisReservas {
       'Cancelar la reserva',
       `¿Querés cancelar esta reserva?\n${this.titulo(reserva)} · ${formatoRango(reserva.fechaInicio, reserva.fechaFin)}${aviso}\n\nEsta acción no se puede deshacer.`,
       'Sí, cancelar',
+      'Volver',
     );
     if (!confirmado) return;
 

@@ -8,3 +8,6 @@ export function mensajeAmigable(e: HttpErrorResponse, porDefecto: string): strin
   const mensaje = String(e.error?.message ?? '');
   return mensaje && !TECNICO.test(mensaje) ? mensaje : porDefecto;
 }
+
+/** Volver a pedir lo mismo no cambia nada si no existe (404) o no hay permiso (403). */
+export const sePuedeReintentar = (e: HttpErrorResponse): boolean => e.status !== 403 && e.status !== 404;

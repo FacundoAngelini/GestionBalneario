@@ -12,7 +12,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthClient } from '../../../auth/data-access/auth-client';
@@ -30,7 +29,7 @@ interface CambiarContraseniaForm {
 
 @Component({
   selector: 'app-cambiar-contrasenia',
-  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, OjoContrasenia],
+  imports: [FormRoot, FormField, MatInputModule, MatButtonModule, MatIconModule, OjoContrasenia],
   templateUrl: './cambiar-contrasenia.html',
   styleUrl: './perfil-form.css',
 })

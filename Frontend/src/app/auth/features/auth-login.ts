@@ -9,7 +9,6 @@ import { firstValueFrom } from 'rxjs';
 import { ROUTE_SEGMENTS } from '../../core/constants/route-segments.constants';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { OjoContrasenia } from '../../shared/ojo-contrasenia/ojo-contrasenia';
@@ -36,7 +35,6 @@ function esCuentaDadaDeBaja(error: unknown): boolean {
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     OjoContrasenia],
   templateUrl: './auth-login.html',
   styleUrl: './auth-form.css',

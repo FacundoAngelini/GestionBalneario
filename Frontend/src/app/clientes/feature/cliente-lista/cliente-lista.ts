@@ -4,7 +4,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { form, FormField } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, of, switchMap, tap } from 'rxjs';
-import { mensajeAmigable } from '../../../core/utils/errores';
+import { mensajeAmigable, sePuedeReintentar } from '../../../core/utils/errores';
 import { formatoFecha } from '../../../core/utils/fechas';
 import { Cliente, MAX_RESULTADOS_CLIENTES } from '../../data-access/cliente-model';
 import { ClienteService } from '../../data-access/cliente-service';
@@ -26,6 +26,7 @@ export class ClientesLista {
   protected readonly clientes = signal<Cliente[] | null>(null); // null = todavía no cargó
   protected readonly cargando = signal(false);
   protected readonly errorCarga = signal('');
+  protected readonly reintentable = signal(false);
 
   // Los activos son lo habitual: se ven primero
   protected readonly filtros = signal({ texto: '', estado: 'ACTIVOS' as FiltroEstado });
@@ -46,6 +47,7 @@ export class ClientesLista {
             .listar(texto, estado === 'ACTIVOS' ? true : estado === 'BAJA' ? false : undefined)
             .pipe(
               catchError((e: HttpErrorResponse) => {
+                this.reintentable.set(sePuedeReintentar(e));
                 this.errorCarga.set(
                   e.status === 403
                     ? 'No tenés permiso para ver los clientes.'
@@ -61,6 +63,13 @@ export class ClientesLista {
         if (lista) this.clientes.set(lista);
         this.cargando.set(false);
       });
+  }
+
+  /** Repite la búsqueda con los mismos filtros. */
+  protected reintentar(): void {
+    this.cargando.set(true);
+    this.errorCarga.set('');
+    this.filtros.update((f) => ({ ...f }));
   }
 
   protected formatoDni(dni: number): string {

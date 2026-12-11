@@ -73,6 +73,15 @@ describe('Cocina', () => {
     expect(marcarListo).toHaveBeenCalledWith('p1');
   });
 
+  it('mientras guarda, la tarjeta dice "Procesando…" y los botones quedan deshabilitados', () => {
+    const fixture = crear();
+    (fixture.componentInstance as any).procesando.set(MESA.publicId);
+    fixture.detectChanges();
+    const tarjeta = fixture.nativeElement.querySelector('.pedido[aria-busy="true"]') as HTMLElement;
+    expect(tarjeta.querySelector('.pedido__estado')!.textContent).toBe('Procesando…');
+    expect((tarjeta.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('en Pendientes muestra solo lo que falta preparar, de lo más viejo a lo más nuevo', () => {
     expect(productos(crear())).toEqual(['Papas', 'Flan']);
   });

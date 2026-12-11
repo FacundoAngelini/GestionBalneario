@@ -10,7 +10,7 @@
     <p class="field__error" role="alert">{{ errorCarga() }}</p>
     <button matButton="outlined" type="button" (click)="cargar()">Reintentar</button>
   } @else if (!cargado()) {
-    <div class="mapa__cargando" role="status">
+    <div class="cargando" role="status">
       <mat-spinner diameter="28" aria-hidden="true" />
       <span>Cargando el mapa…</span>
     </div>

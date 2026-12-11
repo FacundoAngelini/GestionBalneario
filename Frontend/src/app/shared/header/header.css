@@ -78,11 +78,19 @@
 }
 
 .btn-registro {
-  min-height: 2.5rem;
-
   --mat-button-filled-container-color: var(--color-acento);
   --mat-button-filled-label-text-color: var(--color-texto-sobre-primario);
   --mat-button-filled-state-layer-color: var(--color-texto-sobre-primario);
+}
+
+/* Ingresar y Registrarse: mismo alto (44 px) y mismo borde */
+.btn-ingresar,
+.btn-registro {
+  --mat-button-outlined-container-height: 2.75rem;
+  --mat-button-filled-container-height: 2.75rem;
+
+  min-height: 2.75rem;
+  border-radius: var(--radio-chico);
 }
 
 .btn-perfil {

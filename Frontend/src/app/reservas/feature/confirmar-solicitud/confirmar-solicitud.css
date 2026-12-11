@@ -1,4 +1,5 @@
 
+.solicitud,
 .solicitud__form {
   display: grid;
   gap: var(--espacio-4);
@@ -19,6 +20,7 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
+  min-height: 2.75rem;
   color: var(--color-texto-suave);
   font-size: 0.85rem;
   font-weight: 600;
@@ -54,10 +56,35 @@
 
 .lista-recursos li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--espacio-3);
   overflow-wrap: anywhere;
+}
+
+.lista-recursos__datos {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.lista-recursos__nombre {
+  font-weight: 600;
+}
+
+/* El precio nunca se corta en dos renglones */
+.lista-recursos li > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.condiciones {
+  display: grid;
+  gap: var(--espacio-2);
+  padding-left: var(--espacio-5);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .pasos {
@@ -105,6 +132,10 @@
   border: 0;
   padding: 0;
   margin: 0;
+}
+
+.forma-pago legend {
+  margin-bottom: var(--espacio-2);
 }
 
 .forma-pago__opcion {
