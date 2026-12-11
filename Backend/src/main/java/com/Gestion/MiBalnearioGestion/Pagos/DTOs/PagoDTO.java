@@ -25,7 +25,7 @@ public class PagoDTO {
     @DecimalMin(value = "0.01", message = "El monto mínimo es 0.01")
     private Double monto;
 
-    @Schema(description = "Estado actual de la transacción financiera (Ej: APROBADO, RECHAZADO, PENDIENTE)", implementation = EestadoPago.class)
+    @Schema(description = "Estado actual de la transacción financiera (PAGADO, PENDIENTE, EN_PROCESO, RECHAZADO o ANULADO)", implementation = EestadoPago.class)
     @NotNull(message = "El estado de pago no puede ser nulo")
     private EestadoPago eestadoPago;
 
@@ -34,7 +34,7 @@ public class PagoDTO {
     @PastOrPresent(message = "La fecha de pago no puede ser futura")
     private LocalDate fechaPago;
 
-    @Schema(description = "Canal o método de pago seleccionado por el cliente (Ej: EFECTIVO, MERCADO_PAGO, TARJETA_DEBITO, TARJETA_CREDITO)", implementation = MetodoPago.class)
+    @Schema(description = "Canal o método de pago seleccionado por el cliente (EFECTIVO, TARJETA, MERCADO_PAGO o TRANSFERENCIA)", implementation = MetodoPago.class)
     @NotNull(message = "El método de pago no puede ser nulo")
     private MetodoPago metodoPago;
 

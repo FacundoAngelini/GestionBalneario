@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
@@ -132,6 +133,7 @@ public class RecursoControlador {
     }
 
     @GetMapping("/catalogo")
+    @SecurityRequirements // público: sin candado
     @Operation(summary = "Catálogo público de carpas, sombrillas y cocheras libres en un rango")
     public ResponseEntity<List<RecursoCatalogoDTO>> catalogo(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,

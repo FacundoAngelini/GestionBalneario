@@ -21,7 +21,7 @@ public class PrecioRecursoDTO {
     @Schema(description = "UUID público único del registro de precio", example = "e5b4c3d2-a1f0-4e9b-8c7d-6e5f4a3b2c1d")
     private UUID publicId;
 
-    @Schema(description = "Valor monetario asignado al recurso. Debe ser igual o mayor a 0.", example = "4500.00")
+    @Schema(description = "Valor monetario asignado al recurso. Debe ser mayor a 0.", example = "4500.00")
     @NotNull
     @Positive(message = "El precio debe ser mayor a 0")
     private Double precio;

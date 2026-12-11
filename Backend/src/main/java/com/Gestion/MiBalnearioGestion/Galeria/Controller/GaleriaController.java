@@ -7,6 +7,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.SchemaProperty;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,6 +33,7 @@ public class GaleriaController {
     // SecurityConfig abre solo el GET de esta ruta; el resto pide sesión
     @GetMapping
     @PreAuthorize("permitAll()")
+    @SecurityRequirements // público: sin candado
     @Operation(summary = "Listar la galería (Público)", description = "Devuelve las imágenes de la galería: la portada primero y después por orden de subida. No requiere autenticación.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Galería obtenida con éxito")
@@ -40,7 +44,15 @@ public class GaleriaController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Subir una imagen a la galería", description = "Recibe una imagen JPG, PNG o WEBP de hasta 5 MB en la parte 'imagen' y una descripción opcional de hasta 150 caracteres en la parte 'descripcion' (multipart/form-data). La galería admite hasta 20 imágenes; la primera queda como portada. Requiere rol ADMIN o GERENTE.")
+    @Operation(summary = "Subir una imagen a la galería", description = "Recibe una imagen JPG, PNG o WEBP de hasta 5 MB en la parte 'imagen' y una descripción opcional de hasta 150 caracteres en la parte 'descripcion' (multipart/form-data). La galería admite hasta 20 imágenes; la primera queda como portada. Requiere rol ADMIN o GERENTE.",
+            // springdoc pondría los textos en la URL: van en el formulario, junto con la imagen
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
+                    mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                    schema = @Schema(types = "object", requiredProperties = {"imagen"}),
+                    schemaProperties = {
+                            @SchemaProperty(name = "imagen", schema = @Schema(types = "string", format = "binary", description = "Imagen JPG, PNG o WEBP de hasta 5 MB")),
+                            @SchemaProperty(name = "descripcion", schema = @Schema(types = "string", maxLength = 150, description = "Texto alternativo opcional, hasta 150 caracteres", example = "Vista de las carpas al atardecer"))
+                    })))
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Imagen agregada"),
             @ApiResponse(responseCode = "400", description = "Falta la imagen, no es JPG, PNG o WEBP, la descripción es muy larga o la galería está completa", content = @Content),
@@ -53,7 +65,7 @@ public class GaleriaController {
             @Parameter(description = "Imagen JPG, PNG o WEBP de hasta 5 MB")
             // Opcional acá para que, si falta, ImagenService responda 400 ("no se recibió ninguna imagen") y no 500
             @RequestPart(value = "imagen", required = false) MultipartFile imagen,
-            @Parameter(description = "Texto alternativo opcional, hasta 150 caracteres", example = "Vista de las carpas al atardecer")
+            @Parameter(hidden = true) // descrito en el formulario
             @RequestParam(value = "descripcion", required = false) String descripcion) {
         return ResponseEntity.status(HttpStatus.CREATED).body(galeriaService.subir(imagen, descripcion));
     }

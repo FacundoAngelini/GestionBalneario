@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,9 +31,10 @@ public class WebhookController {
     private final WebhookFirmaValidador firmaValidador;
 
     @PostMapping("/mercadopago")
+    @SecurityRequirements // público: sin candado
     @Operation(
-            summary = "Recibir notificación asincrónica de Mercado Pago (Webhook / IPN)",
-            description = "Endpoint público que actúa como listener para Mercado Pago. Procesa tanto eventos Webhook modernos (vía JSON body) como eventos IPN tradicionales (vía Query Params). Filtra automáticamente los eventos que no pertenezcan a la categoría 'payment'. Los avisos 'payment' deben venir firmados (x-signature) con la clave secreta de la aplicación y con 'data.id' en la URL; si no, 401. Si el pago no se pudo procesar por una falla transitoria o inesperada responde 500, para que Mercado Pago reintente: un pago ya registrado no se duplica."
+            summary = "Recibir un aviso de pago de Mercado Pago (Webhook)",
+            description = "Endpoint público que actúa como listener para Mercado Pago. Solo procesa avisos 'payment'; los demás se ignoran con 200. Los avisos 'payment' deben venir firmados (x-signature) con la clave secreta de la aplicación y con 'data.id' en la URL; si no, 401 (por eso se rechaza un IPN clásico, que solo trae 'id'). El estado del pago siempre se consulta a la API de Mercado Pago. Si el pago no se pudo procesar por una falla transitoria o inesperada responde 500, para que Mercado Pago reintente: un pago ya registrado no se duplica."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Aviso procesado, repetido, ignorado o imposible de procesar (id no numérico). Mercado Pago solo deja de reintentar con 200 o 201", content = @Content),
@@ -47,7 +49,7 @@ public class WebhookController {
             @Parameter(description = "Tópico de la notificación alternativa en IPN antiguas. Ejemplo: 'payment'", example = "payment")
             @RequestParam(value = "topic", required = false) String topic,
 
-            @Parameter(description = "ID del recurso transaccionado enviado por la URL (IPN)", example = "9988776655")
+            @Parameter(description = "ID del recurso en los avisos IPN. Solo se usa con la validación de firma desactivada (pruebas)", example = "9988776655")
             @RequestParam(value = "id", required = false) String idQueryParam,
 
             @Parameter(description = "ID del recurso en los avisos Webhook (es el que firma Mercado Pago)", example = "9988776655")

@@ -7,6 +7,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.SchemaProperty;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -26,6 +29,7 @@ public class MapaController {
     // SecurityConfig abre solo el GET de esta ruta; el resto pide sesión
     @GetMapping
     @PreAuthorize("permitAll()")
+    @SecurityRequirements // público: sin candado
     @Operation(summary = "Obtener el mapa (Público)", description = "Devuelve el mapa del balneario. Si todavía no se subió ninguno, responde 204 sin contenido. No requiere autenticación.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Mapa obtenido"),
@@ -39,7 +43,15 @@ public class MapaController {
 
     @PutMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
-    @Operation(summary = "Subir o reemplazar el mapa", description = "Recibe una imagen JPG, PNG o WEBP de hasta 5 MB en la parte 'imagen' y una descripción opcional de hasta 150 caracteres en la parte 'descripcion' (multipart/form-data). Si ya había un mapa, lo reemplaza y borra el anterior de Cloudinary. Requiere rol ADMIN o GERENTE.")
+    @Operation(summary = "Subir o reemplazar el mapa", description = "Recibe una imagen JPG, PNG o WEBP de hasta 5 MB en la parte 'imagen' y una descripción opcional de hasta 150 caracteres en la parte 'descripcion' (multipart/form-data). Si ya había un mapa, lo reemplaza y borra el anterior de Cloudinary. Requiere rol ADMIN o GERENTE.",
+            // springdoc pondría los textos en la URL: van en el formulario, junto con la imagen
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
+                    mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                    schema = @Schema(types = "object", requiredProperties = {"imagen"}),
+                    schemaProperties = {
+                            @SchemaProperty(name = "imagen", schema = @Schema(types = "string", format = "binary", description = "Imagen JPG, PNG o WEBP de hasta 5 MB")),
+                            @SchemaProperty(name = "descripcion", schema = @Schema(types = "string", maxLength = 150, description = "Texto alternativo opcional, hasta 150 caracteres", example = "Plano con los pasillos de carpas"))
+                    })))
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Mapa guardado"),
             @ApiResponse(responseCode = "400", description = "Falta la imagen, no es JPG, PNG o WEBP, o la descripción es muy larga", content = @Content),
@@ -52,7 +64,7 @@ public class MapaController {
             @Parameter(description = "Imagen JPG, PNG o WEBP de hasta 5 MB")
             // Opcional acá para que, si falta, ImagenService responda 400 ("no se recibió ninguna imagen") y no 500
             @RequestPart(value = "imagen", required = false) MultipartFile imagen,
-            @Parameter(description = "Texto alternativo opcional, hasta 150 caracteres", example = "Plano con los pasillos de carpas")
+            @Parameter(hidden = true) // descrito en el formulario
             @RequestParam(value = "descripcion", required = false) String descripcion) {
         return ResponseEntity.ok(mapaService.reemplazar(imagen, descripcion));
     }

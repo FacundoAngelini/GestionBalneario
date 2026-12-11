@@ -21,7 +21,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/sectores")
 @RequiredArgsConstructor
-@Tag(name = "Sector Controller", description = "Endpoints para la gestión de sectores o áreas de la organización (Requiere rol ADMIN)")
+@Tag(name = "Sector Controller", description = "Endpoints para la gestión de sectores o áreas de la organización. Consultan ADMIN, GERENTE y ADMINISTRACION; crea, edita y borra solo ADMIN")
 public class SectorController {
 
     private final ISectorService sectorService;
@@ -31,7 +31,7 @@ public class SectorController {
     @Operation(summary = "Listar todos los sectores", description = "Obtiene una lista con todos los sectores registrados en el sistema.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista de sectores obtenida con éxito"),
-            @ApiResponse(responseCode = "403", description = "No autorizado - Se requiere rol ADMIN", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION", content = @Content)
     })
     public ResponseEntity<List<SectorDTO>> listarTodos() {
         return ResponseEntity.ok(sectorService.listarTodos());
@@ -42,7 +42,7 @@ public class SectorController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Sector encontrado con éxito"),
             @ApiResponse(responseCode = "404", description = "Sector no encontrado", content = @Content),
-            @ApiResponse(responseCode = "403", description = "No autorizado - Se requiere rol ADMIN", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN, GERENTE y ADMINISTRACION", content = @Content)
     })
     public ResponseEntity<SectorDTO> buscarPorId(
             @Parameter(description = "UUID público del sector a buscar", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")

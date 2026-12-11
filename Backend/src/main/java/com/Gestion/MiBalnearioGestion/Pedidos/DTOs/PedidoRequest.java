@@ -18,7 +18,7 @@ import java.util.List;
 @Schema(description = "DTO base de solicitud para la creación de cualquier tipo de pedido en el sistema")
 public class PedidoRequest {
 
-    @Schema(description = "Tipo o modalidad del pedido (Ej: EXPRESS, MESA, LUGAR, TAKE_AWAY, DELIVERY)", implementation = ETipoPedido.class)
+    @Schema(description = "Tipo o modalidad del pedido (CARPA, SOMBRILLA o MESA)", implementation = ETipoPedido.class)
     @NotNull
     private ETipoPedido tipoPedido;
 

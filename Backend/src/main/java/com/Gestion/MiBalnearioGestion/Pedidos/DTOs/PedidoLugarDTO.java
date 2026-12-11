@@ -27,6 +27,6 @@ public class PedidoLugarDTO extends PedidoRequest {
     @Schema(description = "Solo pedido para llevar del cajero: EFECTIVO (con el descuento configurado) o MERCADO_PAGO (posnet) si paga ahora; vacío si paga al entregar", implementation = MetodoPago.class)
     private MetodoPago metodoPago;
 
-    @Schema(description = "Solo pedido para llevar del cajero: true si lo cobra el repartidor al entregar (en efectivo). Entra a cocina sin pagar.", example = "false")
+    @Schema(description = "Solo pedido para llevar del cajero: true si lo cobra el repartidor al entregar (en efectivo o con posnet). Entra a cocina sin pagar.", example = "false")
     private Boolean pagaAlEntregar;
 }
