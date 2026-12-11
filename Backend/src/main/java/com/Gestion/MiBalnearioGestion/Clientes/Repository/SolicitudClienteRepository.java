@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +34,9 @@ public interface SolicitudClienteRepository extends JpaRepository<SolicitudClien
             Long clienteId, ETipoSolicitud tipo);
 
     Optional<SolicitudClienteEntity> findByPublicId(UUID publicId);
+
+    /** Solicitudes de cancelación de esas reservas, de la más vieja a la más nueva. */
+    List<SolicitudClienteEntity> findByReserva_IdInOrderByIdAsc(Collection<Long> reservaIds);
 
     @Query("""
             SELECT s FROM SolicitudClienteEntity s JOIN FETCH s.cliente

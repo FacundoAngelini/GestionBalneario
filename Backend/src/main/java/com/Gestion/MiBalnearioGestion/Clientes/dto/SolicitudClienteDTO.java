@@ -10,6 +10,7 @@ import java.util.UUID;
  * Una solicitud para la pantalla del personal. El revisor es el nombre del empleado o, si no tiene ficha, su usuario.
  * Cambio de DNI (G.3): dniSolicitado es el número pedido; tieneFotos indica si las fotos se pueden pedir
  * (solo mientras está pendiente: al resolverla se borran). Las fotos nunca viajan en este DTO.
+ * Cancelación de una reserva (ADR 0017): reserva trae sus datos; en los otros tipos es null.
  */
 public record SolicitudClienteDTO(
         UUID publicId,
@@ -28,5 +29,6 @@ public record SolicitudClienteDTO(
         String revisor,
         String motivoRechazo,
         Integer dniSolicitado,
-        boolean tieneFotos
+        boolean tieneFotos,
+        SolicitudReservaDTO reserva
 ) {}

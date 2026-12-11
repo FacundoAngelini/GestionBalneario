@@ -57,6 +57,14 @@
             [editable]="!cuenta.cuentaCerrada"
             [quitando]="procesando()"
             (quitar)="quitarProducto($event)" />
+          @if (precioEfectivo(); as efectivo) {
+            <p class="cuenta__efectivo">
+              <span>Pagando en efectivo:</span>
+              <span>
+                <strong>{{ formatoPrecio(efectivo.total) }}</strong> ({{ efectivo.descuentoPorcentaje }} % de descuento)
+              </span>
+            </p>
+          }
         </section>
 
         @if (!cuenta.cuentaCerrada) {

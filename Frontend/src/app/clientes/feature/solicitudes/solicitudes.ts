@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ROUTE_SEGMENTS } from '../../../core/constants/route-segments.constants';
 import { mensajeAmigable } from '../../../core/utils/errores';
 import { formatoFechaHora } from '../../../core/utils/fechas';
+import { formatoPrecio } from '../../../core/utils/moneda';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import {
   ETIQUETA_ESTADO_SOLICITUD,
@@ -21,8 +22,8 @@ import { FormularioRechazo } from '../../ui/formulario-rechazo/formulario-rechaz
 type FiltroTipo = 'TODOS' | TipoSolicitud;
 
 /**
- * Solicitudes de los clientes, para ADMIN, GERENTE y ADMINISTRACION: reactivación de cuenta (G.2) y cambio
- * de DNI (G.3, con las fotos a demanda). Chips por estado (cada uno pide el suyo al backend), filtro por tipo
+ * Solicitudes de los clientes, para ADMIN, GERENTE y ADMINISTRACION: reactivación de cuenta (G.2), cambio
+ * de DNI (G.3, con las fotos a demanda) y cancelación de una reserva pagada (ADR 0017). Chips por estado (cada uno pide el suyo al backend), filtro por tipo
  * en el navegador (oculto mientras haya un solo tipo), aprobar con confirmación y rechazar con motivo
  * dentro de la tarjeta.
  */
@@ -105,26 +106,43 @@ export class Solicitudes {
     return 'estado estado--pendiente';
   }
 
+  private textosAprobacion(s: SolicitudCliente): { consecuencia: string; hecho: string } {
+    const nombre = this.nombreCliente(s);
+    switch (s.tipo) {
+      case 'REACTIVACION':
+        return {
+          consecuencia: `Se reactiva la cuenta de ${nombre} y se le avisa por mail que ya puede ingresar.`,
+          hecho: 'Cuenta reactivada.',
+        };
+      case 'CAMBIO_DNI':
+        return {
+          consecuencia:
+            `El DNI de ${nombre} pasa de ${s.dni} a ${s.dniSolicitado}. Revisá antes que coincida con las fotos. ` +
+            'Las fotos se borran y se le avisa por mail.',
+          hecho: 'DNI actualizado.',
+        };
+      case 'CANCELACION_RESERVA': {
+        const r = s.reserva;
+        const recursos = [...(r?.recursos ?? []), ...(r?.cocherasAsociadas ?? [])].join(', ');
+        return {
+          consecuencia:
+            `Se cancela la reserva de ${nombre} (${recursos}) y el lugar queda libre. ` +
+            `Quedan ${formatoPrecio(r?.monto ?? 0)} en "Pagos a devolver" y se le avisa por mail. No se puede deshacer.`,
+          hecho: 'Reserva cancelada. El pago quedó para devolver.',
+        };
+      }
+    }
+  }
+
   protected async aprobar(s: SolicitudCliente): Promise<void> {
-    const esCambioDni = s.tipo === 'CAMBIO_DNI';
-    const confirmado = await this.dialogos.confirmar(
-      'Aprobar la solicitud',
-      esCambioDni
-        ? `El DNI de ${this.nombreCliente(s)} pasa de ${s.dni} a ${s.dniSolicitado}. Revisá antes que coincida con las fotos. ` +
-            'Las fotos se borran y se le avisa por mail.'
-        : `Se reactiva la cuenta de ${this.nombreCliente(s)} y se le avisa por mail que ya puede ingresar.`,
-      'Aprobar',
-    );
+    const { consecuencia, hecho } = this.textosAprobacion(s);
+    const confirmado = await this.dialogos.confirmar('Aprobar la solicitud', consecuencia, 'Aprobar');
     if (!confirmado) return;
     this.aprobandoId.set(s.publicId);
     this.servicio.aprobar(s.publicId).subscribe({
       next: () => {
         this.aprobandoId.set(null);
-        this.snackBar.open(
-          esCambioDni ? 'DNI actualizado. Le avisamos al cliente por mail.' : 'Cuenta reactivada. Le avisamos al cliente por mail.',
-          'Cerrar',
-          { duration: 5000 },
-        );
+        this.snackBar.open(`${hecho} Le avisamos al cliente por mail.`, 'Cerrar', { duration: 5000 });
         this.quitar(s.publicId);
       },
       error: (e: HttpErrorResponse) => {

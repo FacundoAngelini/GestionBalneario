@@ -126,12 +126,25 @@
 
       <section class="card seccion">
         <h2>Condiciones</h2>
-        <ul class="condiciones">
-          @if (!esOnline()) {
-            <li>Si no te presentás a pagar el día de inicio, la reserva vence al terminar ese día.</li>
-          }
-          <li>Podés cancelarla hasta {{ horasCancelar }} horas antes de la entrada.</li>
-        </ul>
+        @if (!puedeCancelarse()) {
+          <p class="aviso" role="note">
+            Esta reserva empieza en menos de {{ horasCancelar }} horas, por lo que no podrá cancelarse desde tu cuenta.
+            Si necesitás cambiarla, consultá en administración.
+          </p>
+        }
+        @if (!esOnline() || puedeCancelarse()) {
+          <ul class="condiciones">
+            @if (!esOnline()) {
+              <li>Si no te presentás a pagar el día de inicio, la reserva vence al terminar ese día.</li>
+            }
+            @if (puedeCancelarse()) {
+              <li>
+                Podés cancelarla hasta {{ horasCancelar }} horas antes de la entrada.
+                Si ya la pagaste, se solicita desde Mis reservas y la revisa administración.
+              </li>
+            }
+          </ul>
+        }
       </section>
 
       @if (sinIdCliente()) {

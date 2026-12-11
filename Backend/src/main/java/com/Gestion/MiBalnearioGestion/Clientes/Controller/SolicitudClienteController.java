@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Solicitudes de clientes", description = "Revisión de las solicitudes de los clientes: reactivación de la cuenta y cambio de DNI")
+@Tag(name = "Solicitudes de clientes", description = "Revisión de las solicitudes de los clientes: reactivación de la cuenta, cambio de DNI y cancelación de una reserva pagada")
 @RestController
 @RequestMapping("/api/v1/clientes/solicitudes")
 @RequiredArgsConstructor
@@ -42,7 +42,7 @@ public class SolicitudClienteController {
 
     @PutMapping("/{id}/aprobar")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
-    @Operation(summary = "Aprobar una solicitud", description = "Reactiva la cuenta o cambia el DNI y le avisa al cliente por mail. "
+    @Operation(summary = "Aprobar una solicitud", description = "Reactiva la cuenta, cambia el DNI o cancela la reserva pagada (el cobro queda para devolver), y le avisa al cliente por mail. "
             + "Un cambio de DNI vuelve a validar el formato y que otro cliente no lo use (409), y borra las fotos. 409 si ya fue resuelta.")
     public ResponseEntity<SolicitudClienteDTO> aprobar(@PathVariable UUID id) {
         return ResponseEntity.ok(servicio.aprobar(id));

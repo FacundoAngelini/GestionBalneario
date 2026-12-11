@@ -151,7 +151,23 @@ export interface Reserva {
   pagoOnline?: boolean | null;
   /** Hay un aviso para revisar sin resolver (pago tardío, cochera cobrada sin alojamiento). */
   requiereRevision?: boolean | null;
+  /** Última solicitud de cancelación del cliente (reserva pagada, ADR 0017). */
+  solicitudCancelacion?: SolicitudCancelacion | null;
 }
+
+export interface SolicitudCancelacion {
+  estado: 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
+  fechaSolicitud: string;
+  motivoRechazo: string | null;
+}
+
+export interface SolicitudCancelacionRequest {
+  comentario: string | null;
+  cancelarCocherasAsociadas: boolean;
+}
+
+// PedidoCancelacionDTO.comentario: @Size(max = 300)
+export const MAX_COMENTARIO_CANCELACION = 300;
 
 
 export interface RecursoResumen {

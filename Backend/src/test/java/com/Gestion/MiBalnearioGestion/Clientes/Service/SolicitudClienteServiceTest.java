@@ -15,6 +15,8 @@ import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadNoEncontradaException;
 import com.Gestion.MiBalnearioGestion.Common.Notificaciones.Notificador;
 import com.Gestion.MiBalnearioGestion.Empleados.Entities.EmpleadoEntity;
+import com.Gestion.MiBalnearioGestion.Reservas.Entity.EReservaEstado;
+import com.Gestion.MiBalnearioGestion.Reservas.Entity.ReservaEntity;
 import com.Gestion.MiBalnearioGestion.Usuarios.Entity.UsuarioEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +30,9 @@ import org.mockito.quality.Strictness;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -54,6 +58,7 @@ class SolicitudClienteServiceTest {
     @Mock private Notificador notificador;
     @Mock private EmailService emailService;
     @Mock private SolicitudCambioDniService cambioDniService;
+    @Mock private SolicitudCancelacionService cancelacionService;
     @Mock private FotoDniSolicitudRepository fotoRepository;
 
     @InjectMocks private SolicitudClienteService servicio;
@@ -295,6 +300,46 @@ class SolicitudClienteServiceTest {
         assertFalse(lista.get(1).tieneFotos());
         assertFalse(lista.get(2).tieneFotos());
         assertNull(lista.get(2).dniSolicitado());
+    }
+
+    // ---- Cancelación de una reserva pagada (ADR 0017) ----
+
+    @Test
+    void aprobarUnaCancelacionLaDelegaSinReactivarNiTocarElDni() {
+        SolicitudClienteEntity pendiente = cancelacion();
+        when(solicitudRepository.bloquearPorPublicId(SOLICITUD_ID)).thenReturn(Optional.of(pendiente));
+
+        servicio.aprobar(SOLICITUD_ID);
+
+        verify(cancelacionService).aprobar(pendiente);
+        verifyNoInteractions(clienteGestionService, cambioDniService);
+    }
+
+    @Test
+    void rechazarUnaCancelacionNoTocaLaReservaYAvisaConSuMail() {
+        SolicitudClienteEntity pendiente = cancelacion();
+        when(solicitudRepository.bloquearPorPublicId(SOLICITUD_ID)).thenReturn(Optional.of(pendiente));
+        when(actorActual.obtener()).thenReturn(new ActorActual.Actor("gerente1", null));
+
+        servicio.rechazar(SOLICITUD_ID, "  La tarifa no admite cambios  ");
+
+        assertEquals(EEstadoSolicitud.RECHAZADA, pendiente.getEstado());
+        assertEquals(EReservaEstado.CONFIRMADA, pendiente.getReserva().getEstadoReserva());
+        verify(auditoria).registrar(eq(cliente), eq(EAccionCliente.SOLICITUD_RECHAZADA),
+                eq("La tarifa no admite cambios"), contains("cancelación de la reserva"));
+        ArgumentCaptor<Runnable> accion = ArgumentCaptor.forClass(Runnable.class);
+        verify(notificador).despuesDelCommit(eq("solicitud de cancelación rechazada"), accion.capture());
+        accion.getValue().run();
+        verify(emailService).solicitudCancelacionRechazada(any(), eq("La tarifa no admite cambios"));
+    }
+
+    private SolicitudClienteEntity cancelacion() {
+        SolicitudClienteEntity solicitud = solicitud(EEstadoSolicitud.PENDIENTE);
+        solicitud.setTipo(ETipoSolicitud.CANCELACION_RESERVA);
+        solicitud.setReserva(ReservaEntity.builder().publicId(UUID.randomUUID()).estadoReserva(EReservaEstado.CONFIRMADA)
+                .cliente(cliente).fechaInicio(LocalDate.now().plusDays(9)).fechaFin(LocalDate.now().plusDays(9))
+                .montoTotal(1000.0).recursos(new ArrayList<>()).build());
+        return solicitud;
     }
 
     private SolicitudClienteEntity cambioDni(EEstadoSolicitud estado) {

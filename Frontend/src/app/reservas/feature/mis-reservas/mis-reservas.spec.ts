@@ -61,7 +61,10 @@ describe('MisReservas', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   /** Responde las dos cargas y muestra el historial (las reservas de prueba están canceladas). */
   async function cargar(devoluciones: DevolucionCliente[] | 'error') {
@@ -120,4 +123,64 @@ describe('MisReservas', () => {
     expect(tarjetas().length).toBe(2);
     expect(fixture.nativeElement.querySelector('.devolucion')).toBeNull();
   });
+
+  const COBRO = { monto: 15000, fecha: '2026-12-01T10:00:00' } as unknown as Reserva['cobro'];
+  const PAGADA =
+    'Esta reserva está pagada y empieza en menos de 48 horas. Para cancelarla, consultá en administración.';
+  const FUERA_DE_PLAZO =
+    'Esta reserva no se puede cancelar desde tu cuenta: el plazo es hasta 48 horas antes de la entrada. Si necesitás cambiarla, consultá en administración.';
+
+  // Hoy es 11/12 a las 10:00: el 13/12 ya está fuera de plazo y el 14/12 todavía no
+  it.each([
+    ['sin pagar y dentro del plazo', '2026-12-14', null, 'Cancelar reserva'],
+    ['sin pagar y fuera de plazo', '2026-12-13', null, FUERA_DE_PLAZO],
+    ['pagada y dentro del plazo', '2026-12-14', COBRO, 'Solicitar cancelación'],
+    ['pagada y próxima', '2026-12-13', COBRO, PAGADA],
+  ])('cancelación de una reserva %s', (_caso, fechaInicio, cobro, esperado) => {
+    cargarActiva({ fechaInicio, fechaFin: fechaInicio, cobro });
+
+    const posibles = ['Cancelar reserva', 'Solicitar cancelación', PAGADA, FUERA_DE_PLAZO];
+    for (const posible of posibles) expect(textoTarjeta().includes(posible)).toBe(posible === esperado);
+  });
+
+  it('con la cancelación pedida muestra que está en revisión, sin botón', () => {
+    cargarActiva({ cobro: COBRO, solicitudCancelacion: { estado: 'PENDIENTE', fechaSolicitud: '2026-12-11T09:00:00', motivoRechazo: null } });
+    expect(textoTarjeta()).toContain('Cancelación solicitada, en revisión.');
+    expect(textoTarjeta()).not.toContain('Solicitar cancelación');
+  });
+
+  it('si la rechazaron muestra el motivo y no deja pedirla de nuevo', () => {
+    cargarActiva({ cobro: COBRO, solicitudCancelacion: { estado: 'RECHAZADA', fechaSolicitud: '2026-12-11T09:00:00', motivoRechazo: 'Temporada alta' } });
+    expect(textoTarjeta()).toContain('Administración no aceptó la cancelación: Temporada alta');
+    expect(textoTarjeta()).not.toContain('Solicitar cancelación');
+  });
+
+  it('pide la cancelación desde la tarjeta y recarga', async () => {
+    cargarActiva({ cobro: COBRO });
+    boton('Solicitar cancelación').click();
+    http.expectOne(`${URL_RESERVAS}/res-1/cocheras-dependientes`).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    boton('Enviar solicitud').click();
+    http.expectOne(`${URL_RESERVAS}/res-1/solicitud-cancelacion`).flush({});
+    http.expectOne(URL_DEVOLUCIONES).flush([]);
+    http.expectOne((r) => r.url === URL_RESERVAS).flush([]);
+  });
+
+  /** Una reserva confirmada que empieza el 20/01, vista el 11/12 a las 10:00 de Argentina. */
+  function cargarActiva(cambios: Partial<Reserva>) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-11T10:00:00-03:00'));
+    fixture.detectChanges();
+    http.expectOne(URL_DEVOLUCIONES).flush([]);
+    http
+      .expectOne((r) => r.url === URL_RESERVAS)
+      .flush([{ ...reserva('res-1'), estadoReserva: 'CONFIRMADA', fechaInicio: '2027-01-20', fechaFin: '2027-01-20', ...cambios }]);
+    fixture.detectChanges();
+  }
+
+  const textoTarjeta = (): string => tarjetas()[0].textContent!.replace(/\s+/g, ' ');
+  const boton = (texto: string): HTMLButtonElement =>
+    [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLElement) => b.textContent?.includes(texto))!;
 });

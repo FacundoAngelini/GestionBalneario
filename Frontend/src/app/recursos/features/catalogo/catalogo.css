@@ -249,6 +249,12 @@ button.chip[aria-pressed='true']:hover:not(:disabled) {
   box-shadow: var(--sombra);
 }
 
+/* Arriba y a todo el ancho: no le saca su lugar al botón */
+.seleccion__aviso {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .seleccion summary {
   display: flex;
   align-items: center;

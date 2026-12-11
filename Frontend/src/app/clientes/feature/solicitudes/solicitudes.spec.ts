@@ -34,6 +34,7 @@ const solicitud = (cambios: Partial<SolicitudCliente> = {}): SolicitudCliente =>
   motivoRechazo: null,
   dniSolicitado: null,
   tieneFotos: false,
+  reserva: null,
   ...cambios,
 });
 
@@ -115,6 +116,34 @@ describe('Solicitudes', () => {
 
     expect(confirmar.mock.calls[0][1]).toContain('pasa de 30111222 a 30999888');
     http.expectOne(`${URL}/s1/aprobar`).flush(solicitud({ tipo: 'CAMBIO_DNI', estado: 'APROBADA' }));
+    expect(prueba.solicitudes()).toEqual([]);
+  });
+
+  it('una cancelación muestra la reserva, el período y lo que hay que devolver, y lo repite al aprobar', async () => {
+    const s = solicitud({
+      tipo: 'CANCELACION_RESERVA',
+      clienteActivo: true,
+      comentario: 'Cambio de planes',
+      reserva: {
+        publicId: 'abcdef12-0000', estado: 'CONFIRMADA', fechaInicio: '2027-01-20', fechaFin: '2027-01-22',
+        recursos: ['Carpa 12'], cocherasAsociadas: ['Cochera 3'], monto: 25000, metodoPago: 'MERCADO_PAGO',
+      },
+    });
+    pedidoDeLista().flush([s]);
+    await fixture.whenStable();
+
+    expect(texto()).toContain('Cancelación de reserva · María Gómez');
+    expect(texto()).toContain('Carpa 12 · abcdef12 · Confirmada');
+    expect(texto()).toContain('Cochera 3');
+    expect(texto()).toContain('A devolver');
+    expect(texto()).toContain('25.000');
+    expect(texto()).toContain('Mercado Pago');
+    expect(texto()).toContain('Cambio de planes');
+
+    await prueba.aprobar(s);
+    expect(confirmar.mock.calls[0][1]).toContain('Se cancela la reserva de María Gómez (Carpa 12, Cochera 3)');
+    expect(confirmar.mock.calls[0][1]).toContain('25.000');
+    http.expectOne(`${URL}/s1/aprobar`).flush({ ...s, estado: 'APROBADA' });
     expect(prueba.solicitudes()).toEqual([]);
   });
 

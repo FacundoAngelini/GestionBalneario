@@ -17,7 +17,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Mail de cobro de reserva anulado, con y sin devolución (C.6d), sin SMTP real. */
+/** Mails de cobro de reserva anulado (C.6d) y de la solicitud de cancelación (ADR 0017), sin SMTP real. */
 class EmailServiceCobroAnuladoTest {
 
     private JavaMailSender mailSender;
@@ -50,6 +50,26 @@ class EmailServiceCobroAnuladoTest {
         String contenido = contenido(enviado());
         assertTrue(contenido.contains("Si ya habías abonado, consultá en administración."));
         assertFalse(contenido.contains("Te vamos a devolver"));
+    }
+
+    @Test
+    void laCancelacionAprobadaDiceCuantoSeDevuelveYPorDonde() throws Exception {
+        emailService.cancelacionConDevolucion(datos(), 18000.0, "por Mercado Pago");
+
+        String contenido = contenido(enviado());
+        assertTrue(contenido.contains("Aceptamos la cancelación de tu reserva. Te vamos a devolver $18000.0 por Mercado Pago"));
+        assertTrue(contenido.contains("Carpa 12"));
+        assertFalse(contenido.contains("sigue vigente"));
+    }
+
+    @Test
+    void laCancelacionRechazadaLlevaElMotivoYElEstadoDeLaReserva() throws Exception {
+        emailService.solicitudCancelacionRechazada(datos(), "Temporada alta");
+
+        String contenido = contenido(enviado());
+        assertTrue(contenido.contains("Motivo: Temporada alta"));
+        assertTrue(contenido.contains("Estado: CONFIRMADA"));
+        assertFalse(contenido.contains("devolver"));
     }
 
     private static DatosReservaEmail datos() {

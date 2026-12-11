@@ -4,14 +4,19 @@ import { form, FormField } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthClient } from '../../../auth/data-access/auth-client';
-import { aIso, formatoFecha, formatoRango } from '../../../core/utils/fechas';
+import { formatoFecha, formatoRango } from '../../../core/utils/fechas';
 import { formatoPrecio } from '../../../core/utils/moneda';
 import {
   ETIQUETA_MODALIDAD,
   ETIQUETA_TIPO_RECURSO,
   RecursoCatalogo,
 } from '../../../recursos/data-access/recurso-model';
-import { diasEntre, totalRecurso } from '../../data-access/periodo-reserva';
+import {
+  diasEntre,
+  limitePagoEnBalneario,
+  plazoDeCancelacionVigente,
+  totalRecurso,
+} from '../../data-access/periodo-reserva';
 import {
   DIAS_ANTICIPACION_PAGO_EN_BALNEARIO,
   ETIQUETA_ESTADO_RESERVA,
@@ -28,11 +33,6 @@ export type FormaPago = 'ONLINE' | 'BALNEARIO';
 
 /** Redirección a Mercado Pago (aparte para poder reemplazarla en los tests). */
 export const irAMercadoPago = { abrir: (url: string): void => window.location.assign(url) };
-
-/** Último día de inicio con el que se puede pagar en el balneario (hoy + 2 días). */
-export function limitePagoEnBalneario(hoy = new Date()): string {
-  return aIso(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + DIAS_ANTICIPACION_PAGO_EN_BALNEARIO));
-}
 
 interface ReservaCreada {
   reserva: Reserva;
@@ -85,6 +85,10 @@ export class ConfirmarSolicitud {
     return p !== null && p.fechaInicio <= limitePagoEnBalneario();
   });
   protected readonly fechaLimiteBalneario = computed(() => formatoFecha(limitePagoEnBalneario()));
+  protected readonly puedeCancelarse = computed(() => {
+    const p = this.periodo();
+    return p !== null && plazoDeCancelacionVigente(p.fechaInicio);
+  });
   protected readonly esOnline = computed(() => this.modelo().formaPago === 'ONLINE');
 
   protected readonly enviando = signal(false);

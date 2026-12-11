@@ -70,4 +70,7 @@ public class ReservaDTO {
 
     @Schema(description = "true si hay un aviso para revisar sin resolver (pago tardío, cochera cobrada sin alojamiento) (solo lectura)")
     private Boolean requiereRevision;
+
+    @Schema(description = "Última solicitud de cancelación del cliente; null si no pidió ninguna (solo lectura)")
+    private SolicitudCancelacionDTO solicitudCancelacion;
 }
