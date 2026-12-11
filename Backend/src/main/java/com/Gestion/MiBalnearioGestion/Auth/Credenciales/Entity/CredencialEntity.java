@@ -39,7 +39,7 @@ public class CredencialEntity implements UserDetails {
 
     /**
      * Los access tokens emitidos antes de este momento se rechazan (JwtAuthenticationFilter).
-     * Se marca al cambiar el estado de un empleado y al desactivar una cuenta. Null: sin corte.
+     * Se marca al cambiar la contraseña, al cambiar el estado de un empleado y al desactivar una cuenta. Null: sin corte.
      */
     @Column(name = "sesiones_validas_desde", nullable = true)
     private Instant sesionesValidasDesde;

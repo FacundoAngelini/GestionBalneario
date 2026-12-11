@@ -70,7 +70,7 @@ public class PerfilUsuarioController {
 
     @PatchMapping("/me/contrasenia")
     @PreAuthorize("isAuthenticated() and !hasRole('RESTRINGIDO')")
-    @Operation(summary = "Cambiar mi contraseña", description = "Para cualquier usuario sobre su propia cuenta. No disponible con acceso restringido.")
+    @Operation(summary = "Cambiar mi contraseña", description = "Para cualquier usuario sobre su propia cuenta. No disponible con acceso restringido. Cierra todas las sesiones de la cuenta: después del cambio hay que volver a iniciar sesión.")
     public ResponseEntity<Void> cambiarContrasenia(
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody CambioContraseniaRequest request) {
         cuentaPropiaService.cambiarContrasenia(principal.getName(), request);

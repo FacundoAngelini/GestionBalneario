@@ -40,11 +40,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         final String jwt = authHeader.substring(7);
         try {
+            if (!jwtService.esTokenDeAcceso(jwt)) {
+                throw new JwtException("No es un token de acceso"); // refresh token, o token sin tipo
+            }
             if (tokenRevocado.estaRevocado(jwt)) {
                 throw new JwtException("Token revocado"); // el catch de abajo responde 401
             }
             if (tokenRevocado.emitidoAntesDelCorte(jwt)) {
                 throw new JwtException("Token anterior al corte de sesiones"); // 401: el frontend cierra la sesión
+            }
+            if (tokenRevocado.esDeOtraCuenta(jwt)) {
+                throw new JwtException("El token no corresponde a la cuenta"); // cambió el nombre de usuario
             }
             final String username = jwtService.extractUsername(jwt);
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

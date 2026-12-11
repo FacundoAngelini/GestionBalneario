@@ -18,6 +18,11 @@ JWT_REFRESH_EXPIRATION=jwt_expiration_refresh_rate_ms
 MAIL_USERNAME=usuario_smtp_de_brevo
 MAIL_PASSWORD=clave_smtp_de_brevo
 MAIL_FROM=remitente_verificado@ejemplo.com
+# Tiempos máximos del SMTP, en MILISEGUNDOS (opcionales). Dejarlas comentadas para usar estos valores por defecto:
+# vacías, el backend no arranca; en 0, la espera no tiene límite.
+# MAIL_CONNECTION_TIMEOUT_MS=5000
+# MAIL_READ_TIMEOUT_MS=10000
+# MAIL_WRITE_TIMEOUT_MS=10000
 
 # Logs de desarrollo (opcionales; Spring Boot no lee .env: van en la configuración de ejecución)
 # Por defecto: sin SQL y Spring Security en INFO. Dejarlas comentadas: vacías no toman el valor por defecto.
@@ -41,6 +46,7 @@ CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 
-#Contraseñas de las cuentas de admin y gerente
-SEED_ADMIN_PASSWORD =
-SEED_GERENTE_PASSWORD =
+# Contraseña de admin_supremo: obligatoria
+SEED_ADMIN_PASSWORD=
+# Contraseña de gerente_prueba, solo para desarrollo: vacía, no se crea la cuenta. En producción, dejarla vacía.
+SEED_GERENTE_PASSWORD=

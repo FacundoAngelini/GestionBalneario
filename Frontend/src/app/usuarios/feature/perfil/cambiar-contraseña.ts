@@ -13,7 +13,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthClient } from '../../../auth/data-access/auth-client';
+import { ROUTE_SEGMENTS } from '../../../core/constants/route-segments.constants';
 import { contraseniaSegura, noBlanco } from '../../../core/validators/validadores';
 import { Dialogos } from '../../../shared/mensaje-dialog/dialogos';
 import { UsuarioClient } from '../../data-access/usuarios.client';
@@ -33,9 +36,10 @@ interface CambiarContraseniaForm {
 })
 export class CambiarContrasenia {
   private readonly usuarioClient = inject(UsuarioClient);
+  private readonly auth = inject(AuthClient);
+  private readonly router = inject(Router);
   private readonly dialogos = inject(Dialogos);
 
-  readonly cambiada = output<void>();
   readonly cancelada = output<void>();
 
 
@@ -71,7 +75,7 @@ export class CambiarContrasenia {
         action: async (campos) => {
           const confirmado = await this.dialogos.confirmar(
             'Cambiar contraseña',
-            '¿Querés cambiar tu contraseña? Vamos a verificar tu contraseña actual antes de guardar la nueva.',
+            '¿Querés cambiar tu contraseña? Vamos a verificar tu contraseña actual antes de guardar la nueva y, al confirmar, se cierran todas tus sesiones: vas a tener que ingresar de nuevo.',
             'Cambiar contraseña',
           );
           if (!confirmado) return undefined;
@@ -81,12 +85,19 @@ export class CambiarContrasenia {
           await firstValueFrom(
          this.usuarioClient.cambiarContrasenia({ contraseniaActual, nuevaContrasenia }),
         );
-            await this.dialogos.avisar('exito', 'Contraseña actualizada', 'Tu contraseña se cambió correctamente.');
-            this.cambiada.emit();
-            return undefined;
           } catch (error) {
             return await this.manejarError(error, campos);
           }
+
+          // el backend ya cortó las sesiones de la cuenta, incluida esta: no hace falta llamar al logout
+          this.auth.limpiarSesion();
+          await this.dialogos.avisar(
+            'exito',
+            'Contraseña actualizada',
+            'Tu contraseña se cambió correctamente. Por seguridad cerramos tus sesiones: ingresá de nuevo con la contraseña nueva.',
+          );
+          await this.router.navigateByUrl(`/${ROUTE_SEGMENTS.auth}/${ROUTE_SEGMENTS.login}`);
+          return undefined;
         },
       },
     },

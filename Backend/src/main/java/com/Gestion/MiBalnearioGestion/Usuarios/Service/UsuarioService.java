@@ -85,9 +85,7 @@ public class UsuarioService implements IUsuarioService {
         CredencialEntity credencial = credencialRepositorio.findByUsuario(usuario)
                 .orElseThrow(() -> new CuentaNoEncontradaException("No tiene credencial asociada", "CredencialEntity"));
         credencial.setEnabled(false);
-        // Sin refresh token no puede renovar la sesión, y el access token vigente deja de valer al instante
-        credencial.setRefreshToken(null);
-        marcarCorteDeSesiones(credencial);
+        invalidarSesiones(credencial);
         credencialRepositorio.save(credencial);
     }
 
@@ -98,6 +96,12 @@ public class UsuarioService implements IUsuarioService {
                 .orElseThrow(() -> new CuentaNoEncontradaException("No tiene credencial asociada", "CredencialEntity"));
         marcarCorteDeSesiones(credencial);
         credencialRepositorio.save(credencial);
+    }
+
+    /** Sin refresh token no puede renovar la sesión, y los access tokens vigentes dejan de valer al instante. */
+    private static void invalidarSesiones(CredencialEntity credencial) {
+        credencial.setRefreshToken(null);
+        marcarCorteDeSesiones(credencial);
     }
 
     /** El iat del JWT tiene precisión de segundos: la marca también, para que un token emitido justo después valga. */
@@ -144,6 +148,7 @@ public class UsuarioService implements IUsuarioService {
             throw new DatosInvalidoException("La contraseña actual es incorrecta", "CredentialEntity");
         }
         credencial.setContrasenia(passwordEncoder.encode(nuevaContrasenia));
+        invalidarSesiones(credencial); // también la sesión desde la que se hizo el cambio
         credencialRepositorio.save(credencial);
     }
 
@@ -198,6 +203,7 @@ public class UsuarioService implements IUsuarioService {
         }
         CredencialEntity credencial = resetToken.getCredencial();
         credencial.setContrasenia(passwordEncoder.encode(nuevaContrasenia));
+        invalidarSesiones(credencial);
         credencialRepositorio.save(credencial);
         resetToken.setUsado(true);
         resetTokenRepositorio.save(resetToken);

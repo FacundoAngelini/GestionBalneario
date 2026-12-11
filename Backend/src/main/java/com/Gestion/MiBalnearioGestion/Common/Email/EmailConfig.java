@@ -23,6 +23,16 @@ public class EmailConfig {
     @Value("${spring.mail.password}")
     private String password;
 
+    /** Tiempos máximos en milisegundos: sin ellos, un SMTP que no responde deja trabado un hilo de emailExecutor. */
+    @Value("${spring.mail.properties.mail.smtp.connectiontimeout}")
+    private int tiempoConexion;
+
+    @Value("${spring.mail.properties.mail.smtp.timeout}")
+    private int tiempoLectura;
+
+    @Value("${spring.mail.properties.mail.smtp.writetimeout}")
+    private int tiempoEscritura;
+
     @Bean
     public JavaMailSender javaMailSender() {
         JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
@@ -34,6 +44,9 @@ public class EmailConfig {
         Properties props = mailSender.getJavaMailProperties();
         props.put("mail.smtp.auth", true);
         props.put("mail.smtp.starttls.enable", true);
+        props.put("mail.smtp.connectiontimeout", tiempoConexion);
+        props.put("mail.smtp.timeout", tiempoLectura);
+        props.put("mail.smtp.writetimeout", tiempoEscritura);
 
         return mailSender;
     }
