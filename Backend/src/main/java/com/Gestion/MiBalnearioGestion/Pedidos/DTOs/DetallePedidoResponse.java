@@ -1,11 +1,9 @@
 package com.Gestion.MiBalnearioGestion.Pedidos.DTOs;
 
-import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Productos.DTO.ProductoDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Data
@@ -26,10 +24,4 @@ public class DetallePedidoResponse {
 
     @Schema(description = "Información comercial completa del producto asociado a este detalle")
     private ProductoDTO producto;
-
-    @Schema(description = "Avance de este producto en cocina y entrega", implementation = EEstadoCocina.class)
-    private EEstadoCocina estadoCocina;
-
-    @Schema(description = "Fecha y hora en que se cargó este producto", example = "2026-12-09T13:05:12")
-    private LocalDateTime fechaCreacion;
 }

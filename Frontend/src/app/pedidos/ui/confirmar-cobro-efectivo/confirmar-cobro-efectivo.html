@@ -8,14 +8,16 @@
     <strong>{{ lugar }}</strong> · Pedido <span class="codigo">{{ codigo }}</span>
   </p>
 
-  <app-resumen-cuenta [lineas]="lineas" [total]="cotizacion().subtotal" />
-  <p class="cobro__descuento">
-    Descuento por efectivo ({{ cotizacion().descuentoPorcentaje }} %):
-    <strong>−{{ formatoPrecio(cotizacion().descuentoMonto) }}</strong>
-  </p>
-  <p class="cobro__a-cobrar">
-    Total a cobrar: <strong>{{ formatoPrecio(cotizacion().total) }}</strong>
-  </p>
+  <app-resumen-cuenta [lineas]="lineas" [total]="data.pedido.total" />
+
+  @if (conDescuento(); as total) {
+    <p class="cobro__a-cobrar">
+      Con el descuento por efectivo ({{ data.descuentoPorcentaje }} %):
+      <strong>{{ formatoPrecio(total) }}</strong>
+    </p>
+  } @else {
+    <p class="aviso">Se aplica el descuento por efectivo configurado. El total final sale en el ticket.</p>
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">

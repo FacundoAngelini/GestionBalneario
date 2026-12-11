@@ -7,8 +7,6 @@ import {
   ETIQUETA_ESTADO_COCINA,
   ETIQUETA_ESTADO_PEDIDO,
   ETIQUETA_TIPO_PEDIDO,
-  minutosDesde,
-  partirUbicacion,
   TipoPedido,
 } from './pedido-model';
 
@@ -34,17 +32,5 @@ describe('pedido-model', () => {
 
   it('el código son los primeros 8 caracteres', () => {
     expect(codigoPedido('a1b2c3d4-e5f6')).toBe('a1b2c3d4');
-  });
-
-  it('separa carpa y pasillo', () => {
-    expect(partirUbicacion('Carpa 12 — Pasillo 3')).toEqual({ lugar: 'Carpa 12', pasillo: 'Pasillo 3' });
-    expect(partirUbicacion('Sombrilla 4')).toEqual({ lugar: 'Sombrilla 4', pasillo: null });
-    expect(partirUbicacion(null)).toEqual({ lugar: '', pasillo: null });
-  });
-
-  it('calcula los minutos de antigüedad sin dar negativos', () => {
-    const ahora = new Date('2026-01-01T12:10:00');
-    expect(minutosDesde('2026-01-01T12:00:00', ahora)).toBe(10);
-    expect(minutosDesde('2026-01-01T12:30:00', ahora)).toBe(0);
   });
 });

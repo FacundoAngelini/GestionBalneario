@@ -2,8 +2,6 @@ package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago;
 
 import com.Gestion.MiBalnearioGestion.Clientes.Entity.ClienteEntity;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
-import com.Gestion.MiBalnearioGestion.Pagos.DTOs.CierreDiaDTO;
-import com.Gestion.MiBalnearioGestion.Pagos.DTOs.CobroDelDia;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.PagoDetalleDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.PagoResumenDTO;
 import com.Gestion.MiBalnearioGestion.Pagos.DTOs.PaginaDTO;
@@ -70,44 +68,6 @@ class PagoConsultaServiceTest {
 
     private final ClienteEntity cliente =
             ClienteEntity.builder().nombre("Ana").apellido("Paz").email("ana@ejemplo.test").build();
-
-    // ---- Cierre del día ----
-
-    @Test
-    void elCierreSeparaPorMedioYPorEmpleadoYNoSumaLosAnulados() {
-        LocalDate dia = LocalDate.of(2026, 12, 10);
-        UUID beto = UUID.randomUUID();
-        UUID carla = UUID.randomUUID();
-        when(pagoRepository.cobrosDePedidosEntre(dia.atStartOfDay(), dia.plusDays(1).atStartOfDay())).thenReturn(List.of(
-                cobro(900, MetodoPago.EFECTIVO, EestadoPago.PAGADO, null, beto, "Beto"),
-                cobro(2700.10, MetodoPago.EFECTIVO, EestadoPago.PAGADO, null, beto, "Beto"),
-                cobro(500, MetodoPago.EFECTIVO, EestadoPago.ANULADO, null, beto, "Beto"),
-                cobro(4000, MetodoPago.MERCADO_PAGO, EestadoPago.PAGADO, null, carla, "Carla"),
-                cobro(100, MetodoPago.EFECTIVO, EestadoPago.PAGADO, null, null, null),
-                cobro(7000, MetodoPago.MERCADO_PAGO, EestadoPago.PAGADO, "mp-1", null, null)));
-
-        CierreDiaDTO cierre = servicio.cierreDelDia(dia);
-
-        assertEquals(14700.10, cierre.total());
-        assertEquals(3700.10, cierre.efectivo());
-        assertEquals(4000, cierre.posnet());
-        assertEquals(7000, cierre.online());
-        assertEquals(5, cierre.cobros());
-        assertEquals(500, cierre.anulado());
-        assertEquals(1, cierre.cobrosAnulados());
-        // El pago online no aparece por empleado; el del admin, como "Sin empleado"
-        assertEquals(List.of("Beto Paz", "Sin empleado", "Carla Paz"),
-                cierre.empleados().stream().map(CierreDiaDTO.Empleado::nombre).toList());
-        CierreDiaDTO.Empleado deBeto = cierre.empleados().getFirst();
-        assertEquals(3600.10, deBeto.efectivo());
-        assertEquals(500, deBeto.anulado());
-        assertEquals(2, deBeto.cobros());
-        assertEquals(4000, cierre.empleados().getLast().posnet());
-    }
-
-    private static CobroDelDia cobro(double monto, MetodoPago metodo, EestadoPago estado, String idMp, UUID empleado, String nombre) {
-        return new CobroDelDia(monto, metodo, estado, idMp, empleado, nombre, nombre == null ? null : "Paz", null);
-    }
 
     // ---- Alcance ----
 

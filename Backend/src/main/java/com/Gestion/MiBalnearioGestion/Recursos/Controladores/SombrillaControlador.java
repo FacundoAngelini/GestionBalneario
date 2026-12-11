@@ -68,7 +68,7 @@ public class SombrillaControlador {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION', 'CAJERO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION')")
     @Operation(summary = "Listar y filtrar sombrillas", description = "Obtiene un listado de sombrillas aplicando filtros opcionales por numeración física y tamaño.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Listado de sombrillas obtenido con éxito"),

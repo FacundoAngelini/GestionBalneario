@@ -79,7 +79,6 @@ class PedidoControllerSeguridadTest {
         return Stream.of(
                 Arguments.of("GET /pedidos", (Consumer<PedidoController>) c -> c.buscarTodos(null, null, null)),
                 Arguments.of("GET /pedidos/cocina", (Consumer<PedidoController>) PedidoController::listarCocina),
-                Arguments.of("GET /pedidos/entregados", (Consumer<PedidoController>) PedidoController::listarEntregadosDeHoy),
                 Arguments.of("GET /pedidos/reparto", (Consumer<PedidoController>) PedidoController::listarReparto),
                 Arguments.of("PATCH /entregado", (Consumer<PedidoController>) c -> c.entregado(ID)),
                 Arguments.of("GET /pedidos/mesa/{n}", (Consumer<PedidoController>) c -> c.cuentaDeMesa(1)),
@@ -87,7 +86,6 @@ class PedidoControllerSeguridadTest {
                 Arguments.of("PATCH /reabrir-cuenta", (Consumer<PedidoController>) c -> c.reabrirCuenta(ID)),
                 Arguments.of("GET /pedidos/mesa/{n}/historial", (Consumer<PedidoController>) c -> c.historialDeMesa(1, null)),
                 Arguments.of("POST /cobrar-mesa", (Consumer<PedidoController>) c -> c.cobrarMesa(ID, new CobroMesaRequest(MetodoPago.EFECTIVO))),
-                Arguments.of("POST /cobrar-posnet", (Consumer<PedidoController>) c -> c.cobrarPosnet(ID)),
                 Arguments.of("GET /ticket", (Consumer<PedidoController>) c -> c.ticketDePedido(ID)));
     }
 
@@ -122,24 +120,6 @@ class PedidoControllerSeguridadTest {
         assertDoesNotThrow(() -> controller.cobrarEfectivo(ID));
         // Verifica: pasó la seguridad y llegó al servicio (que después controla el lugar del pedido)
         verify(pedidoService).cobrarEfectivo(ID);
-    }
-
-    @ParameterizedTest(name = "{0} cobra con posnet y ve los entregados")
-    @ValueSource(strings = {"ROLE_MOZO", "ROLE_CAJERO", "ROLE_REPARTIDOR", "ROLE_GERENTE", "ROLE_ADMIN"})
-    void quienesCobranUsanElPosnetYVenLosEntregados(String rol) {
-        loguearComo(rol);
-        assertDoesNotThrow(() -> controller.cobrarPosnet(ID));
-        assertDoesNotThrow(() -> controller.listarEntregadosDeHoy());
-        verify(pedidoService).cobrarPosnet(ID);
-        verify(pedidoService).listarEntregadosDeHoy();
-    }
-
-    @Test
-    void cocineroNoCobraNiVeLosEntregados() {
-        loguearComo("ROLE_COCINERO");
-        assertThrows(AccessDeniedException.class, () -> controller.cobrarPosnet(ID));
-        assertThrows(AccessDeniedException.class, () -> controller.listarEntregadosDeHoy());
-        verifyNoInteractions(pedidoService);
     }
 
     @Test

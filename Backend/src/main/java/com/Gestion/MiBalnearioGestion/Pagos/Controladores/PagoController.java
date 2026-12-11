@@ -85,20 +85,6 @@ public class PagoController {
                 tipo, estado, metodo, montoMin, montoMax, fechaDesde, fechaHasta, pagina, tamanio));
     }
 
-    @GetMapping("/cierre")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAJERO')")
-    @Operation(summary = "Cierre del día",
-            description = "Cobros de pedidos de un día: total por medio de pago (efectivo, posnet y online) y lo que cobró cada empleado. "
-                    + "Los anulados van aparte y no suman. No incluye reservas. Sin fecha, el día de hoy.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Cierre del día"),
-            @ApiResponse(responseCode = "403", description = "Rol sin acceso", content = @Content)
-    })
-    public ResponseEntity<CierreDiaDTO> cierreDelDia(
-            @Parameter(description = "Día (YYYY-MM-DD)", example = "2026-12-10") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
-        return ResponseEntity.ok(pagoConsultaService.cierreDelDia(fecha));
-    }
-
     @GetMapping("/{publicId}/detalle")
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'ADMINISTRACION', 'CAJERO')")
     @Operation(summary = "Detalle de un pago (C.7)",

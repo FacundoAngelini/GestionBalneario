@@ -3,7 +3,7 @@ package com.Gestion.MiBalnearioGestion.Pagos.Servicios.Pago;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosPedidoEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.Datos.DatosTicketEmail;
 import com.Gestion.MiBalnearioGestion.Common.Email.EmailService;
-import com.Gestion.MiBalnearioGestion.Common.Exepciones.ConflictoEstadoException;
+import com.Gestion.MiBalnearioGestion.Common.Exepciones.AccionInvalidaException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.DatosInvalidoException;
 import com.Gestion.MiBalnearioGestion.Common.Exepciones.EntidadExistenteException;
 import com.Gestion.MiBalnearioGestion.Common.MercadoPago.MercadoPagoService;
@@ -16,7 +16,6 @@ import com.Gestion.MiBalnearioGestion.Pagos.Repository.IPagoRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Repository.ITicketRepository;
 import com.Gestion.MiBalnearioGestion.Pagos.Servicios.Interfaces.IPagoPedidoGastronomicoService;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.*;
-import com.Gestion.MiBalnearioGestion.Pedidos.DTOs.CotizacionEfectivoDTO;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoCocina;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.EEstadoPedido;
 import com.Gestion.MiBalnearioGestion.Pedidos.Entity.Enum.ETipoPedido;
@@ -58,7 +57,30 @@ public class PagoPedidoGastronomicoService implements IPagoPedidoGastronomicoSer
     @Transactional
     @Override
     public TicketEntity registrarCobro(PedidoEntity pedido, EmpleadoEntity empleadoCaja, MetodoPago metodo) {
-        double subtotal = validarPedidoParaCobro(pedido);
+        if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
+            throw new AccionInvalidaException("No se puede cobrar un pedido cancelado.", "PedidoEntity");
+        }
+        if (pedido.getEstadoPedido() == EEstadoPedido.CONFIRMADO) {
+            throw new EntidadExistenteException("El pedido ya está cobrado.", "PedidoEntity");
+        }
+        if (pedido.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO) {
+            throw new AccionInvalidaException(
+                    "Solo se cobra un pedido pendiente de pago (estado actual: " + pedido.getEstadoPedido() + ").", "PedidoEntity");
+        }
+        if (pedido.getDetallePedidos() == null || pedido.getDetallePedidos().isEmpty()) {
+            throw new DatosInvalidoException("El pedido no tiene productos.", "PedidoEntity");
+        }
+        if (pedido.getTipoPedido() == ETipoPedido.MESA
+                && !(pedido instanceof PedidoLugarEntity mesa && mesa.isCuentaCerrada())) {
+            throw new DatosInvalidoException("Primero hay que cerrar la cuenta de la mesa.", "PedidoEntity");
+        }
+
+        double subtotal = pedido.getDetallePedidos().stream()
+                .mapToDouble(DetallePedidoEntity::getPrecio)
+                .sum();
+        if (subtotal <= 0) {
+            throw new DatosInvalidoException("El total del pedido tiene que ser mayor a 0.", "PedidoEntity");
+        }
 
         double descuento = metodo == MetodoPago.EFECTIVO ? configuracionPago.obtener().getDescuentoEfectivo() : 0.0;
         double monto = Math.round(subtotal * (1 - descuento / 100.0) * 100.0) / 100.0;
@@ -77,6 +99,9 @@ public class PagoPedidoGastronomicoService implements IPagoPedidoGastronomicoSer
             }
 
             if (existente != null && existente.getPreferenceIdMp() != null) {
+                // El cliente ya no tiene que poder pagar el link: se cobra acá.
+                // Si la invalidación falla, MercadoPagoService lo registra y el cobro sigue;
+                // un pago posterior por el link cae en el aviso de "cobro ya registrado" del webhook.
                 mercadoPagoService.invalidarPreferenciaPago(existente.getPreferenceIdMp(), pedido.getFechaCreacion());
             }
 
@@ -85,6 +110,7 @@ public class PagoPedidoGastronomicoService implements IPagoPedidoGastronomicoSer
                     : PagoPedidoLugarEntity.builder().publicId(UUID.randomUUID()).pedido(pedidoLugar).build();
             pago = pagoLugar;
         } else {
+            // PedidoMesaEntity no se usa (las mesas son PedidoLugarEntity); se conserva por compatibilidad
             pago = PagoPedidoMesaEntity.builder()
                     .publicId(UUID.randomUUID())
                     .pedidoMesa((PedidoMesaEntity) pedido)
@@ -100,10 +126,11 @@ public class PagoPedidoGastronomicoService implements IPagoPedidoGastronomicoSer
 
         pedido.setEstadoPedido(EEstadoPedido.CONFIRMADO);
         if (pedido.getEstadoCocina() == null) {
-            pedido.setEstadoCocina(EEstadoCocina.PENDIENTE);
+            pedido.setEstadoCocina(EEstadoCocina.PENDIENTE); // datos viejos sin estado de cocina
         }
         pedidoRepository.save(pedido);
 
+        // Un pago tiene un solo ticket: si ya existía, se actualiza
         TicketEntity ticket = ticketRepository.findByPagoEntityId(guardado.getId())
                 .orElseGet(() -> TicketEntity.builder().publicId(UUID.randomUUID()).pagoEntity(guardado).build());
         ticket.setFechaTicket(ahora);
@@ -121,43 +148,5 @@ public class PagoPedidoGastronomicoService implements IPagoPedidoGastronomicoSer
         }
 
         return ticket;
-    }
-
-    @Transactional
-    @Override
-    public CotizacionEfectivoDTO cotizarEfectivo(PedidoEntity pedido) {
-        double subtotal = validarPedidoParaCobro(pedido);
-        double descuento = configuracionPago.obtener().getDescuentoEfectivo();
-        double total = Math.round(subtotal * (1 - descuento / 100.0) * 100.0) / 100.0;
-        double descuentoMonto = Math.round((subtotal - total) * 100.0) / 100.0;
-        return new CotizacionEfectivoDTO(subtotal, descuento, descuentoMonto, total);
-    }
-
-    private double validarPedidoParaCobro(PedidoEntity pedido) {
-        if (pedido.getEstadoPedido() == EEstadoPedido.CANCELADO) {
-            throw new ConflictoEstadoException("No se puede cobrar un pedido cancelado.");
-        }
-        if (pedido.getEstadoPedido() == EEstadoPedido.CONFIRMADO) {
-            throw new EntidadExistenteException("El pedido ya está cobrado.", "PedidoEntity");
-        }
-        if (pedido.getEstadoPedido() != EEstadoPedido.PENDIENTE_PAGO) {
-            throw new ConflictoEstadoException(
-                    "Solo se cobra un pedido pendiente de pago (estado actual: " + pedido.getEstadoPedido() + ").");
-        }
-        if (pedido.getDetallePedidos() == null || pedido.getDetallePedidos().isEmpty()) {
-            throw new DatosInvalidoException("El pedido no tiene productos.", "PedidoEntity");
-        }
-        if (pedido.getTipoPedido() == ETipoPedido.MESA
-                && !(pedido instanceof PedidoLugarEntity mesa && mesa.isCuentaCerrada())) {
-            throw new ConflictoEstadoException("Primero hay que cerrar la cuenta de la mesa.");
-        }
-
-        double subtotal = pedido.getDetallePedidos().stream()
-                .mapToDouble(DetallePedidoEntity::getPrecio)
-                .sum();
-        if (subtotal <= 0) {
-            throw new DatosInvalidoException("El total del pedido tiene que ser mayor a 0.", "PedidoEntity");
-        }
-        return subtotal;
     }
 }

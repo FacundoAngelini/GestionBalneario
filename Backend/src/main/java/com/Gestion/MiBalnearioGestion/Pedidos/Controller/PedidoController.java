@@ -44,13 +44,6 @@ public class PedidoController {
         return ResponseEntity.ok(pedidoService.crearPedidoMesa(dto));
     }
 
-    @PostMapping("/mesa/{mesaPublicId}/cuenta")
-    @PreAuthorize("hasAnyRole('MOZO', 'CAJERO', 'GERENTE', 'ADMIN')")
-    @Operation(summary = "Abrir una cuenta vacía para una mesa")
-    public ResponseEntity<PedidoResponse> abrirCuentaMesa(@PathVariable UUID mesaPublicId) {
-        return ResponseEntity.status(201).body(pedidoService.abrirCuentaMesa(mesaPublicId));
-    }
-
     @PostMapping("/lugar/online")
     // El cliente solo pide a su nombre (F.6-B); admin y gerente pueden cargarlo para un cliente
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE') or (hasRole('CLIENTE') and #dto.clienteId != null and @securityService.esElPropioCliente(#dto.clienteId))")
@@ -73,7 +66,7 @@ public class PedidoController {
     @Operation(summary = "Pedido para llevar a una carpa o sombrilla",
             description = "Pedido cargado en el mostrador para llevar a una carpa o sombrilla. Lo cargan cajero, gerente o admin (el repartidor no). El empleado que lo carga sale del token. "
                     + "Paga ahora: metodoPago EFECTIVO (con el descuento configurado) o MERCADO_PAGO (posnet); queda CONFIRMADO, entra a cocina y devuelve el ticket. "
-                    + "Paga al entregar (pagaAlEntregar = true, sin metodoPago): queda PENDIENTE_PAGO, entra a cocina igual, no vence y lo cobra el repartidor con cobrar-efectivo o cobrar-posnet antes de marcarlo entregado; ticket null.")
+                    + "Paga al entregar (pagaAlEntregar = true, sin metodoPago): queda PENDIENTE_PAGO, entra a cocina igual, no vence y lo cobra el repartidor con cobrar-efectivo antes de marcarlo entregado; ticket null.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Pedido creado. Devuelve el pedido y, si pagó, el ticket."),
             @ApiResponse(responseCode = "400", description = "Sin productos, medio de pago inválido o medio de pago en un pedido que paga al entregar", content = @Content),
@@ -199,13 +192,6 @@ public class PedidoController {
         return ResponseEntity.ok(pedidoService.listarCocina());
     }
 
-    @GetMapping("/entregados")
-    @PreAuthorize("hasAnyRole('MOZO','REPARTIDOR','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Entregados de hoy", description = "Pedidos de hoy con al menos un producto entregado, del más nuevo al más viejo. El mozo ve mesas; el repartidor, carpas y sombrillas.")
-    public ResponseEntity<List<PedidoResponse>> listarEntregadosDeHoy() {
-        return ResponseEntity.ok(pedidoService.listarEntregadosDeHoy());
-    }
-
     @GetMapping("/reparto")
     @PreAuthorize("hasAnyRole('REPARTIDOR','CAJERO','GERENTE','ADMIN')")
     @Operation(summary = "Pedidos listos para repartir", description = "Pedidos de carpa o sombrilla listos para llevar, con su ubicación.")
@@ -236,20 +222,6 @@ public class PedidoController {
 
     // ===================== Cuenta de mesa (6C.2) =====================
 
-    @GetMapping("/mesas")
-    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Estado de las mesas y sus cuentas pendientes")
-    public ResponseEntity<List<EstadoMesaDTO>> estadoMesas() {
-        return ResponseEntity.ok(pedidoService.listarEstadoMesas());
-    }
-
-    @GetMapping("/mesas/pedidos-listos")
-    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Pedidos de mesa listos para entregar")
-    public ResponseEntity<List<PedidoResponse>> pedidosMesaListos() {
-        return ResponseEntity.ok(pedidoService.listarPedidosMesaListos());
-    }
-
     @GetMapping("/mesa/{numero}")
     @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
     @Operation(summary = "Cuenta abierta de una mesa", description = "Pedido sin pagar de la mesa indicada por número, esté la cuenta cerrada o no.")
@@ -274,20 +246,6 @@ public class PedidoController {
     })
     public ResponseEntity<PedidoResponse> cerrarCuenta(@PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cerrarCuentaMesa(pedidoPublicId));
-    }
-
-    @PatchMapping("/{pedidoPublicId}/liberar-mesa")
-    @PreAuthorize("hasAnyRole('MOZO','CAJERO','GERENTE','ADMIN')")
-    @Operation(summary = "Liberar una mesa sin consumo", description = "Descarta una cuenta abierta sin productos y deja la mesa libre.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Mesa liberada", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
-            @ApiResponse(responseCode = "409", description = "La cuenta tiene productos o ya no está abierta", content = @Content)
-    })
-    public ResponseEntity<Void> liberarMesa(@PathVariable UUID pedidoPublicId) {
-        pedidoService.liberarMesa(pedidoPublicId);
-        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{pedidoPublicId}/reabrir-cuenta")
@@ -331,13 +289,6 @@ public class PedidoController {
         return ResponseEntity.ok(pedidoService.cobrarMesa(pedidoPublicId, request.metodoPago()));
     }
 
-    @GetMapping("/{pedidoPublicId}/cotizacion-efectivo")
-    @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
-    @Operation(summary = "Cotizar el cobro en efectivo de un pedido")
-    public ResponseEntity<CotizacionEfectivoDTO> cotizarEfectivo(@PathVariable UUID pedidoPublicId) {
-        return ResponseEntity.ok(pedidoService.cotizarEfectivo(pedidoPublicId));
-    }
-
     @PostMapping("/{pedidoPublicId}/cobrar-efectivo")
     @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
     @Operation(summary = "Cobrar un pedido en efectivo",
@@ -354,21 +305,6 @@ public class PedidoController {
     })
     public ResponseEntity<TicketPedidoDTO> cobrarEfectivo(@PathVariable UUID pedidoPublicId) {
         return ResponseEntity.ok(pedidoService.cobrarEfectivo(pedidoPublicId));
-    }
-
-    @PostMapping("/{pedidoPublicId}/cobrar-posnet")
-    @PreAuthorize("hasAnyRole('MOZO','CAJERO','REPARTIDOR','GERENTE','ADMIN')")
-    @Operation(summary = "Cobrar un pedido con posnet",
-            description = "Registra que se cobró con el posnet de Mercado Pago (sin integración), por el total sin descuento, y devuelve el ticket. "
-                    + "Mismo alcance y validaciones que cobrar-efectivo: el mozo, mesas con la cuenta cerrada; el repartidor, carpas y sombrillas.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Cobro registrado. Devuelve el ticket."),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado o pedido de un tipo que el rol no opera", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content),
-            @ApiResponse(responseCode = "409", description = "El pedido ya está cobrado, cancelado o es una mesa con la cuenta abierta", content = @Content)
-    })
-    public ResponseEntity<TicketPedidoDTO> cobrarPosnet(@PathVariable UUID pedidoPublicId) {
-        return ResponseEntity.ok(pedidoService.cobrarPosnet(pedidoPublicId));
     }
 
     @GetMapping("/{pedidoPublicId}/ticket")

@@ -118,7 +118,10 @@ export class EmpleadoForm {
 
   protected readonly paisElegido = computed(() => buscarPais(this.modelo().pais) ?? PAISES[0]);
 
-    // El cajero se puede crear, pero todavía no tiene pantallas, es para un futuro
+    // Cajero, mozo y repartidor se pueden crear, pero todavía no tienen pantallas, es para un futuro
+  protected readonly rolSinPantallas = computed(() =>
+    ['ROLE_CAJERO', 'ROLE_MOZO', 'ROLE_REPARTIDOR', 'ROLE_COCINERO'].includes(this.modelo().rolSolicitado),
+  );
 
     // Qué campos impiden guardar, también los que vienen cargados y no se tocaron
   protected readonly problemas = computed(() => {

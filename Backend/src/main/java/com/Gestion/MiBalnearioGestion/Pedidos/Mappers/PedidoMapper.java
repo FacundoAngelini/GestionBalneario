@@ -79,11 +79,8 @@ public class PedidoMapper implements IMapperDual<PedidoEntity, PedidoRequest, Pe
                 .map(d -> DetallePedidoResponse.builder()
                         .publicId(d.getPublicId())
                         .cantidad(d.getCantidad())
-                        .precio(d.precioUnitario())
+                        .precio(d.getPrecio())
                         .producto(mapearProducto(d.getProducto()))
-                        .estadoCocina(d.estadoCocinaActual())
-                        .fechaCreacion(d.getFechaCreacion() != null || d.getPedido() == null
-                                ? d.getFechaCreacion() : d.getPedido().getFechaCreacion())
                         .build())
                 .toList();
     }

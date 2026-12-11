@@ -148,6 +148,12 @@
             <mat-error>{{ formulario.sueldo().errors().at(0)?.message }}</mat-error>
           </mat-form-field>
         </div>
+
+         @if (rolSinPantallas()) {
+            <p class="aviso campo-ancho" role="note">
+              Este rol todavía no tiene pantallas: podrá iniciar sesión y ver su perfil, nada más.
+            </p>
+          }
       </section>
 
       @if (esAlta) {

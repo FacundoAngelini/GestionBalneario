@@ -33,8 +33,6 @@ public class DetallePedidoMapper implements IMapperDual <DetallePedidoEntity, De
 
     @Override
     public DetallePedidoResponse convertToResponseDTO(DetallePedidoEntity entity) {
-        DetallePedidoResponse response = modelMapper.map(entity, DetallePedidoResponse.class);
-        response.setPrecio(entity.precioUnitario());
-        return response;
+        return modelMapper.map(entity, DetallePedidoResponse.class);
     }
 }
